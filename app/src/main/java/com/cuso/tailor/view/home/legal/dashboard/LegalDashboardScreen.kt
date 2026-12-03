@@ -1,4 +1,5 @@
 @file:Suppress("AssignedValueIsNeverRead")
+
 package com.cuso.tailor.view.home.legal.dashboard
 
 import androidx.compose.foundation.Canvas
@@ -22,7 +23,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -33,17 +33,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.legal.*
 import com.cuso.tailor.ui.theme.*
+import com.cuso.tailor.view.composable.DataCardProgressBar
 import com.cuso.tailor.view.composable.LegalDashboardSkeleton
+import com.cuso.tailor.view.composable.StatusBadge
 import com.cuso.tailor.view.home.pdfgenerator.LegalDashboardExporter
 import com.cuso.tailor.viewmodel.LegalViewModel
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
 @Composable
@@ -52,6 +55,7 @@ fun ExportFormatDialog(
     onSelectFormat: (String) -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -61,12 +65,12 @@ fun ExportFormatDialog(
             Text(
                 text = "Export Dashboard Data",
                 fontSize = tokens.bodyLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = TextPrimary
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.85f)) {
                 Text(
                     text = "Choose the format you would like to download or share:",
                     fontSize = tokens.caption,
@@ -75,24 +79,24 @@ fun ExportFormatDialog(
 
                 // 1. Excel Option
                 Surface(
-                    shape = RoundedCornerShape(tokens.cardCornerRadius / 2),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                     color = cardBgLight,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onSelectFormat("excel") }
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(gap),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.85f)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .background(greenBg, RoundedCornerShape(8.dp)),
+                                .size(tokens.iconSize * 1.9f)
+                                .background(greenBg, RoundedCornerShape(tokens.cardCornerRadius * 0.5f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("XLS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = greentext)
+                            Text("XLS", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = greentext)
                         }
                         Column {
                             Text("Excel Spreadsheet (.csv)", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
@@ -103,24 +107,24 @@ fun ExportFormatDialog(
 
                 // 2. PDF Option
                 Surface(
-                    shape = RoundedCornerShape(tokens.cardCornerRadius / 2),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                     color = cardBgLight,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onSelectFormat("pdf") }
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(gap),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.85f)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .background(redBg, RoundedCornerShape(8.dp)),
+                                .size(tokens.iconSize * 1.9f)
+                                .background(redBg, RoundedCornerShape(tokens.cardCornerRadius * 0.5f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = redText)
+                            Text("PDF", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = redText)
                         }
                         Column {
                             Text("PDF Document (.pdf)", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
@@ -131,24 +135,24 @@ fun ExportFormatDialog(
 
                 // 3. Notepad / Text Option
                 Surface(
-                    shape = RoundedCornerShape(tokens.cardCornerRadius / 2),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                     color = cardBgLight,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onSelectFormat("txt") }
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(gap),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.85f)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .background(cyanBg, RoundedCornerShape(8.dp)),
+                                .size(tokens.iconSize * 1.9f)
+                                .background(cyanBg, RoundedCornerShape(tokens.cardCornerRadius * 0.5f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("TXT", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = chartBlue)
+                            Text("TXT", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = chartBlue)
                         }
                         Column {
                             Text("Notepad Text Document (.txt)", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
@@ -172,6 +176,7 @@ fun LegalDashboardScreen(
     viewModel: LegalViewModel = hiltViewModel()
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     val context = LocalContext.current
     val dashboardData by viewModel.dashboardData.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
@@ -184,7 +189,7 @@ fun LegalDashboardScreen(
         return
     }
 
-    // Export Dialog Trigger
+    // Export dialog trigger
     if (showExportDialog) {
         ExportFormatDialog(
             onDismiss = { showExportDialog = false },
@@ -193,8 +198,8 @@ fun LegalDashboardScreen(
                 dashboardData?.let { data ->
                     when (format) {
                         "excel" -> LegalDashboardExporter.exportToExcel(context, data)
-                        "pdf"   -> LegalDashboardExporter.exportToPdf(context, data)
-                        "txt"   -> LegalDashboardExporter.exportToText(context, data)
+                        "pdf" -> LegalDashboardExporter.exportToPdf(context, data)
+                        "txt" -> LegalDashboardExporter.exportToText(context, data)
                     }
                 }
             }
@@ -206,52 +211,69 @@ fun LegalDashboardScreen(
             .fillMaxSize()
             .background(Primary_background),
         contentPadding = PaddingValues(tokens.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+        verticalArrangement = Arrangement.spacedBy(gap)
     ) {
         // 1. Dashboard Header Section
         item {
             ExecutiveHeader(onExportClick = { showExportDialog = true })
         }
 
-        // 2. Metrics Snapshot (Horizontally Scrollable Cards)
+        // 2. Metrics Snapshot (Horizontal swipeable on mobile, adaptive grid on tablet)
         item {
             MetricsSnapshotSection(kpis = dashboardData?.kpis)
         }
 
-        // 3. Compliance & Risk Trend Chart Card
+        // 3 & 4. Compliance Trend + Legal Health Status (Paired on tablet, stacked on mobile)
         item {
-            ComplianceTrendCard(
-                trendList = dashboardData?.trend.orEmpty(),
-                selectedYear = selectedYear,
-                onYearSelected = { year ->
-                    viewModel.fetchDashboardSummary(year)
+            AdaptiveTwoColumnRow(
+                isTwoColumn = tokens.isTablet,
+                spacing = gap,
+                first = {
+                    ComplianceTrendCard(
+                        trendList = dashboardData?.trend.orEmpty(),
+                        selectedYear = selectedYear,
+                        onYearSelected = { year ->
+                            viewModel.fetchDashboardSummary(year)
+                        },
+                        modifier = Modifier.fillMaxHeight()
+                    )
+                },
+                second = {
+                    LegalHealthStatusCard(
+                        healthList = dashboardData?.health.orEmpty(),
+                        modifier = Modifier.fillMaxHeight()
+                    )
                 }
-            )        }
-
-        // 4. Legal Health Status Card
-        item {
-            LegalHealthStatusCard(healthList = dashboardData?.health.orEmpty())
-        }
-
-        // 5. Risk Distribution Donut Chart Card
-        item {
-            RiskDistributionCard(riskDist = dashboardData?.riskDistribution)
-        }
-
-        // 6. Legal Categories Breakdown Card
-        item {
-            LegalCategoriesCard(
-                categories = dashboardData?.categories.orEmpty(),
-                total = dashboardData?.riskDistribution?.total ?: 0
             )
         }
 
-        // 7. Critical Legal Items Table (Horizontally Scrollable)
+        // 5 & 6. Risk Distribution Donut + Legal Categories Breakdown (Paired on tablet, stacked on mobile)
+        item {
+            AdaptiveTwoColumnRow(
+                isTwoColumn = tokens.isTablet,
+                spacing = gap,
+                first = {
+                    RiskDistributionCard(
+                        riskDist = dashboardData?.riskDistribution,
+                        modifier = Modifier.fillMaxHeight()
+                    )
+                },
+                second = {
+                    LegalCategoriesCard(
+                        categories = dashboardData?.categories.orEmpty(),
+                        total = dashboardData?.riskDistribution?.total ?: 0,
+                        modifier = Modifier.fillMaxHeight()
+                    )
+                }
+            )
+        }
+
+        // 7. Critical Legal Items Table
         item {
             CriticalLegalItemsCard(items = dashboardData?.upcoming.orEmpty())
         }
 
-        // 8. Approval Queue Table (Horizontally Scrollable)
+        // 8. Approval Queue Table
         item {
             ApprovalQueueCard(approvals = dashboardData?.approvals.orEmpty())
         }
@@ -259,11 +281,57 @@ fun LegalDashboardScreen(
 }
 
 // =============================================================================
+// Adaptive Layout Helpers
+// =============================================================================
+
+@Composable
+private fun AdaptiveTwoColumnRow(
+    isTwoColumn: Boolean,
+    spacing: Dp,
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit
+) {
+    if (isTwoColumn) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                first()
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                second()
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            first()
+            second()
+        }
+    }
+}
+
+// =============================================================================
 // Header Section
 // =============================================================================
+
 @Composable
 private fun ExecutiveHeader(onExportClick: () -> Unit) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -274,27 +342,27 @@ private fun ExecutiveHeader(onExportClick: () -> Unit) {
             Text(
                 text = "Executive Dashboard",
                 fontSize = tokens.bodyLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = TextPrimary
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(gap * 0.2f))
             Text(
-                text = "Good Morning, Admin! \uD83D\uDC4B",
+                text = "Good Morning, Admin!",
                 fontSize = tokens.caption,
                 color = TextSecondary
             )
         }
 
         Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius / 2),
+            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
             color = whiteBg
         ) {
             Row(
                 modifier = Modifier
                     .clickable { onExportClick() }
-                    .padding(horizontal = tokens.extraPadding * 0.75f, vertical = tokens.extraPadding * 0.45f),
+                    .padding(horizontal = gap * 0.75f, vertical = gap * 0.45f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(gap * 0.5f)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.FileDownload,
@@ -312,14 +380,66 @@ private fun ExecutiveHeader(onExportClick: () -> Unit) {
         }
     }
 }
+
 // =============================================================================
-// Metrics Snapshot Section (Horizontal Swipeable Row)
+// Metrics Snapshot Section (Horizontal Swipe on Mobile, Adaptive Grid on Tablet)
 // =============================================================================
+
+private data class LegalMetricCardUiModel(
+    val icon: ImageVector,
+    val iconBg: Color,
+    val iconTint: Color,
+    val title: String,
+    val value: String,
+    val change: Double,
+    val lineColor: Color
+)
+
 @Composable
 private fun MetricsSnapshotSection(kpis: LegalKpis?) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
-    Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding / 2)) {
+    val metricItems = listOf(
+        LegalMetricCardUiModel(
+            icon = Icons.Outlined.Description,
+            iconBg = cyanBg,
+            iconTint = chartBlue,
+            title = "Total Records",
+            value = formatInteger(kpis?.totalRecords?.value ?: 0.0),
+            change = kpis?.totalRecords?.change ?: 0.0,
+            lineColor = chartBlue
+        ),
+        LegalMetricCardUiModel(
+            icon = Icons.Outlined.WarningAmber,
+            iconBg = redBg,
+            iconTint = redText,
+            title = "Critical Risks",
+            value = formatInteger(kpis?.criticalRisks?.value ?: 0.0),
+            change = kpis?.criticalRisks?.change ?: 0.0,
+            lineColor = redText
+        ),
+        LegalMetricCardUiModel(
+            icon = Icons.Outlined.Description,
+            iconBg = yellowBg,
+            iconTint = orangeText,
+            title = "Expiring Contracts",
+            value = formatInteger(kpis?.expiringContracts?.value ?: 0.0),
+            change = kpis?.expiringContracts?.change ?: 0.0,
+            lineColor = chartAmber
+        ),
+        LegalMetricCardUiModel(
+            icon = Icons.Outlined.WarningAmber,
+            iconBg = redBg,
+            iconTint = redText,
+            title = "Overdue Actions",
+            value = formatInteger(kpis?.overdueActions?.value ?: 0.0),
+            change = kpis?.overdueActions?.change ?: 0.0,
+            lineColor = redText
+        )
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -328,64 +448,66 @@ private fun MetricsSnapshotSection(kpis: LegalKpis?) {
             Text(
                 text = "METRICS SNAPSHOT",
                 fontSize = tokens.caption,
-                fontWeight = FontWeight.Bold,
-                color = mutedText,
-                letterSpacing = 0.5.sp
-            )
-            Text(
-                text = "Swipe for more →",
-                fontSize = tokens.caption,
+                fontWeight = FontWeight.SemiBold,
                 color = mutedText
             )
+            if (!tokens.isTablet) {
+                Text(
+                    text = "Swipe for more →",
+                    fontSize = tokens.caption,
+                    color = mutedText
+                )
+            }
         }
 
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.8f),
-            contentPadding = PaddingValues(end = tokens.screenPadding / 2)
-        ) {
-            item {
-                MetricCardItem(
-                    icon = Icons.Outlined.Description,
-                    iconBg = cyanBg,
-                    iconTint = chartBlue,
-                    title = "Total Records",
-                    value = formatInteger(kpis?.totalRecords?.value ?: 0.0),
-                    change = kpis?.totalRecords?.change ?: 0.0,
-                    lineColor = chartBlue
-                )
+        if (tokens.isTablet) {
+            val cols = if (tokens.gridColumns >= 4) 4 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.8f)) {
+                metricItems.chunked(cols).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.8f)
+                    ) {
+                        rowItems.forEach { card ->
+                            MetricCardItem(
+                                icon = card.icon,
+                                iconBg = card.iconBg,
+                                iconTint = card.iconTint,
+                                title = card.title,
+                                value = card.value,
+                                change = card.change,
+                                lineColor = card.lineColor,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                        }
+                        repeat(cols - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
             }
-            item {
-                MetricCardItem(
-                    icon = Icons.Outlined.WarningAmber,
-                    iconBg = redBg,
-                    iconTint = redText,
-                    title = "Critical Risks",
-                    value = formatInteger(kpis?.criticalRisks?.value ?: 0.0),
-                    change = kpis?.criticalRisks?.change ?: 0.0,
-                    lineColor = redText
-                )
-            }
-            item {
-                MetricCardItem(
-                    icon = Icons.Outlined.Description,
-                    iconBg = yellowBg,
-                    iconTint = orangeText,
-                    title = "Expiring Contracts",
-                    value = formatInteger(kpis?.expiringContracts?.value ?: 0.0),
-                    change = kpis?.expiringContracts?.change ?: 0.0,
-                    lineColor = chartAmber
-                )
-            }
-            item {
-                MetricCardItem(
-                    icon = Icons.Outlined.WarningAmber,
-                    iconBg = redBg,
-                    iconTint = redText,
-                    title = "Overdue Actions",
-                    value = formatInteger(kpis?.overdueActions?.value ?: 0.0),
-                    change = kpis?.overdueActions?.change ?: 0.0,
-                    lineColor = redText
-                )
+        } else {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(gap * 0.8f),
+                contentPadding = PaddingValues(end = tokens.screenPadding * 0.5f)
+            ) {
+                items(metricItems.size) { idx ->
+                    val card = metricItems[idx]
+                    MetricCardItem(
+                        icon = card.icon,
+                        iconBg = card.iconBg,
+                        iconTint = card.iconTint,
+                        title = card.title,
+                        value = card.value,
+                        change = card.change,
+                        lineColor = card.lineColor,
+                        modifier = Modifier.width(tokens.fieldHeight * 4.35f)
+                    )
+                }
             }
         }
     }
@@ -399,28 +521,30 @@ private fun MetricCardItem(
     title: String,
     value: String,
     change: Double,
-    lineColor: Color
+    lineColor: Color,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     val isPositive = change >= 0
 
     Surface(
-        modifier = Modifier.width(175.dp),
+        modifier = modifier,
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
         Column(
-            modifier = Modifier.padding(tokens.extraPadding),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(gap),
+            verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
-                        .background(iconBg, RoundedCornerShape(tokens.cardCornerRadius / 2)),
+                        .size(tokens.iconSize * 1.9f)
+                        .background(iconBg, RoundedCornerShape(tokens.cardCornerRadius * 0.5f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -442,13 +566,13 @@ private fun MetricCardItem(
             Text(
                 text = value,
                 fontSize = tokens.bodyLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = TextPrimary
             )
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(gap * 0.35f)
             ) {
                 Icon(
                     imageVector = if (isPositive) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
@@ -469,11 +593,11 @@ private fun MetricCardItem(
                 )
             }
 
-            // Wave Line Graphic
+            // Wave line graphic
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(18.dp)
+                    .height(tokens.iconSize)
             ) {
                 val path = Path().apply {
                     moveTo(0f, size.height * 0.8f)
@@ -486,7 +610,7 @@ private fun MetricCardItem(
                 drawPath(
                     path = path,
                     color = lineColor,
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                    style = Stroke(width = (gap * 0.25f).toPx(), cap = StrokeCap.Round)
                 )
             }
         }
@@ -496,29 +620,30 @@ private fun MetricCardItem(
 // =============================================================================
 // Compliance & Risk Trend Chart Card (Dynamic Year Switching)
 // =============================================================================
+
 @Composable
 private fun ComplianceTrendCard(
     trendList: List<LegalTrendItem>,
     selectedYear: Int,
-    onYearSelected: (Int) -> Unit
+    onYearSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     var isDropdownExpanded by remember { mutableStateOf(false) }
 
-    // Dynamically calculate current year and previous year
-    val currentYear = remember { java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) }
+    val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
     val lastYear = remember { currentYear - 1 }
-
     val selectedLabel = if (selectedYear == currentYear) "This Year" else "Last Year"
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
         Column(
-            modifier = Modifier.padding(tokens.extraPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(gap),
+            verticalArrangement = Arrangement.spacedBy(gap)
         ) {
             // Header Row with Interactive Dropdown
             Row(
@@ -526,11 +651,11 @@ private fun ComplianceTrendCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Compliance & Risk Trend",
                         fontSize = tokens.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = TextPrimary
                     )
                     Text(
@@ -543,14 +668,14 @@ private fun ComplianceTrendCard(
                 // Year Selector Dropdown
                 Box {
                     Surface(
-                        shape = RoundedCornerShape(tokens.cardCornerRadius / 2),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                         color = cardBgLight,
                         modifier = Modifier.clickable { isDropdownExpanded = true }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = gap * 0.85f, vertical = gap * 0.45f),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(gap * 0.35f)
                         ) {
                             Text(selectedLabel, fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary)
                             Icon(
@@ -586,13 +711,13 @@ private fun ComplianceTrendCard(
             }
 
             // Legend Row
-            Row(horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(modifier = Modifier.size(8.dp).background(purpleText, CircleShape))
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                    Box(modifier = Modifier.size(gap * 0.7f).background(purpleText, CircleShape))
                     Text("Compliance Status (%)", fontSize = tokens.caption, color = TextSecondary)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(modifier = Modifier.size(8.dp).background(greentext, CircleShape))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                    Box(modifier = Modifier.size(gap * 0.7f).background(greentext, CircleShape))
                     Text("Open Risks", fontSize = tokens.caption, color = TextSecondary)
                 }
             }
@@ -601,7 +726,7 @@ private fun ComplianceTrendCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp)
+                    .height(tokens.cardHeight * 1.4f)
             ) {
                 Box(
                     modifier = Modifier
@@ -627,11 +752,14 @@ private fun ComplianceTrendCard(
                             )
                         }
 
-                        // Map percentage value to Canvas Y coordinate
                         fun toCanvasY(percentage: Double): Float {
                             val clamped = percentage.coerceIn(0.0, 100.0).toFloat()
                             return h - (clamped / 100f * h)
                         }
+
+                        val strokePx = (gap * 0.22f).toPx()
+                        val outerRadiusPx = (gap * 0.4f).toPx()
+                        val innerRadiusPx = (gap * 0.22f).toPx()
 
                         // Dynamic Compliance Points & Line
                         val compliancePoints = trendList.mapIndexedNotNull { index, item ->
@@ -649,11 +777,11 @@ private fun ComplianceTrendCard(
                             drawPath(
                                 path = compliancePath,
                                 color = purpleText,
-                                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
                             )
                             compliancePoints.forEach { pt ->
-                                drawCircle(color = whiteBg, radius = 4.5.dp.toPx(), center = pt)
-                                drawCircle(color = purpleText, radius = 2.5.dp.toPx(), center = pt)
+                                drawCircle(color = whiteBg, radius = outerRadiusPx, center = pt)
+                                drawCircle(color = purpleText, radius = innerRadiusPx, center = pt)
                             }
                         }
 
@@ -673,11 +801,11 @@ private fun ComplianceTrendCard(
                             drawPath(
                                 path = riskPath,
                                 color = greentext,
-                                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
                             )
                             riskPoints.forEach { pt ->
-                                drawCircle(color = whiteBg, radius = 4.5.dp.toPx(), center = pt)
-                                drawCircle(color = greentext, radius = 2.5.dp.toPx(), center = pt)
+                                drawCircle(color = whiteBg, radius = outerRadiusPx, center = pt)
+                                drawCircle(color = greentext, radius = innerRadiusPx, center = pt)
                             }
                         }
                     }
@@ -687,7 +815,7 @@ private fun ComplianceTrendCard(
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .padding(start = 8.dp),
+                        .padding(start = gap * 0.7f),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("100%", fontSize = tokens.label, color = mutedText)
@@ -702,7 +830,7 @@ private fun ComplianceTrendCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(end = 36.dp),
+                    .padding(end = tokens.fieldHeight * 0.9f),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 trendList.forEach { item ->
@@ -720,18 +848,23 @@ private fun ComplianceTrendCard(
 // =============================================================================
 // Legal Health Status Progress Card
 // =============================================================================
+
 @Composable
-private fun LegalHealthStatusCard(healthList: List<LegalHealthItem>) {
+private fun LegalHealthStatusCard(
+    healthList: List<LegalHealthItem>,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
         Column(
-            modifier = Modifier.padding(tokens.extraPadding),
-            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.8f)
+            modifier = Modifier.padding(gap),
+            verticalArrangement = Arrangement.spacedBy(gap * 0.8f)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -741,54 +874,56 @@ private fun LegalHealthStatusCard(healthList: List<LegalHealthItem>) {
                 Text(
                     text = "Legal Health Status",
                     fontSize = tokens.bodyMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = TextPrimary
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(tokens.cardCornerRadius / 1.5f),
-                    color = greenBg
-                ) {
-                    Text(
-                        text = "Overall Good",
-                        fontSize = tokens.caption,
-                        fontWeight = FontWeight.Medium,
-                        color = greentext,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                    )
-                }
+                StatusBadge(
+                    text = "Overall Good",
+                    bgColor = greenBg,
+                    textColor = greentext,
+                    cornerRadius = tokens.cardCornerRadius * 0.65f
+                )
             }
 
             healthList.forEach { item ->
                 val percent = item.percent ?: 0
                 val barColor = when (item.status) {
-                    "Healthy"   -> greentext
-                    "Review"    -> chartBlue
+                    "Healthy" -> greentext
+                    "Review" -> chartBlue
                     "Attention" -> chartAmber
-                    else        -> redText
+                    else -> redText
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(item.label.orEmpty(), fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = TextPrimary)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("$percent%", fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Text(
+                            text = item.label.orEmpty(),
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = TextPrimary,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)
+                        ) {
+                            Text("$percent%", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                             HealthStatusTag(status = item.status.orEmpty())
                         }
                     }
 
-                    LinearProgressIndicator(
-                        progress = { percent / 100f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
-                        color = barColor,
-                        trackColor = cardBgLight
+                    DataCardProgressBar(
+                        progress = (percent / 100f).coerceIn(0f, 1f),
+                        progressColor = barColor,
+                        trackColor = cardBgLight,
+                        height = gap * 0.5f
                     )
                 }
             }
@@ -800,55 +935,57 @@ private fun LegalHealthStatusCard(healthList: List<LegalHealthItem>) {
 private fun HealthStatusTag(status: String) {
     val tokens = LocalAppTokens.current
     val (bg, fg) = when (status) {
-        "Healthy"   -> Pair(greenBg, greentext)
-        "Review"    -> Pair(cyanBg, chartBlue)
+        "Healthy" -> Pair(greenBg, greentext)
+        "Review" -> Pair(cyanBg, chartBlue)
         "Attention" -> Pair(yellowBg, orangeText)
-        else        -> Pair(redBg, redText)
+        else -> Pair(redBg, redText)
     }
 
-    Surface(shape = RoundedCornerShape(tokens.cardCornerRadius / 2), color = bg) {
-        Text(
-            text = status,
-            fontSize = tokens.label,
-            fontWeight = FontWeight.Medium,
-            color = fg,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-        )
-    }
+    StatusBadge(
+        text = status,
+        bgColor = bg,
+        textColor = fg,
+        cornerRadius = tokens.cardCornerRadius * 0.5f
+    )
 }
 
 // =============================================================================
-// Risk Distribution Donut Chart Card (Spacious, No Overlap)
+// Risk Distribution Donut Chart Card
 // =============================================================================
+
 @Composable
-private fun RiskDistributionCard(riskDist: LegalRiskDistribution?) {
+private fun RiskDistributionCard(
+    riskDist: LegalRiskDistribution?,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
         Column(
-            modifier = Modifier.padding(tokens.extraPadding),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.padding(gap),
+            verticalArrangement = Arrangement.spacedBy(tokens.screenPadding)
         ) {
             Text(
                 text = "Risk Distribution",
                 fontSize = tokens.bodyMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = TextPrimary
             )
 
-            // Centered Donut Chart with roomy interior
+            // Centered Donut Chart
             Box(
                 modifier = Modifier
-                    .size(150.dp)
+                    .size(tokens.cardHeight * 1.4f)
                     .align(Alignment.CenterHorizontally),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = 18.dp.toPx()
+                    val stroke = (gap * 1.5f).toPx()
                     drawArc(greentext, -90f, 160f, false, style = Stroke(stroke, cap = StrokeCap.Butt))
                     drawArc(purpleText, 70f, 65f, false, style = Stroke(stroke, cap = StrokeCap.Butt))
                     drawArc(chartBlue, 135f, 50f, false, style = Stroke(stroke, cap = StrokeCap.Butt))
@@ -862,29 +999,28 @@ private fun RiskDistributionCard(riskDist: LegalRiskDistribution?) {
                 ) {
                     Text(
                         text = "${riskDist?.total ?: 0}",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = tokens.h1,
+                        fontWeight = FontWeight.SemiBold,
                         color = TextPrimary
                     )
                     Text(
                         text = "TOTAL RECORDS",
-                        fontSize = 9.sp,
+                        fontSize = tokens.label,
                         fontWeight = FontWeight.SemiBold,
-                        color = mutedText,
-                        letterSpacing = 0.5.sp
+                        color = mutedText
                     )
                 }
             }
 
             // Legend Rows
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.85f)) {
                 riskDist?.items?.forEach { item ->
                     val dotColor = when (item.key) {
-                        "healthy"  -> greentext
-                        "review"   -> chartAmber
+                        "healthy" -> greentext
+                        "review" -> chartAmber
                         "highRisk" -> redText
-                        "pending"  -> chartBlue
-                        else       -> purpleText
+                        "pending" -> chartBlue
+                        else -> purpleText
                     }
 
                     Row(
@@ -892,12 +1028,22 @@ private fun RiskDistributionCard(riskDist: LegalRiskDistribution?) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(modifier = Modifier.size(8.dp).background(dotColor, CircleShape))
-                            Text(item.label.orEmpty(), fontSize = tokens.bodySmall, color = TextPrimary)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(gap * 0.7f),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(modifier = Modifier.size(gap * 0.7f).background(dotColor, CircleShape))
+                            Text(
+                                text = item.label.orEmpty(),
+                                fontSize = tokens.bodySmall,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("${item.count ?: 0}", fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                            Text("${item.count ?: 0}", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                             Text("(${item.percent ?: 0.0}%)", fontSize = tokens.caption, color = mutedText)
                         }
                     }
@@ -910,18 +1056,24 @@ private fun RiskDistributionCard(riskDist: LegalRiskDistribution?) {
 // =============================================================================
 // Legal Categories Breakdown Card
 // =============================================================================
+
 @Composable
-private fun LegalCategoriesCard(categories: List<LegalCategoryItem>, total: Int) {
+private fun LegalCategoriesCard(
+    categories: List<LegalCategoryItem>,
+    total: Int,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
         Column(
-            modifier = Modifier.padding(tokens.extraPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(gap),
+            verticalArrangement = Arrangement.spacedBy(gap)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -931,20 +1083,15 @@ private fun LegalCategoriesCard(categories: List<LegalCategoryItem>, total: Int)
                 Text(
                     text = "Legal Categories",
                     fontSize = tokens.bodyMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = TextPrimary
                 )
-                Surface(
-                    shape = RoundedCornerShape(tokens.cardCornerRadius / 2),
-                    color = cardBgLight
-                ) {
-                    Text(
-                        text = "By Records",
-                        fontSize = tokens.label,
-                        color = TextSecondary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
+                StatusBadge(
+                    text = "By Records",
+                    bgColor = cardBgLight,
+                    textColor = TextSecondary,
+                    cornerRadius = tokens.cardCornerRadius * 0.5f
+                )
             }
 
             categories.forEach { cat ->
@@ -952,26 +1099,30 @@ private fun LegalCategoriesCard(categories: List<LegalCategoryItem>, total: Int)
                 val safeTotal = if (total > 0) total else 1
                 val percent = ((recordCount.toFloat() / safeTotal) * 100).toInt()
 
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(cat.label.orEmpty(), fontSize = tokens.bodySmall, color = TextPrimary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("$percent%", fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Text(
+                            text = cat.label.orEmpty(),
+                            fontSize = tokens.bodySmall,
+                            color = TextPrimary,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                            Text("$percent%", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                             Text("($recordCount)", fontSize = tokens.caption, color = mutedText)
                         }
                     }
-                    LinearProgressIndicator(
-                        progress = { percent / 100f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
-                        color = BluePrimary,
-                        trackColor = cardBgLight
+                    DataCardProgressBar(
+                        progress = (percent / 100f).coerceIn(0f, 1f),
+                        progressColor = BluePrimary,
+                        trackColor = cardBgLight,
+                        height = gap * 0.5f
                     )
                 }
             }
@@ -980,100 +1131,111 @@ private fun LegalCategoriesCard(categories: List<LegalCategoryItem>, total: Int)
 }
 
 // =============================================================================
-// Critical Legal Items (Horizontally Scrollable Table)
+// Critical Legal Items (Adaptive Table)
 // =============================================================================
+
 @Composable
 private fun CriticalLegalItemsCard(items: List<LegalUpcomingItem>) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
-        Column(modifier = Modifier.padding(vertical = tokens.extraPadding)) {
+        Column(modifier = Modifier.padding(vertical = gap)) {
             // Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = tokens.extraPadding),
+                    .padding(horizontal = gap),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Critical Legal Items", fontSize = tokens.bodyMedium, fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Text("Critical Legal Items", fontSize = tokens.bodyMedium, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                     Text("Needs review & action", fontSize = tokens.caption, color = mutedText)
                 }
                 Text("View All →", fontSize = tokens.bodySmall, color = BluePrimary, fontWeight = FontWeight.Medium)
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(gap * 0.85f))
 
-            // Horizontally Scrollable Table with Fixed 700dp Width
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-            ) {
-                Column(modifier = Modifier.width(700.dp)) {
-                    // Header Bar
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(cardBgLight)
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("RECORD / ITEM", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(220.dp))
-                        Text("OWNER", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                        Text("DUE DATE", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(110.dp))
-                        Text("PRIORITY", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(100.dp))
-                        Text("STATUS", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(140.dp))
-                    }
+            // Responsive table: fills full width on tablets and scrolls horizontally on mobile
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val minTableWidth = tokens.fieldHeight * 17.5f
+                val tableWidth = if (maxWidth > minTableWidth) maxWidth else minTableWidth
 
-                    HorizontalDivider(color = dividerColor, thickness = 1.dp)
-
-                    // Data Rows
-                    items.forEach { item ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                ) {
+                    Column(modifier = Modifier.width(tableWidth)) {
+                        // Header Bar
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .background(cardBgLight)
+                                .padding(horizontal = tokens.screenPadding, vertical = gap * 0.85f),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = item.title ?: item.number.orEmpty(),
-                                fontSize = tokens.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.width(220.dp)
-                            )
-                            Text(
-                                text = item.owner ?: "—",
-                                fontSize = tokens.caption,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.width(130.dp)
-                            )
-                            Text(
-                                text = formatDate(item.date),
-                                fontSize = tokens.caption,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.width(110.dp)
-                            )
-                            Box(modifier = Modifier.width(100.dp)) {
-                                PriorityBadge(priority = item.riskLevel ?: "Medium")
-                            }
-                            Box(modifier = Modifier.width(140.dp)) {
-                                StatusBadgePill(status = item.eventType ?: item.status ?: "In Progress")
-                            }
+                            Text("RECORD / ITEM", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(2.2f))
+                            Text("OWNER", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                            Text("DUE DATE", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.1f))
+                            Text("PRIORITY", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+                            Text("STATUS", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.4f))
                         }
-                        HorizontalDivider(color = cardBgLight, thickness = 1.dp)
+
+                        HorizontalDivider(color = dividerColor, thickness = 1.dp)
+
+                        // Data Rows
+                        items.forEach { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = tokens.screenPadding, vertical = gap * 0.85f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = item.title ?: item.number.orEmpty(),
+                                    fontSize = tokens.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(2.2f)
+                                        .padding(end = gap * 0.5f)
+                                )
+                                Text(
+                                    text = item.owner ?: "—",
+                                    fontSize = tokens.caption,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1.3f)
+                                        .padding(end = gap * 0.5f)
+                                )
+                                Text(
+                                    text = formatDate(item.date),
+                                    fontSize = tokens.caption,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.weight(1.1f)
+                                )
+                                Box(modifier = Modifier.weight(1f)) {
+                                    PriorityBadge(priority = item.riskLevel ?: "Medium")
+                                }
+                                Box(modifier = Modifier.weight(1.4f)) {
+                                    StatusBadgePill(status = item.eventType ?: item.status ?: "In Progress")
+                                }
+                            }
+                            HorizontalDivider(color = cardBgLight, thickness = 1.dp)
+                        }
                     }
                 }
             }
@@ -1082,96 +1244,107 @@ private fun CriticalLegalItemsCard(items: List<LegalUpcomingItem>) {
 }
 
 // =============================================================================
-// Approval Queue (Horizontally Scrollable Table)
+// Approval Queue (Adaptive Table)
 // =============================================================================
+
 @Composable
 private fun ApprovalQueueCard(approvals: List<LegalApprovalItem>) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
-        Column(modifier = Modifier.padding(vertical = tokens.extraPadding)) {
+        Column(modifier = Modifier.padding(vertical = gap)) {
             // Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = tokens.extraPadding),
+                    .padding(horizontal = gap),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Approval Queue", fontSize = tokens.bodyMedium, fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Text("Approval Queue", fontSize = tokens.bodyMedium, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                     Text("${approvals.size} pending decision items", fontSize = tokens.caption, color = mutedText)
                 }
                 Text("View All →", fontSize = tokens.bodySmall, color = BluePrimary, fontWeight = FontWeight.Medium)
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(gap * 0.85f))
 
-            // Horizontally Scrollable Table with Fixed 680dp Width
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-            ) {
-                Column(modifier = Modifier.width(680.dp)) {
-                    // Header Bar
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(cardBgLight)
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("REQUEST / ITEM", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(230.dp))
-                        Text("REQUESTED BY", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(190.dp))
-                        Text("DUE DATE", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                        Text("STATUS", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                    }
+            // Responsive table: fills full width on tablets and scrolls horizontally on mobile
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val minTableWidth = tokens.fieldHeight * 17f
+                val tableWidth = if (maxWidth > minTableWidth) maxWidth else minTableWidth
 
-                    HorizontalDivider(color = dividerColor, thickness = 1.dp)
-
-                    // Data Rows
-                    approvals.forEach { item ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                ) {
+                    Column(modifier = Modifier.width(tableWidth)) {
+                        // Header Bar
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .background(cardBgLight)
+                                .padding(horizontal = tokens.screenPadding, vertical = gap * 0.85f),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = item.title ?: item.requestNumber.orEmpty(),
-                                fontSize = tokens.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.width(230.dp)
-                            )
-                            Text(
-                                text = "${item.requestedBy.orEmpty()} • ${item.moduleLabel ?: "Contracts"}",
-                                fontSize = tokens.caption,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.width(190.dp)
-                            )
-                            Text(
-                                text = formatDate(item.dueDate),
-                                fontSize = tokens.caption,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.width(130.dp)
-                            )
-                            Box(modifier = Modifier.width(130.dp)) {
-                                ApprovalStatusBadge(status = item.state ?: item.stage ?: "Pending")
-                            }
+                            Text("REQUEST / ITEM", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(2.3f))
+                            Text("REQUESTED BY", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.9f))
+                            Text("DUE DATE", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                            Text("STATUS", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
                         }
-                        HorizontalDivider(color = cardBgLight, thickness = 1.dp)
+
+                        HorizontalDivider(color = dividerColor, thickness = 1.dp)
+
+                        // Data Rows
+                        approvals.forEach { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = tokens.screenPadding, vertical = gap * 0.85f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = item.title ?: item.requestNumber.orEmpty(),
+                                    fontSize = tokens.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(2.3f)
+                                        .padding(end = gap * 0.5f)
+                                )
+                                Text(
+                                    text = "${item.requestedBy.orEmpty()} • ${item.moduleLabel ?: "Contracts"}",
+                                    fontSize = tokens.caption,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1.9f)
+                                        .padding(end = gap * 0.5f)
+                                )
+                                Text(
+                                    text = formatDate(item.dueDate),
+                                    fontSize = tokens.caption,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.weight(1.3f)
+                                )
+                                Box(modifier = Modifier.weight(1.3f)) {
+                                    ApprovalStatusBadge(status = item.state ?: item.stage ?: "Pending")
+                                }
+                            }
+                            HorizontalDivider(color = cardBgLight, thickness = 1.dp)
+                        }
                     }
                 }
             }
@@ -1182,24 +1355,22 @@ private fun ApprovalQueueCard(approvals: List<LegalApprovalItem>) {
 // =============================================================================
 // Helper Badges & Formatters
 // =============================================================================
+
 @Composable
 private fun PriorityBadge(priority: String) {
     val tokens = LocalAppTokens.current
     val (bg, fg) = when (priority.lowercase()) {
-        "high"   -> Pair(redBg, redText)
+        "high" -> Pair(redBg, redText)
         "medium" -> Pair(yellowBg, orangeText)
-        else     -> Pair(greenBg, greentext)
+        else -> Pair(greenBg, greentext)
     }
 
-    Surface(shape = RoundedCornerShape(tokens.cardCornerRadius / 1.5f), color = bg) {
-        Text(
-            text = priority,
-            fontSize = tokens.label,
-            fontWeight = FontWeight.Medium,
-            color = fg,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-        )
-    }
+    StatusBadge(
+        text = priority,
+        bgColor = bg,
+        textColor = fg,
+        cornerRadius = tokens.cardCornerRadius * 0.65f
+    )
 }
 
 @Composable
@@ -1207,40 +1378,34 @@ private fun StatusBadgePill(status: String) {
     val tokens = LocalAppTokens.current
     val (bg, fg) = when (status.lowercase()) {
         "expiry", "expiring soon" -> Pair(yellowBg, orangeText)
-        "active", "in progress"   -> Pair(greenBg, greentext)
-        "renewal", "pending"      -> Pair(cyanBg, chartBlue)
-        else                      -> Pair(cardBgLight, TextSecondary)
+        "active", "in progress" -> Pair(greenBg, greentext)
+        "renewal", "pending" -> Pair(cyanBg, chartBlue)
+        else -> Pair(cardBgLight, TextSecondary)
     }
 
-    Surface(shape = RoundedCornerShape(tokens.cardCornerRadius / 1.5f), color = bg) {
-        Text(
-            text = status,
-            fontSize = tokens.label,
-            fontWeight = FontWeight.Medium,
-            color = fg,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-        )
-    }
+    StatusBadge(
+        text = status,
+        bgColor = bg,
+        textColor = fg,
+        cornerRadius = tokens.cardCornerRadius * 0.65f
+    )
 }
 
 @Composable
 private fun ApprovalStatusBadge(status: String) {
     val tokens = LocalAppTokens.current
     val (bg, fg) = when (status.lowercase()) {
-        "approved"  -> Pair(greenBg, greentext)
+        "approved" -> Pair(greenBg, greentext)
         "in review" -> Pair(primary_light, BluePrimary)
-        else        -> Pair(yellowBg, orangeText)
+        else -> Pair(yellowBg, orangeText)
     }
 
-    Surface(shape = RoundedCornerShape(tokens.cardCornerRadius / 1.5f), color = bg) {
-        Text(
-            text = status,
-            fontSize = tokens.label,
-            fontWeight = FontWeight.Medium,
-            color = fg,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-        )
-    }
+    StatusBadge(
+        text = status,
+        bgColor = bg,
+        textColor = fg,
+        cornerRadius = tokens.cardCornerRadius * 0.65f
+    )
 }
 
 private fun formatInteger(value: Double): String {

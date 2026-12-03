@@ -137,7 +137,6 @@ fun FinanceCustomerScreen(
                     onFilterClick = { }
                 )
 
-                HorizontalDivider(color = title_border)
             }
 
             // --- CONTENT SECTION ---

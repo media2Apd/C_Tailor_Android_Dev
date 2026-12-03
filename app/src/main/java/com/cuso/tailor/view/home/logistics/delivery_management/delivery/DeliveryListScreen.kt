@@ -32,8 +32,8 @@ import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.FormDropdown
 import com.cuso.tailor.view.composable.FormLabel
 import com.cuso.tailor.view.composable.FormTextArea
+import com.cuso.tailor.view.composable.ListSkeleton
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.composable.PageLoader
 import com.cuso.tailor.view.composable.PaginatedDataList
 import com.cuso.tailor.view.composable.SearchFilterBar
 import com.cuso.tailor.view.composable.TitleBar
@@ -103,13 +103,7 @@ fun DeliveryListScreen(
             }
         ) { paddingValues ->
             if (deliveriesPagingState.isInitialLoading) {
-                // Show full-screen PageLoader while deliveries are loading
-                PageLoader(
-                    modifier = Modifier.padding(paddingValues),
-                    label = "Loading deliveries",
-                    messages = listOf("Fetching deliveries", "Checking dispatch status", "Almost done"),
-                    fullScreen = true
-                )
+                ListSkeleton(modifier = Modifier.padding(paddingValues))
             } else {
                 Column(
                     modifier = Modifier

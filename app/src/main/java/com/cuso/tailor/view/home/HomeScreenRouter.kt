@@ -149,8 +149,9 @@ import com.cuso.tailor.view.home.inventory.settings.*
 import com.cuso.tailor.view.home.logistics.delivery_management.delivery.DeliveryDetailScreen
 import com.cuso.tailor.view.home.logistics.order_tracking.TrackingOverviewScreen
 import com.cuso.tailor.view.home.opening_balance.OpeningBalancesScreen
+import com.cuso.tailor.view.home.profile_settings.EditProfileScreen
+import com.cuso.tailor.view.home.profile_settings.ProfileSecurityScreen
 import com.cuso.tailor.view.home.profile_settings.ProfileSettingsScreen
-// Aliased to avoid name clash with the security module HelpCenterScreen
 import com.cuso.tailor.view.home.profile_settings.helpandsupport.HelpCenterScreen as ProfileHelpCenterScreen
 import com.cuso.tailor.view.home.profile_settings.all_settings.ModuleSettingsScreen
 import com.cuso.tailor.view.home.profile_settings.all_settings.OrganizationSettingsScreen
@@ -407,6 +408,8 @@ import com.cuso.tailor.view.home.reports.inventory.report.LowStockReorderReportS
 import com.cuso.tailor.view.home.reports.inventory.report.MaterialConsumptionReportScreen
 import com.cuso.tailor.view.home.reports.inventory.report.StockMovementReportScreen
 import com.cuso.tailor.view.home.reports.inventory.report.StockSummaryReportScreen
+import com.cuso.tailor.view.home.reports.it.reports.ItIntegrationSyncHealthReportScreen
+import com.cuso.tailor.view.home.reports.it.reports.ItSystemBackupHealthReportScreen
 import com.cuso.tailor.view.home.reports.logistics.reports.*
 import com.cuso.tailor.view.home.reports.permissions.ReportPermissions
 import com.cuso.tailor.view.home.reports.service.reports.*
@@ -735,6 +738,7 @@ fun HomeScreenRouter(
             "home", "settings", "home_organization_profile", "home_branch_management",
             "home_department_teams", "home_approval_rules", "home_create_approval_rule", "home_designation", "home_role_management", "home_create_role",
             "home_opening_balance", "home_warehouse_management", "profile-settings",
+            "profile_edit", "profile_security",
             "settings_overview", "manage_subscription", "module_settings",
             "organization_settings", "home_business_setup", "profile_help_center" -> {
                 HomeAndSettingsRouter(
@@ -1233,6 +1237,7 @@ fun HomeScreenRouter(
             "reports_sec_incidents_alerts", "reports_sec_access_activity",
             "reports_sec_api_integrations",
             "reports_it_assets", "reports_it_service_desk",
+            "reports_it_integration_sync", "reports_it_system_backup",
             "reports_it", "reports_security", "reports_legal",
                 // Finance
             "reports_fin_revenue_expense", "reports_fin_receivables_aging", "reports_fin_payables_aging",
@@ -1495,6 +1500,7 @@ private fun HomeAndSettingsRouter(
 
         "profile-settings" -> ProfileSettingsScreen(
             onClose = onGoBack,
+            onGoToProfile = { onNavigate("profile_edit") },
             onOrganizationSetup = { onSafeNavigate("settings_overview") },
             onBranchManagement = { onSafeNavigate("home_branch_management") },
             onGarmentType = { onSafeNavigate("sales_garment_type") },
@@ -1507,13 +1513,37 @@ private fun HomeAndSettingsRouter(
             onHR = { onSafeNavigate("hr_all_employees") },
             onIT = { onShowComingSoon("IT Settings Coming Soon") },
             onLegal = { onShowComingSoon("Legal Settings Coming Soon") },
-            onSecurity = { onShowComingSoon("Security Settings Coming Soon") },
+            onSecurity = { onNavigate("profile_security") },
             onReports = { onSafeNavigate("reports_sales") },
             onDepartment = { onSafeNavigate("home_department_teams") },
             onDesignation = { onSafeNavigate("home_designation") },
             // Open the profile Help Center screen
             onHelpSupport = { onSafeNavigate("profile_help_center") },
             onLogout = {
+                settingsViewModel.logout {
+                    authViewModel.logout {
+                        navController.navigate("login") {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    }
+                }
+            }
+        )
+
+        "profile_edit" -> EditProfileScreen(
+            onClose = onGoBack
+        )
+
+        "profile_security" -> ProfileSecurityScreen(
+            onClose = onGoBack,
+            onSetup2fa = {
+                // Open TwoFactorSetupScreen on root NavHost for full-screen display
+                navController.navigate("two-factor-setup?fromSettings=true") {
+                    launchSingleTop = true
+                }
+            },
+            onPasswordChangedLogout = {
+                // Clear local session and redirect to login after password update
                 settingsViewModel.logout {
                     authViewModel.logout {
                         navController.navigate("login") {
@@ -6992,7 +7022,16 @@ private fun ItRouter(
     when (screen) {
         "it_dashboard" -> ItGuard("dashboard", PermissionAction.VIEW) {
             ItDashboardScreen(
-                onNavigateToRoute = { route -> onSafeNavigate(route, null) },
+                onNavigateToRoute = { route ->
+                    val targetRoute = when (route) {
+                        "it_monitoring" -> "it_device_management"
+                        "it_tickets" -> "it_service_desk"
+                        else -> route
+                    }
+                    if (targetRoute.isNotBlank()) {
+                        onSafeNavigate(targetRoute, PermissionAction.VIEW)
+                    }
+                },
                 viewModel = itViewModel
             )
         }
@@ -7775,20 +7814,56 @@ private fun ReportsRouter(
                     val title = reportItem.title.lowercase()
                     when {
                         id in setOf("itassetregister", "it_asset_register", "it_assets", "it_asset_report") ||
-                                title.contains("asset") || title.contains("hardware") -> onSafeNavigate("reports_it_assets", PermissionAction.VIEW)
+                                title.contains("asset") || title.contains("hardware") ->
+                            onSafeNavigate("reports_it_assets", PermissionAction.VIEW)
+
                         id in setOf("itservicedesk", "it_service_desk", "it_service_desk_report", "it_sla_report") ||
-                                title.contains("service desk") || title.contains("ticket") || title.contains("sla") -> onSafeNavigate("reports_it_service_desk", PermissionAction.VIEW)
+                                title.contains("service desk") || title.contains("ticket") || title.contains("sla") ->
+                            onSafeNavigate("reports_it_service_desk", PermissionAction.VIEW)
+
+                        id in setOf(
+                            "itintegrationsync",
+                            "it_integration_sync",
+                            "it_integration_sync_health",
+                            "integration_sync",
+                            "integration_sync_health"
+                        ) || title.contains("integration") || title.contains("sync") ->
+                            onSafeNavigate("reports_it_integration_sync", PermissionAction.VIEW)
+
+                        id in setOf(
+                            "itsystembackup",
+                            "it_system_backup",
+                            "it_system_backup_health",
+                            "system_backup",
+                            "system_backup_health"
+                        ) || title.contains("backup") || title.contains("system") ->
+                            onSafeNavigate("reports_it_system_backup", PermissionAction.VIEW)
+
                         else -> onShowComingSoon("Coming Soon, Stay tuned!")
                     }
                 }
             )
         }
 
-        "reports_it_assets" -> ReportsGuard("itAssetRegister", PermissionAction.VIEW) { ItAssetReportScreen(onClose = onGoBack, viewModel = hrReportViewModel) }
+        "reports_it_assets" -> ReportsGuard("itAssetRegister", PermissionAction.VIEW) {
+            ItAssetReportScreen(onClose = onGoBack, viewModel = hrReportViewModel)
+        }
         "reports_it_service_desk" -> ReportsGuard("itServiceDesk", PermissionAction.VIEW) {
             ItServiceDeskReportScreen(
                 onClose = onGoBack,
                 onViewTicketAudit = { _ -> onSafeNavigate("it_service_desk", PermissionAction.VIEW) },
+                viewModel = hrReportViewModel
+            )
+        }
+        "reports_it_integration_sync" -> ReportsGuard("itIntegrationSync", PermissionAction.VIEW) {
+            ItIntegrationSyncHealthReportScreen(
+                onClose = onGoBack,
+                viewModel = hrReportViewModel
+            )
+        }
+        "reports_it_system_backup" -> ReportsGuard("itSystemBackup", PermissionAction.VIEW) {
+            ItSystemBackupHealthReportScreen(
+                onClose = onGoBack,
                 viewModel = hrReportViewModel
             )
         }

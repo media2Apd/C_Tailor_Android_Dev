@@ -76,8 +76,6 @@ fun CustomerReceiptsListScreen(
                 onClose = onClose
             )
 
-            Spacer(modifier = Modifier.height(tokens.extraPadding * 0.8f))
-
             // Search Bar Filter
             SearchFilterBar(
                 query = searchQuery,
@@ -87,8 +85,6 @@ fun CustomerReceiptsListScreen(
                 },
                 placeholder = "Search receipt number, customer..."
             )
-
-            Spacer(modifier = Modifier.height(tokens.extraPadding * 0.8f))
 
             // Content List Section
             Box(

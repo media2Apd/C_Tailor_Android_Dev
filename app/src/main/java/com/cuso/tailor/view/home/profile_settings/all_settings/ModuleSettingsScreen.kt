@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -45,7 +46,7 @@ import com.cuso.tailor.view.home.search.SearchablePageItem
 import com.cuso.tailor.view.home.search.extractSearchablePages
 import com.cuso.tailor.viewmodel.PermissionViewModel
 
-// Sub-Item Model supporting optional nested children
+// Sub-item model supporting optional nested children
 data class ModuleSubItem(
     val title: String,
     val permissionModule: String? = null,
@@ -54,7 +55,7 @@ data class ModuleSubItem(
     val children: List<ModuleSubItem> = emptyList()
 )
 
-// Module Setting Item Model
+// Module setting item model
 data class ModuleSettingItem(
     val id: String,
     val title: String,
@@ -104,6 +105,7 @@ fun ModuleSettingsScreen(
     onConfigureReports: () -> Unit = { onNavigateToModule("reports_sales") }
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     var searchQuery by remember { mutableStateOf("") }
     val permissionViewModel: PermissionViewModel = hiltViewModel()
     val myPermissions by permissionViewModel.myPermissions.collectAsStateWithLifecycle()
@@ -170,18 +172,7 @@ fun ModuleSettingsScreen(
         onConfigureReports
     ) {
         listOf(
-            // 1. Home
-            ModuleSettingItem(
-                id = "home",
-                title = "Home",
-                description = "Configure dashboard, widgets, and role-based home experience.",
-                icon = R.drawable.home,
-                tags = listOf("Dashboard", "Widgets", "Shortcuts"),
-                isConfigured = true,
-                onConfigure = { checkAndNavigate("home", "organizationProfile", "Home", onConfigureHome) }
-            ),
-
-            // 2. Sales
+            // Sales
             ModuleSettingItem(
                 id = "sales",
                 title = "Sales",
@@ -222,43 +213,7 @@ fun ModuleSettingsScreen(
                 onConfigure = { checkAndNavigate("sales", "designSetup", "Sales", onConfigureSales) }
             ),
 
-            // 3. Marketing
-            ModuleSettingItem(
-                id = "marketing",
-                title = "Marketing",
-                description = "Manage campaigns, email automation, and audience engagement.",
-                icon = R.drawable.marketing,
-                tags = listOf("Campaigns", "Lead Sources", "Communication"),
-                isConfigured = true,
-                onConfigure = { checkAndNavigate("marketing", "dashboard", "Marketing", onConfigureMarketing) }
-            ),
-
-            // 4. Finance
-            ModuleSettingItem(
-                id = "finance",
-                title = "Finance",
-                description = "Manage billing, payments, accounting and financial workflows.",
-                icon = R.drawable.finance,
-                tags = listOf("Billing", "Payments", "Accounting"),
-                isConfigured = true,
-                subItems = listOf(
-                    ModuleSubItem(
-                        title = "GST Settings",
-                        permissionModule = "finance",
-                        permissionFeature = "finTaxRegistration",
-                        onClick = { checkAndNavigate("finance", "finTaxRegistration", "Finance - GST Settings", onNavigateGstSettings) }
-                    ),
-                    ModuleSubItem(
-                        title = "Tax Rates & Rules",
-                        permissionModule = "finance",
-                        permissionFeature = "finTaxRatesRules",
-                        onClick = { checkAndNavigate("finance", "finTaxRatesRules", "Finance - Tax Rates & Rules", onNavigateTaxRates) }
-                    )
-                ),
-                onConfigure = { checkAndNavigate("finance", "finChartOfAccounts", "Finance", onConfigureFinance) }
-            ),
-
-            // 5. Inventory
+            // Inventory
             ModuleSettingItem(
                 id = "inventory",
                 title = "Inventory",
@@ -293,18 +248,7 @@ fun ModuleSettingsScreen(
                 onConfigure = { checkAndNavigate("inventory", "warehouseStructure", "Inventory", onNavigateLocationStructure) }
             ),
 
-            // 6. Logistics
-            ModuleSettingItem(
-                id = "logistics",
-                title = "Logistics",
-                description = "Manage shipping, fleet tracking, and delivery operations.",
-                icon = R.drawable.logistics,
-                tags = listOf("Delivery", "Dispatch", "Shipment"),
-                isConfigured = true,
-                onConfigure = { checkAndNavigate("logistics", "delivery", "Logistics", onConfigureLogistics) }
-            ),
-
-            // 7. Services
+            // Services
             ModuleSettingItem(
                 id = "services",
                 title = "Services",
@@ -329,7 +273,7 @@ fun ModuleSettingsScreen(
                 onConfigure = { checkAndNavigate("services", "dashboard", "Services", onConfigureServices) }
             ),
 
-            // 8. Human Resources
+            // Human Resources
             ModuleSettingItem(
                 id = "hr",
                 title = "Human Resources",
@@ -364,50 +308,6 @@ fun ModuleSettingsScreen(
                     )
                 ),
                 onConfigure = { checkAndNavigate("hr", "employeeManagement", "Human Resources", onConfigureHR) }
-            ),
-
-            // 9. IT
-            ModuleSettingItem(
-                id = "it",
-                title = "IT",
-                description = "Manage IT assets, helpdesk, network, and infrastructure.",
-                icon = R.drawable.it,
-                tags = listOf("Assets", "Access", "System Rules"),
-                isConfigured = true,
-                onConfigure = { checkAndNavigate("it", "deviceManagement", "IT", onConfigureIT) }
-            ),
-
-            // 10. Legal
-            ModuleSettingItem(
-                id = "legal",
-                title = "Legal",
-                description = "Manage contracts, compliance, and legal document workflows.",
-                icon = R.drawable.legal,
-                tags = listOf("Contracts", "Approvals", "Documents"),
-                isConfigured = true,
-                onConfigure = { checkAndNavigate("legal", "dashboard", "Legal", onConfigureLegal) }
-            ),
-
-            // 11. Security
-            ModuleSettingItem(
-                id = "security",
-                title = "Security",
-                description = "Configure access control, audit logs, and security policies.",
-                icon = R.drawable.security,
-                tags = listOf("Access", "Authentication", "Policies"),
-                isConfigured = true,
-                onConfigure = { checkAndNavigate("security", "dashboard", "Security", onConfigureSecurity) }
-            ),
-
-            // 12. Reports
-            ModuleSettingItem(
-                id = "reports",
-                title = "Reports",
-                description = "Build dashboards, schedule reports, and configure analytics.",
-                icon = R.drawable.reports,
-                tags = listOf("Reports", "Visibility", "Exports"),
-                isConfigured = true,
-                onConfigure = { checkAndNavigate("reports", "orderMasterRegister", "Reports", onConfigureReports) }
             )
         )
     }
@@ -497,39 +397,88 @@ fun ModuleSettingsScreen(
                 .background(Primary_background)
         ) {
             TitleBar(title = "Module Settings", onClose = onClose)
-            HorizontalDivider(color = title_border)
-
-            SearchFilterBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                placeholder = "Search modules or any app page...",
-                accentColor = Primary,
-                borderColor = BorderGray,
-                textSecondaryColor = TextSecondary,
-                onFilterClick = { }
-            )
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = tokens.screenPadding, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues(vertical = gap),
+                verticalArrangement = Arrangement.spacedBy(gap * 1.2f)
             ) {
+                // Normal scrollable search bar centered in the row without a background layer
+                item(key = "search_bar") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(if (tokens.isTablet) 0.65f else 1f)
+                        ) {
+                            SearchFilterBar(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                placeholder = if (tokens.isTablet) "Search modules..." else "Search modules or any app page...",
+                                isSearchBarAlone = true,
+                                accentColor = Primary,
+                                borderColor = BorderGray,
+                                textSecondaryColor = TextSecondary
+                            )
+                        }
+                    }
+                }
+
                 if (searchQuery.isNotBlank() && filteredModules.isNotEmpty()) {
                     item(key = "header_module_settings") {
                         Text(
                             text = "MODULE SETTINGS",
                             fontSize = tokens.label,
                             fontWeight = FontWeight.SemiBold,
-                            color = mutedText
+                            color = mutedText,
+                            modifier = Modifier.padding(horizontal = tokens.screenPadding)
                         )
                     }
                 }
 
-                itemsIndexed(filteredModules, key = { index, module -> module.id.ifBlank { "module" } + "_$index" }) { _, module ->
-                    ModuleSettingCard(
-                        module = module,
-                        forceExpand = searchQuery.isNotBlank() && module.subItems.isNotEmpty()
-                    )
+                if (tokens.isTablet) {
+                    // Two-column tablet grid (2 module cards per row)
+                    val gridColumns = 2
+                    val moduleRows = filteredModules.chunked(gridColumns)
+                    itemsIndexed(
+                        items = moduleRows,
+                        key = { rowIdx, rowModules ->
+                            "tablet_module_row_${rowModules.firstOrNull()?.id.orEmpty()}_$rowIdx"
+                        }
+                    ) { _, rowModules ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = tokens.screenPadding)
+                                .height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(gap * 1.2f)
+                        ) {
+                            rowModules.forEach { module ->
+                                TabletModuleGridCard(
+                                    module = module,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                            }
+                            repeat(gridColumns - rowModules.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                } else {
+                    itemsIndexed(
+                        items = filteredModules,
+                        key = { index, module -> module.id.ifBlank { "module" } + "_$index" }
+                    ) { _, module ->
+                        ModuleSettingCard(
+                            module = module,
+                            forceExpand = searchQuery.isNotBlank() && module.subItems.isNotEmpty(),
+                            modifier = Modifier.padding(horizontal = tokens.screenPadding)
+                        )
+                    }
                 }
 
                 if (matchingAppPages.isNotEmpty()) {
@@ -539,15 +488,48 @@ fun ModuleSettingsScreen(
                             fontSize = tokens.label,
                             fontWeight = FontWeight.SemiBold,
                             color = mutedText,
-                            modifier = Modifier.padding(top = 4.dp)
+                            modifier = Modifier.padding(horizontal = tokens.screenPadding, vertical = gap * 0.35f)
                         )
                     }
 
-                    itemsIndexed(matchingAppPages, key = { index, page -> "page_${page.id.ifBlank { "page" }}_$index" }) { _, page ->
-                        ModuleSearchPageRow(
-                            page = page,
-                            onClick = { onNavigateToModule(page.routeKey) }
-                        )
+                    if (tokens.isTablet) {
+                        val pageRows = matchingAppPages.chunked(2)
+                        itemsIndexed(
+                            items = pageRows,
+                            key = { rowIdx, rowPages -> "tablet_page_row_${rowPages.firstOrNull()?.id.orEmpty()}_$rowIdx" }
+                        ) { _, rowPages ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = tokens.screenPadding)
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(gap)
+                            ) {
+                                rowPages.forEach { page ->
+                                    ModuleSearchPageRow(
+                                        page = page,
+                                        onClick = { onNavigateToModule(page.routeKey) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                    )
+                                }
+                                if (rowPages.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    } else {
+                        itemsIndexed(
+                            items = matchingAppPages,
+                            key = { index, page -> "page_${page.id.ifBlank { "page" }}_$index" }
+                        ) { _, page ->
+                            ModuleSearchPageRow(
+                                page = page,
+                                onClick = { onNavigateToModule(page.routeKey) },
+                                modifier = Modifier.padding(horizontal = tokens.screenPadding)
+                            )
+                        }
                     }
                 }
             }
@@ -564,12 +546,222 @@ fun ModuleSettingsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TabletModuleGridCard(
+    module: ModuleSettingItem,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val isEnabled = module.subItems.isNotEmpty()
+
+    val statusBg = when {
+        !isEnabled -> light_grey
+        module.isConfigured -> greenBg
+        else -> yellowBg
+    }
+    val statusTextColor = when {
+        !isEnabled -> TextSecondary
+        module.isConfigured -> darkGreenBg
+        else -> yellowText
+    }
+    val statusLabel = when {
+        !isEnabled -> "Disabled"
+        module.isConfigured -> "Configured"
+        else -> "Setup Required"
+    }
+
+    Card(
+        shape = RoundedCornerShape(tokens.cardCornerRadius),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isEnabled) whiteBg else disabledbox
+        ),
+        border = BorderStroke(1.dp, sectionBorder),
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(if (isEnabled) 1f else 0.55f)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(tokens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
+        ) {
+            // Top Row: Icon Box + Status Pill
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(tokens.fieldHeight)
+                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                        .background(if (isEnabled) background_light_purple else light_grey),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = module.icon),
+                        contentDescription = null,
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(tokens.iconSize)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(tokens.cardCornerRadius))
+                        .background(statusBg)
+                        .padding(horizontal = gap * 0.65f, vertical = gap * 0.25f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = statusLabel,
+                        color = statusTextColor,
+                        fontSize = tokens.label,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            // Module Title & Description
+            Text(
+                text = module.title,
+                fontSize = tokens.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = title_color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Text(
+                text = module.description,
+                fontSize = tokens.caption,
+                color = close_color,
+                fontWeight = FontWeight.Normal,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            // Interactive Sub-Item Chips (matching tablet reference card pills)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(gap * 0.45f),
+                verticalArrangement = Arrangement.spacedBy(gap * 0.45f)
+            ) {
+                if (module.subItems.isNotEmpty()) {
+                    module.subItems.forEach { subItem ->
+                        var childMenuExpanded by remember { mutableStateOf(false) }
+                        Box {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                                    .background(Primary_background)
+                                    .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                                    .clickable(enabled = isEnabled) {
+                                        if (subItem.children.isNotEmpty()) {
+                                            childMenuExpanded = true
+                                        } else {
+                                            subItem.onClick?.invoke()
+                                        }
+                                    }
+                                    .padding(horizontal = gap * 0.55f, vertical = gap * 0.25f)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(gap * 0.2f)
+                                ) {
+                                    Text(
+                                        text = subItem.title,
+                                        fontSize = tokens.label,
+                                        fontWeight = FontWeight.Medium,
+                                        color = TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (subItem.children.isNotEmpty()) {
+                                        Icon(
+                                            imageVector = Icons.Default.KeyboardArrowDown,
+                                            contentDescription = null,
+                                            tint = TextSecondary,
+                                            modifier = Modifier.size(tokens.iconSize * 0.65f)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (subItem.children.isNotEmpty()) {
+                                DropdownMenu(
+                                    expanded = childMenuExpanded,
+                                    onDismissRequest = { childMenuExpanded = false },
+                                    modifier = Modifier.background(whiteBg)
+                                ) {
+                                    subItem.children.forEach { child ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = child.title,
+                                                    fontSize = tokens.bodySmall,
+                                                    color = title_color
+                                                )
+                                            },
+                                            onClick = {
+                                                childMenuExpanded = false
+                                                child.onClick?.invoke()
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    module.tags.forEach { tag ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                                .background(Primary_background)
+                                .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                                .padding(horizontal = gap * 0.55f, vertical = gap * 0.25f)
+                        ) {
+                            Text(
+                                text = tag,
+                                fontSize = tokens.label,
+                                fontWeight = FontWeight.Medium,
+                                color = mutedText,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f, fill = true))
+
+            // Footer CTA Link
+            Text(
+                text = if (isEnabled) "Configure ${module.title} →" else "Not Available",
+                fontSize = tokens.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = if (isEnabled) Primary else mutedText,
+                modifier = if (isEnabled) {
+                    Modifier.clickable { module.onConfigure() }
+                } else {
+                    Modifier
+                }
+            )
+        }
+    }
+}
 @Composable
 fun ModuleSettingCard(
+    modifier: Modifier = Modifier,
     module: ModuleSettingItem,
     forceExpand: Boolean = false
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     // Enable only modules that have dropdown sub-items
     val isEnabled = module.subItems.isNotEmpty()
     var isExpanded by remember { mutableStateOf(false) }
@@ -594,12 +786,12 @@ fun ModuleSettingCard(
     Card(
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         colors = CardDefaults.cardColors(
-            containerColor = if (isEnabled) whiteBg else light_grey
+            containerColor = if (isEnabled) whiteBg else disabledbox
         ),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 1.dp
         ),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .alpha(if (isEnabled) 1f else 0.55f)
     ) {
@@ -631,7 +823,7 @@ fun ModuleSettingCard(
                     )
                 }
 
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(gap))
 
                 Text(
                     text = module.title,
@@ -643,8 +835,8 @@ fun ModuleSettingCard(
 
                 Box(
                     modifier = Modifier
-                        .background(statusBg, RoundedCornerShape(20.dp))
-                        .padding(horizontal = 8.dp, vertical = 0.dp),
+                        .background(statusBg, RoundedCornerShape(tokens.cardCornerRadius * 1.3f))
+                        .padding(horizontal = gap * 0.7f, vertical = 0.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -656,7 +848,7 @@ fun ModuleSettingCard(
                 }
 
                 if (isEnabled) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(gap * 0.5f))
                     Icon(
                         imageVector = if (showExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                         contentDescription = null,
@@ -666,7 +858,7 @@ fun ModuleSettingCard(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(gap * 0.7f))
 
             Text(
                 text = module.description,
@@ -683,7 +875,7 @@ fun ModuleSettingCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp)
+                        .padding(top = gap * 0.85f)
                 ) {
                     module.subItems.forEach { subItem ->
                         HorizontalDivider(
@@ -707,6 +899,7 @@ private fun SubItemRowRenderer(
     forceExpand: Boolean = false
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     val hasChildren = subItem.children.isNotEmpty()
     var isChildGroupExpanded by remember { mutableStateOf(false) }
     val showChildExpanded = forceExpand || isChildGroupExpanded
@@ -717,7 +910,7 @@ private fun SubItemRowRenderer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { isChildGroupExpanded = !isChildGroupExpanded }
-                    .padding(vertical = 12.dp, horizontal = 4.dp),
+                    .padding(vertical = gap, horizontal = gap * 0.35f),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -744,14 +937,14 @@ private fun SubItemRowRenderer(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, bottom = 4.dp)
+                        .padding(start = tokens.screenPadding, bottom = gap * 0.35f)
                 ) {
                     subItem.children.forEach { child ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { child.onClick?.invoke() }
-                                .padding(vertical = 10.dp, horizontal = 6.dp),
+                                .padding(vertical = gap * 0.85f, horizontal = gap * 0.5f),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -778,7 +971,7 @@ private fun SubItemRowRenderer(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { subItem.onClick?.invoke() }
-                .padding(vertical = 12.dp, horizontal = 4.dp),
+                .padding(vertical = gap, horizontal = gap * 0.35f),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -802,24 +995,26 @@ private fun SubItemRowRenderer(
 @Composable
 private fun ModuleSearchPageRow(
     page: SearchablePageItem,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Card(
         shape = RoundedCornerShape(tokens.cardCornerRadius * 0.85f),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
         border = BorderStroke(1.dp, sectionBorder),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = tokens.screenPadding, vertical = 12.dp),
+                .padding(horizontal = tokens.screenPadding, vertical = gap),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
             Box(
                 modifier = Modifier
@@ -838,7 +1033,7 @@ private fun ModuleSearchPageRow(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.2f)
             ) {
                 Text(
                     text = page.title,

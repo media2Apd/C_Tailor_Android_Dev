@@ -37,7 +37,6 @@ import com.cuso.tailor.ui.theme.light_grey
 import com.cuso.tailor.ui.theme.mutedText
 import com.cuso.tailor.ui.theme.redBg
 import com.cuso.tailor.ui.theme.redText
-import com.cuso.tailor.ui.theme.title_border
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.formatCurrency
@@ -201,7 +200,6 @@ fun InventoryScreen(
                     onFilterClick = { filterDrawerState.open() }
                 )
             }
-            HorizontalDivider(color = title_border)
 
             val isErrorState = errorMessage != null &&
                     displayPagingState.items.isEmpty() &&

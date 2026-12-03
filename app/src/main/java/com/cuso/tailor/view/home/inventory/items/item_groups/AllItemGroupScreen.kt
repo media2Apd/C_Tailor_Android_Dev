@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +43,6 @@ import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.background_light_purple
 import com.cuso.tailor.ui.theme.mutedText
 import com.cuso.tailor.ui.theme.redText
-import com.cuso.tailor.ui.theme.title_border
 import com.cuso.tailor.view.composable.AppErrorState
 import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.DataCardField
@@ -184,8 +182,6 @@ fun AllItemGroupScreen(
                     textSecondaryColor = mutedText,
                     onFilterClick = { filterDrawerState.open() }
                 )
-
-                HorizontalDivider(color = title_border, thickness = 2.dp)
 
                 Box(
                     modifier = Modifier

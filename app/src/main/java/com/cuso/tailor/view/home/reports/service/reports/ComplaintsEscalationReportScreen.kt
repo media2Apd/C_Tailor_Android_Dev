@@ -126,11 +126,11 @@ fun ComplaintsEscalationReportScreen(
         sectionTitle = "Complaint Escalation Register",
         searchQuery = searchQuery,
         onSearchQueryChange = viewModel::onComplaintsSearchChange,
-        searchPlaceholder = "Search by complaint, order or customer...",
+        searchPlaceholder = "Search by complaint, garment or customer...",
         metrics = metrics,
         pagingState = pagingState,
         filteredItems = filteredList,
-        itemKey = { it.id },
+        itemKey = { it.complaintId.ifBlank { it.complaintCode } },
         filterSections = filterSections,
         activeFilterCount = activeFilterCount,
         onApplyFilters = { updated ->
@@ -156,13 +156,13 @@ fun ComplaintsEscalationReportScreen(
         emptyMessage = "No complaints or escalations found."
     ) { item ->
         val isResolved = item.status.equals("Resolved", true)
-        val badgeText = if (isResolved) greentext else if (item.isSlaBreached) redText else yellowText
-        val badgeBg = if (isResolved) greenBg else if (item.isSlaBreached) redBg else yellowBg
+        val badgeText = if (isResolved) greentext else if (item.slaBreached) redText else yellowText
+        val badgeBg = if (isResolved) greenBg else if (item.slaBreached) redBg else yellowBg
 
         DataCard(
             item = item,
             title = item.customerName.ifBlank { "--" },
-            subtitle = "${item.complaintCode.ifBlank { "--" }}  •  ${item.orderCode.ifBlank { "--" }}",
+            subtitle = "${item.complaintCode.ifBlank { "--" }}  •  ${item.garmentName.ifBlank { "--" }}",
             topBadgeText = item.status.ifBlank { "Open" },
             topBadgeTextColor = badgeText,
             topBadgeBgColor = badgeBg,
@@ -173,9 +173,9 @@ fun ComplaintsEscalationReportScreen(
             onClick = onViewDetail,
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Severity") {
+                    ReportInlineMetricRow(label = "Severity & Title") {
                         Text(
-                            text = item.severity.ifBlank { "--" },
+                            text = "${item.severity.ifBlank { "--" }}  •  ${item.complaintTitle.ifBlank { "--" }}",
                             fontSize = tokens.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = if (item.severity.equals("Critical", true)) redText else TextPrimary
@@ -184,19 +184,24 @@ fun ComplaintsEscalationReportScreen(
                     ReportDetailGridBox(
                         rows = listOf(
                             listOf(
-                                ReportGridCell("Category", item.category.ifBlank { "--" }),
-                                ReportGridCell("Assigned To", item.assignedTo.ifBlank { "Unassigned" }),
-                                ReportGridCell("SLA", if (item.isSlaBreached) "Breached" else "Within SLA")
+                                ReportGridCell("Category", item.complaintCategory.ifBlank { "--" }),
+                                ReportGridCell("Sub-Category", item.defectSubCategory.ifBlank { "--" }),
+                                ReportGridCell("SLA", if (item.slaBreached) "Breached" else "Within SLA")
                             ),
                             listOf(
-                                ReportGridCell("Logged On", viewModel.formatDate(item.createdAt)),
-                                ReportGridCell("Resolved On", viewModel.formatDate(item.resolvedAt)),
-                                ReportGridCell("Contact", item.customerPhone.ifBlank { "--" })
+                                ReportGridCell("Root Cause", item.rootCauseCategory.ifBlank { "--" }),
+                                ReportGridCell("Resolution", item.resolutionAction.ifBlank { "--" }),
+                                ReportGridCell("Approval", viewModel.formatStatusLabel(item.approvalStatus))
+                            ),
+                            listOf(
+                                ReportGridCell("Contact", item.customerPhone.ifBlank { "--" }),
+                                ReportGridCell("Target Date", viewModel.formatDate(item.targetResolutionDate)),
+                                ReportGridCell("Logged On", viewModel.formatDate(item.createdAt))
                             )
                         )
                     )
                     Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = item.description.ifBlank { "No description provided" })
+                    ReportCardFooterCaption(text = "Garment category: ${item.garmentCategory.ifBlank { "--" }}")
                 }
             }
         )

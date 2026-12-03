@@ -51,7 +51,7 @@ android {
             buildConfigField(
                 "String",
                 "BASE_URL",
-                "\"http://192.168.88.5:5000/\""
+                "\"http://192.168.88.21:5000/\""
             )
         }
 
@@ -68,11 +68,10 @@ android {
             buildConfigField(
                 "String",
                 "BASE_URL",
-                "\"https://tailorapi.cusotechnologies.com/\""
+                "\"https://cuso-tailor-demo.onrender.com/\""
             )
         }
     }
-
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -93,7 +92,6 @@ android {
 }
 
 dependencies {
-
     // Compose BOM
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

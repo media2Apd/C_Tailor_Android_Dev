@@ -217,13 +217,13 @@ data class GstInwardSuppliesDto(
 @Serializable
 data class GstRateBreakdownItemDto(
     val taxName: String = "",
-    val taxType: String = "",
-    val rate: Double = 0.0,
-    val outwardTaxable: Double = 0.0,
+    val ratePercent: Double = 0.0,
+    val outputTaxable: Double = 0.0,
     val outputTax: Double = 0.0,
-    val inwardTaxable: Double = 0.0,
-    val inputTaxCredit: Double = 0.0,
-    val netTaxPayable: Double = 0.0,
+    val inputTaxable: Double = 0.0,
+    val inputTax: Double = 0.0,
+    val netTax: Double = 0.0,
+    val taxType: String = "",
     val currency: String = "INR"
 )
 
@@ -318,9 +318,19 @@ data class AdvancePaymentSummaryDto(
 data class PaymentModeReportResponse(
     val success: Boolean = false,
     val message: String? = null,
+    val currency: String = "INR",
     val data: List<PaymentModeItemDto> = emptyList(),
+    val collectionsByPaymentMode: List<PaymentModeBreakdownStatDto> = emptyList(),
+    val paymentsByPaymentMode: List<PaymentModeBreakdownStatDto> = emptyList(),
     val pagination: ReportPaginationDto? = null,
     val summary: PaymentModeSummaryDto? = null
+)
+
+@Serializable
+data class PaymentModeBreakdownStatDto(
+    val paymentMode: String = "",
+    val totalAmount: Double = 0.0,
+    val transactionCount: Int = 0
 )
 
 @Serializable
@@ -331,7 +341,7 @@ data class PaymentModeItemDto(
     val paymentMode: String = "",
     val amount: Double = 0.0,
     val referenceNumber: String = "",
-    val customer: FinanceCustomerSummaryDto = FinanceCustomerSummaryDto(),
+    val customer: FinanceCustomerSummaryDto? = null,
     val depositedTo: String = ""
 )
 
@@ -366,6 +376,7 @@ data class BalancePendingItemDto(
     val daysOverdue: Int = 0,
     val customer: FinanceCustomerSummaryDto = FinanceCustomerSummaryDto(),
     val grandTotal: Double = 0.0,
+    val amountPaid: Double = 0.0,
     val balanceDue: Double = 0.0,
     val status: String = "",
     val currency: String = "INR"
@@ -386,7 +397,9 @@ data class BalancePendingSummaryDto(
 data class OverduePaymentReportResponse(
     val success: Boolean = false,
     val message: String? = null,
+    val currency: String = "INR",
     val data: List<OverduePaymentItemDto> = emptyList(),
+    val supplierOverdueBills: List<OverduePaymentItemDto> = emptyList(),
     val pagination: ReportPaginationDto? = null,
     val summary: OverduePaymentSummaryDto? = null
 )
@@ -394,6 +407,13 @@ data class OverduePaymentReportResponse(
 @Serializable
 data class OverduePaymentItemDto(
     val id: String = "",
+    val invoiceId: String = "",
+    val invoiceNumber: String = "",
+    val invoiceDate: String? = null,
+    val billId: String = "",
+    val billNumber: String = "",
+    val supplierBillReference: String = "",
+    val billDate: String? = null,
     val documentId: String = "",
     val documentNumber: String = "",
     val partyType: String = "",

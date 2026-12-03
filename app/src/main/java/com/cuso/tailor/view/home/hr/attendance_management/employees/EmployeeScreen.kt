@@ -176,7 +176,6 @@ fun AllEmployeesScreen(
                     )
                 }
 
-                HorizontalDivider(color = BorderColor)
 
                 when {
                     // Persistent error state

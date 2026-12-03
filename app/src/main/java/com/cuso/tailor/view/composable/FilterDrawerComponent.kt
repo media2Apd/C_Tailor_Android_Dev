@@ -49,9 +49,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
+import com.cuso.tailor.ui.theme.BorderGray
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.Primary_background
 import com.cuso.tailor.ui.theme.TextPrimary
@@ -59,10 +59,11 @@ import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.mutedText
 import com.cuso.tailor.ui.theme.orangeText
 import com.cuso.tailor.ui.theme.primary_light
+import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.title_color
 import com.cuso.tailor.ui.theme.whiteBg
 
-// ── Filter Section Data ──
+// Filter Section Data
 enum class FilterSectionType {
     CHIP_GRID,
     CHECKBOX_LIST,
@@ -90,7 +91,7 @@ data class FilterOption(
     val isSelected: Boolean = false
 )
 
-// ── Default Lead Filter Options from Reference ──
+// Default Lead Filter Options
 fun getDefaultLeadFilterSections(): List<FilterSection> = listOf(
     FilterSection(
         title = "Date Range",
@@ -151,7 +152,7 @@ fun getDefaultLeadFilterSections(): List<FilterSection> = listOf(
     )
 )
 
-// ── Filter Drawer State ──
+// Filter Drawer State
 @Stable
 interface FilterDrawerState {
     val isOpen: Boolean
@@ -174,7 +175,7 @@ fun rememberFilterDrawerState(): FilterDrawerState {
     return remember { FilterDrawerStateImpl() }
 }
 
-// ── Animated Filter Page with CSS Glassmorphism Effect ──
+// Animated Filter Page with Glassmorphism Effect
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FilterDrawer(
@@ -188,6 +189,7 @@ fun FilterDrawer(
     content: @Composable (ColumnScope.() -> Unit)? = null
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     var currentSections by remember(sections) {
         val base = if (sections.isEmpty()) getDefaultLeadFilterSections() else sections
@@ -201,12 +203,12 @@ fun FilterDrawer(
         state.close()
     }
 
-    // Trigger backdrop-filter: blur(20px) on parent screen
+    // Trigger backdrop blur on parent screen
     LaunchedEffect(state.isOpen) {
         onBackgroundBlurChange(if (state.isOpen) 20.dp else 0.dp)
     }
 
-    // ── CSS Glassmorphism Brushes ──
+    // Glassmorphism brushes
     val glassCardBackground = Brush.linearGradient(
         colors = listOf(
             whiteBg.copy(alpha = 0.88f),
@@ -244,7 +246,7 @@ fun FilterDrawer(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(whiteBg) // Backdrop shadow depth
+                .background(whiteBg)
         ) {
             Scaffold(
                 containerColor = whiteBg,
@@ -258,19 +260,19 @@ fun FilterDrawer(
                         shape = RoundedCornerShape(topStart = tokens.cardCornerRadius, bottomStart = tokens.cardCornerRadius)
                     ),
                 topBar = {
-                    // Glass Header with spec highlight
+                    // Glass header with specular highlight
                     Box(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(whiteBg.copy(alpha = 0.35f))
-                                .padding(horizontal = tokens.screenPadding, vertical = 12.dp),
+                                .padding(horizontal = tokens.screenPadding, vertical = gap),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(gap * 0.7f),
                                 modifier = Modifier.clickable(
                                     indication = null,
                                     interactionSource = remember { MutableInteractionSource() }
@@ -315,13 +317,12 @@ fun FilterDrawer(
                     }
                 },
                 bottomBar = {
-                    // Glass Bottom Fixed Action Container
+                    // Glass bottom fixed action container
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(whiteBg.copy(alpha = 0.45f))
                     ) {
-                        // Top horizontal highlight (CSS ::before equivalent)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -341,7 +342,7 @@ fun FilterDrawer(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = tokens.screenPadding, vertical = 12.dp)
+                                .padding(horizontal = tokens.screenPadding, vertical = gap)
                         ) {
                             Button(
                                 onClick = {
@@ -370,8 +371,8 @@ fun FilterDrawer(
                         .fillMaxSize()
                         .background(Primary_background)
                         .padding(paddingValues),
-                    contentPadding = PaddingValues(horizontal = tokens.screenPadding, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                    contentPadding = PaddingValues(horizontal = tokens.screenPadding, vertical = gap),
+                    verticalArrangement = Arrangement.spacedBy(tokens.screenPadding * 1.25f)
                 ) {
                     // Glass Search Box
                     item {
@@ -391,7 +392,7 @@ fun FilterDrawer(
                                     ),
                                     shape = RoundedCornerShape(tokens.cardCornerRadius)
                                 )
-                                .padding(horizontal = 14.dp),
+                                .padding(horizontal = gap * 1.2f),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -400,7 +401,7 @@ fun FilterDrawer(
                                 tint = mutedText,
                                 modifier = Modifier.size(tokens.iconSize)
                             )
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(gap * 0.7f))
                             BasicTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
@@ -447,88 +448,100 @@ fun FilterDrawer(
                         }
                     }
 
-                    items(filteredSections.size) { index ->
-                        val section = filteredSections[index]
+                    val sectionColumns = if (tokens.isTablet) 2 else 1
+                    val sectionRows = filteredSections.chunked(sectionColumns)
 
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = section.title,
-                                fontSize = tokens.bodySmall,
-                                fontWeight = FontWeight.Medium,
-                                color = title_color
-                            )
+                    items(sectionRows.size) { rowIndex ->
+                        val rowSections = sectionRows[rowIndex]
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(tokens.screenPadding)
+                        ) {
+                            rowSections.forEach { section ->
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = section.title,
+                                        fontSize = tokens.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = title_color
+                                    )
 
-                            Spacer(Modifier.height(10.dp))
+                                    Spacer(Modifier.height(gap * 0.85f))
 
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                section.options.forEach { option ->
-                                    val isSelected = option.isSelected
-
-                                    // Glass Option Pills with CSS border specular reflection
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(tokens.cardCornerRadius))
-                                            .background(
-                                                if (isSelected) Primary
-                                                else primary_light
-                                            )
-                                            .border(
-                                                width = 1.dp,
-                                                brush = if (isSelected) {
-                                                    SolidColor(Primary)
-                                                } else {
-                                                    Brush.linearGradient(
-                                                        listOf(
-                                                            whiteBg.copy(alpha = 0.7f),
-                                                            whiteBg.copy(alpha = 0.15f)
-                                                        )
-                                                    )
-                                                },
-                                                shape = RoundedCornerShape(tokens.cardCornerRadius)
-                                            )
-                                            .clickable {
-                                                currentSections = currentSections.map { sec ->
-                                                    if (sec.title == section.title) {
-                                                        val updatedOptions = if (sec.isMultiSelect) {
-                                                            sec.options.map { opt ->
-                                                                if (opt.id == option.id) opt.copy(isSelected = !opt.isSelected)
-                                                                else opt
-                                                            }
-                                                        } else {
-                                                            sec.options.map { opt ->
-                                                                opt.copy(isSelected = opt.id == option.id)
-                                                            }
-                                                        }
-                                                        sec.copy(options = updatedOptions)
-                                                    } else sec
-                                                }
-                                            }
-                                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                                        contentAlignment = Alignment.Center
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(gap * 0.85f),
+                                        verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
                                     ) {
-                                        Text(
-                                            text = option.label.toTitleCase(),
-                                            fontSize = tokens.caption,
-                                            fontWeight = FontWeight.Medium,
-                                            color = if (isSelected) whiteBg else TextSecondary
-                                        )
+                                        section.options.forEach { option ->
+                                            val isSelected = option.isSelected
+
+                                            // Glass option pills
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(tokens.cardCornerRadius))
+                                                    .background(
+                                                        if (isSelected) Primary
+                                                        else primary_light
+                                                    )
+                                                    .border(
+                                                        width = 1.dp,
+                                                        brush = if (isSelected) {
+                                                            SolidColor(Primary)
+                                                        } else {
+                                                            Brush.linearGradient(
+                                                                listOf(
+                                                                    whiteBg.copy(alpha = 0.7f),
+                                                                    whiteBg.copy(alpha = 0.15f)
+                                                                )
+                                                            )
+                                                        },
+                                                        shape = RoundedCornerShape(tokens.cardCornerRadius)
+                                                    )
+                                                    .clickable {
+                                                        currentSections = currentSections.map { sec ->
+                                                            if (sec.title == section.title) {
+                                                                val updatedOptions = if (sec.isMultiSelect) {
+                                                                    sec.options.map { opt ->
+                                                                        if (opt.id == option.id) opt.copy(isSelected = !opt.isSelected)
+                                                                        else opt
+                                                                    }
+                                                                } else {
+                                                                    sec.options.map { opt ->
+                                                                        opt.copy(isSelected = opt.id == option.id)
+                                                                    }
+                                                                }
+                                                                sec.copy(options = updatedOptions)
+                                                            } else sec
+                                                        }
+                                                    }
+                                                    .padding(horizontal = tokens.screenPadding, vertical = gap * 0.7f),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = option.label.toTitleCase(),
+                                                    fontSize = tokens.caption,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = if (isSelected) whiteBg else TextSecondary
+                                                )
+                                            }
+                                        }
                                     }
                                 }
+                            }
+                            repeat(sectionColumns - rowSections.size) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
 
                     item {
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(tokens.screenPadding))
                     }
                 }
             }
 
-            // ── Top Specular Light Highlight (CSS ::before replica) ──
+            // Top specular light highlight
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -545,7 +558,7 @@ fun FilterDrawer(
                     )
             )
 
-            // ── Left Specular Light Highlight (CSS ::after replica) ──
+            // Left specular light highlight
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
@@ -564,6 +577,7 @@ fun FilterDrawer(
         }
     }
 }
+
 fun getDefaultOpportunityFilterSections(
     stages: List<String> = emptyList(),
     categories: List<String> = emptyList()
@@ -607,11 +621,11 @@ fun getDefaultOpportunityFilterSections(
     )
 )
 
-private val DefaultBorderGray = Color(0xFFE8E8ED)
-private val DefaultTextSecondary = Color(0xFF9A9AA8)
+private val DefaultBorderGray = BorderGray
+private val DefaultTextSecondary = mutedText
 
 /**
- * Reusable Search and Filter bar with matching height (40.dp) and filter count badge.
+ * Reusable Search and Filter bar with adaptive height and filter count badge.
  */
 @Composable
 fun SearchFilterBar(
@@ -625,21 +639,23 @@ fun SearchFilterBar(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     borderColor: Color = DefaultBorderGray,
     textSecondaryColor: Color = DefaultTextSecondary,
-    height: Dp = 40.dp,
+    height: Dp = LocalAppTokens.current.fieldHeight,
     isDropdownExpanded: Boolean = false,
     onDismissDropdown: () -> Unit = {},
     dropdownContent: @Composable (ColumnScope.() -> Unit)? = null
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val barRadius = tokens.cardCornerRadius * 0.8f
     val shouldShowFilter = !isSearchBarAlone && showFilterIcon
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = tokens.screenPadding, vertical = 6.dp),
+            .padding(horizontal = tokens.screenPadding, vertical = gap * 0.55f),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Search Input Box Container
+        // Search input box container
         Box(modifier = Modifier.weight(1f)) {
             Column(
                 modifier = Modifier
@@ -647,18 +663,18 @@ fun SearchFilterBar(
                     .background(
                         color = whiteBg,
                         shape = if (isDropdownExpanded && dropdownContent != null) {
-                            RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+                            RoundedCornerShape(topStart = barRadius, topEnd = barRadius)
                         } else {
-                            RoundedCornerShape(12.dp)
+                            RoundedCornerShape(barRadius)
                         }
                     )
                     .border(
                         width = 1.dp,
                         color = if (isDropdownExpanded) accentColor else borderColor,
                         shape = if (isDropdownExpanded && dropdownContent != null) {
-                            RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+                            RoundedCornerShape(topStart = barRadius, topEnd = barRadius)
                         } else {
-                            RoundedCornerShape(12.dp)
+                            RoundedCornerShape(barRadius)
                         }
                     )
             ) {
@@ -666,17 +682,17 @@ fun SearchFilterBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(height)
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = gap),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = "Search",
                         tint = textSecondaryColor,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(tokens.iconSize)
                     )
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(gap * 0.7f))
 
                     BasicTextField(
                         value = query,
@@ -684,9 +700,8 @@ fun SearchFilterBar(
                         singleLine = true,
                         cursorBrush = SolidColor(accentColor),
                         textStyle = TextStyle(
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            color = Color(0xFF111827)
+                            fontSize = tokens.bodySmall,
+                            color = TextPrimary
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -699,8 +714,7 @@ fun SearchFilterBar(
                                 if (query.isEmpty()) {
                                     Text(
                                         text = placeholder,
-                                        fontSize = 13.sp,
-                                        lineHeight = 18.sp,
+                                        fontSize = tokens.bodySmall,
                                         color = textSecondaryColor,
                                         maxLines = 1,
                                         softWrap = false,
@@ -713,19 +727,19 @@ fun SearchFilterBar(
                     )
 
                     if (query.isNotEmpty()) {
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(gap * 0.5f))
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Clear",
                             tint = textSecondaryColor,
                             modifier = Modifier
-                                .size(16.dp)
+                                .size(tokens.iconSize * 0.9f)
                                 .clickable { onQueryChange("") }
                         )
                     }
                 }
 
-                // Dropdown Content (Rendered only when expanded)
+                // Dropdown content (rendered only when expanded)
                 if (isDropdownExpanded && dropdownContent != null) {
                     HorizontalDivider(
                         color = borderColor.copy(alpha = 0.8f),
@@ -734,7 +748,7 @@ fun SearchFilterBar(
 
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp),
+                        shape = RoundedCornerShape(bottomStart = barRadius, bottomEnd = barRadius),
                         color = whiteBg
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -745,23 +759,22 @@ fun SearchFilterBar(
             }
         }
 
-        // Filter Button with Badge
+        // Filter button with badge
         if (shouldShowFilter) {
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(gap * 0.7f))
 
             Box(
-                modifier = Modifier
-                    .size(height)
+                modifier = Modifier.size(height)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(barRadius))
                         .background(whiteBg)
                         .border(
                             width = 1.dp,
                             color = borderColor,
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(barRadius)
                         )
                         .clickable(enabled = onFilterClick != null) {
                             onFilterClick?.invoke()
@@ -771,8 +784,8 @@ fun SearchFilterBar(
                     Icon(
                         imageVector = Icons.Default.FilterList,
                         contentDescription = "Filter",
-                        tint = Color(0xFF111827),
-                        modifier = Modifier.size(20.dp)
+                        tint = TextPrimary,
+                        modifier = Modifier.size(tokens.iconSize * 1.1f)
                     )
                 }
 
@@ -781,19 +794,18 @@ fun SearchFilterBar(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .offset(x = 5.dp, y = (-5).dp)
-                            .size(18.dp)
+                            .offset(x = gap * 0.45f, y = -gap * 0.45f)
+                            .size(tokens.iconSize)
                             .clip(CircleShape)
-                            .background(Color(0xFFEF4444))
+                            .background(redText)
                             .zIndex(2f),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = if (filterCount > 99) "99+" else filterCount.toString(),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            lineHeight = 10.sp
+                            fontSize = tokens.label,
+                            fontWeight = FontWeight.SemiBold,
+                            color = whiteBg
                         )
                     }
                 }

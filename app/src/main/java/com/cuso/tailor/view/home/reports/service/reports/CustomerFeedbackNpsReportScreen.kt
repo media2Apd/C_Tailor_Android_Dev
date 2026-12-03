@@ -111,11 +111,11 @@ fun CustomerFeedbackNpsReportScreen(
         sectionTitle = "Customer Review Register",
         searchQuery = searchQuery,
         onSearchQueryChange = viewModel::onFeedbackNpsSearchChange,
-        searchPlaceholder = "Search by review, order or customer...",
+        searchPlaceholder = "Search by feedback code, customer or phone...",
         metrics = metrics,
         pagingState = pagingState,
         filteredItems = filteredList,
-        itemKey = { it.id },
+        itemKey = { it.feedbackId.ifBlank { it.feedbackCode } },
         filterSections = filterSections,
         activeFilterCount = activeFilterCount,
         onApplyFilters = { updated ->
@@ -150,8 +150,8 @@ fun CustomerFeedbackNpsReportScreen(
         DataCard(
             item = item,
             title = item.customerName.ifBlank { "--" },
-            subtitle = "${item.reviewCode.ifBlank { "--" }}  •  ${item.orderCode.ifBlank { "--" }}",
-            topBadgeText = item.npsCategory.ifBlank { "Passive" },
+            subtitle = "${item.feedbackCode.ifBlank { "--" }}  •  ${item.customerCode.ifBlank { "--" }}",
+            topBadgeText = item.npsCategory.ifBlank { "--" },
             topBadgeTextColor = badgeText,
             topBadgeBgColor = badgeBg,
             topBadgeInline = true,
@@ -172,16 +172,20 @@ fun CustomerFeedbackNpsReportScreen(
                     ReportDetailGridBox(
                         rows = listOf(
                             listOf(
-                                ReportGridCell("Fitting", item.fittingRating.toString()),
-                                ReportGridCell("Stitching", item.stitchingRating.toString()),
-                                ReportGridCell("Delivery", item.deliveryRating.toString())
+                                ReportGridCell("Fitting", item.fittingRating.ifBlank { "--" }),
+                                ReportGridCell("Stitching", item.stitchingQualityRating.ifBlank { "--" }),
+                                ReportGridCell("NPS Score", item.npsScore.ifBlank { "--" })
                             ),
                             listOf(
-                                ReportGridCell("Staff", item.staffRating.toString()),
-                                ReportGridCell("NPS Score", item.npsScore.toString()),
-                                ReportGridCell("Status", item.status.ifBlank { "--" })
+                                ReportGridCell("Channel", item.collectedChannel.ifBlank { "--" }),
+                                ReportGridCell("Target", item.targetType.ifBlank { "--" }),
+                                ReportGridCell("Resolution", viewModel.formatStatusLabel(item.resolutionStatus))
                             ),
-                            listOf(ReportGridCell("Comment", item.comment.ifBlank { "--" }))
+                            listOf(
+                                ReportGridCell("Phone", item.phone.ifBlank { "--" }),
+                                ReportGridCell("Title", item.reviewTitle.ifBlank { "--" })
+                            ),
+                            listOf(ReportGridCell("Comments", item.comments.ifBlank { "--" }))
                         )
                     )
                     Spacer(Modifier.height(tokens.extraPadding * 0.2f))

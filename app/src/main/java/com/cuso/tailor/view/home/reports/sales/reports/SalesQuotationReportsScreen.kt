@@ -302,7 +302,9 @@ fun QuotationDiscountLeakageReportScreen(
                         )
                     )
                     Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Quoted on ${viewModel.formatDate(item.quotationDate)}")
+                    ReportCardFooterCaption(
+                        text = "Quoted on ${viewModel.formatDate(item.quotationDate)}  •  Status: ${item.status.ifBlank { "--" }}"
+                    )
                 }
             }
         )
@@ -385,13 +387,16 @@ fun QuotationExpiringAuditReportScreen(
         onClose = onClose,
         emptyMessage = "No expiring quotations found."
     ) { item ->
+        val daysCount = item.daysRemaining.trim().substringBefore(" ").toIntOrNull() ?: Int.MAX_VALUE
+        val isUrgent = daysCount <= 2
+
         DataCard(
             item = item,
             title = item.quotationCode.ifBlank { "--" },
             subtitle = item.clientName.ifBlank { "--" },
-            topBadgeText = "${item.daysRemaining}d Left",
-            topBadgeTextColor = if (item.daysRemaining <= 2) redText else yellowText,
-            topBadgeBgColor = if (item.daysRemaining <= 2) redBg else yellowBg,
+            topBadgeText = item.daysRemaining.ifBlank { "--" },
+            topBadgeTextColor = if (isUrgent) redText else yellowText,
+            topBadgeBgColor = if (isUrgent) redBg else yellowBg,
             topBadgeInline = true,
             onClick = onViewDetail,
             content = {
@@ -414,7 +419,9 @@ fun QuotationExpiringAuditReportScreen(
                         )
                     )
                     Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Expires on ${viewModel.formatDate(item.expiryDate)}")
+                    ReportCardFooterCaption(
+                        text = "Quoted: ${viewModel.formatDate(item.quotationDate)}  •  Expires: ${viewModel.formatDate(item.expiryDate)}"
+                    )
                 }
             }
         )

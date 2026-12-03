@@ -43,7 +43,6 @@ import com.cuso.tailor.ui.theme.BorderGray
 import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
-import com.cuso.tailor.ui.theme.title_border
 import com.cuso.tailor.ui.theme.whiteBg
 import com.cuso.tailor.view.composable.AppCheckbox
 import com.cuso.tailor.view.composable.AppErrorState
@@ -231,7 +230,6 @@ fun ChartOfAccountScreen(
                     onFilterClick = { }
                 )
             }
-            HorizontalDivider(color = title_border)
 
             when {
                 isLoading && accounts.isEmpty() -> {

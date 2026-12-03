@@ -4,7 +4,6 @@
 package com.cuso.tailor.model.service
 
 import com.cuso.tailor.model.report.ReportPaginationDto
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 // =============================================================================
@@ -20,24 +19,24 @@ data class CustomerFeedbackSummaryResponse(
     val summary: CustomerFeedbackSummaryDto? = null
 )
 
-// NOTE: item fields are inferred because the sample response had an empty data list
 @Serializable
 data class CustomerFeedbackReportItemDto(
-    @SerialName("_id")
-    val id: String = "",
-    val reviewCode: String = "",
-    val orderCode: String = "",
+    val feedbackId: String = "",
+    val feedbackCode: String = "",
+    val targetType: String = "",
     val customerName: String = "",
-    val customerPhone: String = "",
+    val customerCode: String = "",
+    val phone: String = "",
     val overallRating: Double = 0.0,
-    val fittingRating: Double = 0.0,
-    val stitchingRating: Double = 0.0,
-    val deliveryRating: Double = 0.0,
-    val staffRating: Double = 0.0,
-    val npsScore: Int = 0,
+    val fittingRating: String = "",
+    val stitchingQualityRating: String = "",
+    val npsScore: String = "",
     val npsCategory: String = "",
-    val comment: String = "",
-    val status: String = "",
+    val isNegativeReview: Boolean = false,
+    val resolutionStatus: String = "",
+    val collectedChannel: String = "",
+    val reviewTitle: String = "",
+    val comments: String = "",
     val createdAt: String? = null
 )
 
@@ -81,23 +80,25 @@ data class ComplaintsEscalationResponse(
     val summary: ComplaintsEscalationSummaryDto? = null
 )
 
-// NOTE: item fields are inferred because the sample response had an empty data list
 @Serializable
 data class ComplaintEscalationItemDto(
-    @SerialName("_id")
-    val id: String = "",
+    val complaintId: String = "",
     val complaintCode: String = "",
-    val orderCode: String = "",
     val customerName: String = "",
     val customerPhone: String = "",
-    val category: String = "",
+    val garmentName: String = "",
+    val garmentCategory: String = "",
+    val complaintCategory: String = "",
+    val defectSubCategory: String = "",
     val severity: String = "",
+    val complaintTitle: String = "",
+    val rootCauseCategory: String = "",
+    val resolutionAction: String = "",
+    val approvalStatus: String = "",
     val status: String = "",
-    val assignedTo: String = "",
-    val isSlaBreached: Boolean = false,
-    val description: String = "",
-    val createdAt: String? = null,
-    val resolvedAt: String? = null
+    val slaBreached: Boolean = false,
+    val targetResolutionDate: String? = null,
+    val createdAt: String? = null
 )
 
 @Serializable

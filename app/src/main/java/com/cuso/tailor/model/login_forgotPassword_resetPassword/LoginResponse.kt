@@ -7,7 +7,9 @@ import com.google.gson.annotations.SerializedName
 
 data class LoginData(
     val user: User,
-    val tokens: Tokens
+    val tokens: Tokens,
+    // Add this property inside data class LoginData(...)
+    val setup: SetupStatus? = null
 )
 
 data class User(

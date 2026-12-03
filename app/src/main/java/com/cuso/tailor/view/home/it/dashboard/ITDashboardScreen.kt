@@ -1,3 +1,5 @@
+@file:Suppress("SpellCheckingInspection")
+
 package com.cuso.tailor.view.home.it.dashboard
 
 import androidx.compose.foundation.BorderStroke
@@ -22,15 +24,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.it.*
 import com.cuso.tailor.ui.theme.*
+import com.cuso.tailor.view.composable.StatusBadge
 import com.cuso.tailor.viewmodel.ItViewModel
 
 @Composable
@@ -39,12 +44,13 @@ fun ItDashboardScreen(
     viewModel: ItViewModel = hiltViewModel()
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     val dashboardData by viewModel.dashboardData.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
 
     Scaffold(
-        contentWindowInsets = WindowInsets(0,0,0,0),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Primary_background
     ) { paddingValues ->
         if (isLoading && dashboardData == null) {
@@ -69,13 +75,19 @@ fun ItDashboardScreen(
                         fontSize = tokens.bodySmall,
                         color = redText
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(gap))
                     Button(
                         onClick = { viewModel.fetchDashboard() },
                         colors = ButtonDefaults.buttonColors(containerColor = Primary),
-                        shape = RoundedCornerShape(tokens.cardCornerRadius)
+                        shape = RoundedCornerShape(tokens.cardCornerRadius),
+                        modifier = Modifier.height(tokens.buttonHeight)
                     ) {
-                        Text("Retry", fontSize = tokens.bodySmall, color = whiteBg)
+                        Text(
+                            text = "Retry",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = whiteBg
+                        )
                     }
                 }
             }
@@ -87,44 +99,44 @@ fun ItDashboardScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = tokens.screenPadding, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(horizontal = tokens.screenPadding, vertical = gap * 1.2f),
+                verticalArrangement = Arrangement.spacedBy(gap * 1.3f)
             ) {
-                // ─── Header: Title & Last Updated Badge ───
+                // Header: Title & Last Updated Badge
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "IT Dashboard",
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = tokens.h1,
+                            fontWeight = FontWeight.SemiBold,
                             color = title_color
                         )
                     }
 
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(gap * 0.7f))
 
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius))
                             .background(greenBg)
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = gap * 0.85f, vertical = gap * 0.35f),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .size(6.dp)
+                                    .size(gap * 0.5f)
                                     .clip(CircleShape)
                                     .background(greentext)
                             )
-                            Spacer(Modifier.width(5.dp))
+                            Spacer(Modifier.width(gap * 0.45f))
                             Text(
                                 text = "Last updated: ${viewModel.formatTimeAgo(data.lastUpdated)}",
-                                fontSize = 11.sp,
+                                fontSize = tokens.caption,
                                 fontWeight = FontWeight.Medium,
                                 color = greentext
                             )
@@ -132,72 +144,70 @@ fun ItDashboardScreen(
                     }
                 }
 
-                // ─── 2x3 Metric Cards Grid ───
+                // Adaptive Metric Cards Grid (2 columns on mobile, 3 columns on tablet)
                 val kpis = data.kpis
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ItMetricCard(
-                            title = "SYSTEMS",
-                            value = kpis?.systems?.displayValue() ?: "N/A",
-                            subText = kpis?.systems?.sub ?: "Operational",
-                            dotColor = greentext,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ItMetricCard(
-                            title = "DEVICES",
-                            value = kpis?.devices?.displayValue() ?: "0",
-                            subText = kpis?.devices?.sub ?: "0 offline",
-                            dotColor = orangeText,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                val kpiItems = listOf(
+                    ItKpiUiModel(
+                        title = "SYSTEMS",
+                        value = kpis?.systems?.displayValue() ?: "N/A",
+                        subText = kpis?.systems?.sub ?: "Operational",
+                        dotColor = greentext,
+                        valueColor = title_color
+                    ),
+                    ItKpiUiModel(
+                        title = "DEVICES",
+                        value = kpis?.devices?.displayValue() ?: "0",
+                        subText = kpis?.devices?.sub ?: "0 offline",
+                        dotColor = orangeText,
+                        valueColor = title_color
+                    ),
+                    ItKpiUiModel(
+                        title = "APPLICATIONS",
+                        value = kpis?.applications?.displayValue() ?: "0",
+                        subText = kpis?.applications?.sub ?: "Integrations",
+                        dotColor = greentext,
+                        valueColor = title_color
+                    ),
+                    ItKpiUiModel(
+                        title = "NETWORK UPTIME",
+                        value = kpis?.network?.displayValue() ?: "Not monitored",
+                        subText = kpis?.network?.sub ?: "Telemetry",
+                        dotColor = orangeText,
+                        valueColor = title_color
+                    ),
+                    ItKpiUiModel(
+                        title = "CRITICAL ALERTS",
+                        value = kpis?.alerts?.displayValue() ?: "0",
+                        subText = kpis?.alerts?.sub?.take(18) ?: "Action required",
+                        dotColor = redText,
+                        valueColor = redText
+                    ),
+                    ItKpiUiModel(
+                        title = "OPEN TICKETS",
+                        value = kpis?.tickets?.displayValue() ?: "0",
+                        subText = kpis?.tickets?.sub ?: "0 SLA breached",
+                        dotColor = greentext,
+                        valueColor = title_color
+                    )
+                )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ItMetricCard(
-                            title = "APPLICATIONS",
-                            value = kpis?.applications?.displayValue() ?: "0",
-                            subText = kpis?.applications?.sub ?: "Integrations",
-                            dotColor = greentext,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ItMetricCard(
-                            title = "NETWORK UPTIME",
-                            value = kpis?.network?.displayValue() ?: "Not monitored",
-                            subText = kpis?.network?.sub ?: "Telemetry",
-                            dotColor = orangeText,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ItMetricCard(
-                            title = "CRITICAL ALERTS",
-                            value = kpis?.alerts?.displayValue() ?: "0",
-                            valueColor = redText,
-                            subText = kpis?.alerts?.sub?.take(18) ?: "Action required",
-                            dotColor = redText,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ItMetricCard(
-                            title = "OPEN TICKETS",
-                            value = kpis?.tickets?.displayValue() ?: "0",
-                            subText = kpis?.tickets?.sub ?: "0 SLA breached",
-                            dotColor = greentext,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                AdaptiveGrid(
+                    itemsList = kpiItems,
+                    columns = if (tokens.isTablet) 3 else 2,
+                    horizontalSpacing = gap * 0.85f,
+                    verticalSpacing = gap * 0.85f
+                ) { kpi ->
+                    ItMetricCard(
+                        title = kpi.title,
+                        value = kpi.value,
+                        subText = kpi.subText,
+                        dotColor = kpi.dotColor,
+                        valueColor = kpi.valueColor,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
 
-                // ─── Overall IT Health Banner ───
+                // Overall IT Health Banner
                 val health = data.overallHealth
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -208,460 +218,672 @@ fun ItDashboardScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Text(
                                     text = "Overall IT Health",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = tokens.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = title_color
                                 )
-                                Spacer(Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(greenBg)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = "${health?.percent ?: 0}% Healthy",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = greentext
-                                    )
-                                }
+                                Spacer(Modifier.width(gap * 0.7f))
+                                StatusBadge(
+                                    text = "${health?.percent ?: 0}% Healthy",
+                                    bgColor = greenBg,
+                                    textColor = greentext,
+                                    cornerRadius = tokens.cardCornerRadius * 0.4f
+                                )
                             }
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clickable { onNavigateToRoute("it_monitoring") }
+                                modifier = Modifier.clickable { onNavigateToRoute("it_device_management") }
                             ) {
                                 Text(
                                     text = "View Monitoring",
-                                    fontSize = 12.sp,
+                                    fontSize = tokens.bodySmall,
                                     fontWeight = FontWeight.Medium,
                                     color = Primary
                                 )
+                                Spacer(Modifier.width(gap * 0.25f))
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                     contentDescription = null,
                                     tint = Primary,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(tokens.iconSize * 0.8f)
                                 )
                             }
                         }
 
                         Text(
                             text = "Total Monitored: ${health?.total ?: 0}  •  Healthy: ${health?.healthy ?: 0}  •  Warning: ${health?.warning ?: 0}  •  Critical: ${health?.critical ?: 0}",
-                            fontSize = 11.sp,
+                            fontSize = tokens.caption,
                             color = mutedText
                         )
                     }
                 }
 
-                // ─── Section Header: SYSTEM MODULES ───
+                // Section Header: SYSTEM MODULES
                 Text(
                     text = "SYSTEM MODULES",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = tokens.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = Primary
                 )
 
-                // ─── Core Health Cards (System Health, Device Health, Network Health, Integration Health) ───
-                data.coreHealth.forEach { module ->
+                // Core Health & Module Overview Cards (1 column on mobile, 2 columns on tablet)
+                val allModules = remember(data.coreHealth, data.moduleOverviews) {
+                    val core = data.coreHealth.map { module ->
+                        ItModuleCardUiModel(
+                            title = module.title,
+                            badge = module.badge,
+                            healthPercent = module.healthPercent,
+                            stats = module.stats.map { it.label to it.isWarn },
+                            buttonText = "View Details →",
+                            icon = resolveModuleIcon(module.icon),
+                            route = resolveItRoute(module.link, module.title, module.icon)
+                        )
+                    }
+                    val overviews = data.moduleOverviews.map { module ->
+                        ItModuleCardUiModel(
+                            title = module.title,
+                            badge = module.subtitle,
+                            healthPercent = null,
+                            stats = module.details.map { it.text to false },
+                            buttonText = module.btnText,
+                            icon = resolveModuleIcon(module.icon),
+                            route = resolveItRoute(module.link, module.title, module.icon)
+                        )
+                    }
+                    core + overviews
+                }
+
+                AdaptiveGrid(
+                    itemsList = allModules,
+                    columns = if (tokens.isTablet) 2 else 1,
+                    horizontalSpacing = gap,
+                    verticalSpacing = gap
+                ) { module ->
                     ItSystemModuleCard(
                         title = module.title,
                         badge = module.badge,
                         healthPercent = module.healthPercent,
-                        stats = module.stats.map { it.label to it.isWarn },
-                        buttonText = "View Details →",
-                        icon = resolveModuleIcon(module.icon),
-                        onButtonClick = { onNavigateToRoute(module.link ?: "") }
+                        stats = module.stats,
+                        buttonText = module.buttonText,
+                        icon = module.icon,
+                        modifier = Modifier.fillMaxSize(),
+                        onButtonClick = { onNavigateToRoute(module.route) }
                     )
                 }
 
-                // ─── Module Overviews (Backup & Recovery, Integrations, POS & Billing, IT Assets) ───
-                data.moduleOverviews.forEach { module ->
-                    ItSystemModuleCard(
-                        title = module.title,
-                        badge = module.subtitle,
-                        healthPercent = null,
-                        stats = module.details.map { it.text to false },
-                        buttonText = module.btnText,
-                        icon = resolveModuleIcon(module.icon),
-                        onButtonClick = { onNavigateToRoute(module.link ?: "") }
+                // Integration Issues + IT Health Trend (Paired on tablet when issues exist, stacked on mobile)
+                val trendCard: @Composable () -> Unit = {
+                    ItHealthTrendCard(
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
 
-                // ─── Integration Issues Card ───
                 if (data.integrationIssues.isNotEmpty()) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(tokens.cardCornerRadius),
-                        color = whiteBg,
-                        border = BorderStroke(1.dp, BorderGray)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(tokens.screenPadding),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(
-                                        text = "Integration Issues",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = title_color
-                                    )
-                                    Text(
-                                        text = "Requires technical review and resolution.",
-                                        fontSize = 11.sp,
-                                        color = mutedText
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(orangeBg)
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = "${data.integrationIssueCount} Issues",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = orangeText
-                                    )
-                                }
-                            }
-
-                            data.integrationIssues.forEach { issue ->
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = cardBgLight,
-                                    border = BorderStroke(1.dp, BorderGray)
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = issue.name,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = title_color
-                                            )
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .background(orangeBg)
-                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                                            ) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(5.dp)
-                                                            .clip(CircleShape)
-                                                            .background(orangeText)
-                                                    )
-                                                    Spacer(Modifier.width(4.dp))
-                                                    Text(
-                                                        text = "Warning",
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = orangeText
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        Text(
-                                            text = "${issue.reason} • ${issue.sub}",
-                                            fontSize = 11.sp,
-                                            color = mutedText
-                                        )
-
-                                        Spacer(Modifier.height(4.dp))
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable { onNavigateToRoute("it_integrations") },
-                                            horizontalArrangement = Arrangement.End,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "Review",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = Primary
-                                            )
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                                contentDescription = null,
-                                                tint = Primary,
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ─── IT Health Trend (7 Days) with Sparkline Chart ───
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(tokens.cardCornerRadius),
-                    color = whiteBg,
-                    border = BorderStroke(1.dp, BorderGray)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(tokens.screenPadding),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = "IT Health Trend (7 Days)",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = title_color
-                                )
-                                Text(
-                                    text = "Past 7 days performance",
-                                    fontSize = 11.sp,
-                                    color = mutedText
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(greentext)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "Healthy",
-                                    fontSize = 11.sp,
-                                    color = greentext,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-
-                        // Category Health Indicators Row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            TrendBadgePill("Network", "99.8%", greentext, Modifier.weight(1f))
-                            TrendBadgePill("Servers", "98.2%", orangeText, Modifier.weight(1f))
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            TrendBadgePill("Applications", "99.5%", greentext, Modifier.weight(1f))
-                            TrendBadgePill("Database", "99.9%", greentext, Modifier.weight(1f))
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-
-                        // Custom 7-Day Trend Canvas Line Chart
-                        ItSevenDayTrendChart(
-                            points = listOf(96, 97, 96, 98, 97, 98, 97),
-                            days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                    val issuesCard: @Composable () -> Unit = {
+                        IntegrationIssuesCard(
+                            data = data,
+                            onReviewClick = { onNavigateToRoute("it_integrations") },
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
+
+                    AdaptiveTwoColumnRow(
+                        isTwoColumn = tokens.isTablet,
+                        spacing = gap,
+                        first = issuesCard,
+                        second = trendCard
+                    )
+                } else {
+                    trendCard()
                 }
 
-                // ─── Support & Triage Section ───
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(tokens.cardCornerRadius),
-                    color = whiteBg,
-                    border = BorderStroke(1.dp, BorderGray)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(tokens.screenPadding),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Support & Triage",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = title_color
-                            )
-                            Text(
-                                text = "View All Tickets",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Primary,
-                                modifier = Modifier.clickable { onNavigateToRoute("it_tickets") }
-                            )
-                        }
-
-                        data.supportTriage.forEach { ticket ->
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                color = cardBgLight,
-                                border = BorderStroke(1.dp, BorderGray)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${ticket.id} — ${ticket.title}",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = title_color
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = "${ticket.sub} • ${ticket.location}",
-                                            fontSize = 11.sp,
-                                            color = mutedText
-                                        )
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(greenBg)
-                                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                                    ) {
-                                        Text(
-                                            text = ticket.time,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = greentext
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ─── Recent IT Activity Section ───
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(tokens.cardCornerRadius),
-                    color = whiteBg,
-                    border = BorderStroke(1.dp, BorderGray)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(tokens.screenPadding),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Text(
-                            text = "Recent IT Activity",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = title_color
+                // Support & Triage + Recent IT Activity (Paired on tablet, stacked on mobile)
+                AdaptiveTwoColumnRow(
+                    isTwoColumn = tokens.isTablet,
+                    spacing = gap,
+                    first = {
+                        SupportTriageCard(
+                            data = data,
+                            onViewAllClick = { onNavigateToRoute("it_service_desk") },
+                            modifier = Modifier.fillMaxSize()
                         )
-
-                        data.recentActivity.forEach { act ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    val dotColor = when (act.type.lowercase()) {
-                                        "error" -> redText
-                                        "success" -> greentext
-                                        "warn" -> orangeText
-                                        else -> Primary
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .padding(top = 5.dp)
-                                            .size(7.dp)
-                                            .clip(CircleShape)
-                                            .background(dotColor)
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Column {
-                                        Text(
-                                            text = act.title,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = title_color
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = "${act.location} • ${act.subtitle}",
-                                            fontSize = 11.sp,
-                                            color = mutedText
-                                        )
-                                    }
-                                }
-
-                                Text(
-                                    text = act.time,
-                                    fontSize = 11.sp,
-                                    color = mutedText
-                                )
-                            }
-                        }
+                    },
+                    second = {
+                        RecentItActivityCard(
+                            data = data,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
-                }
+                )
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(gap))
             }
         }
     }
 }
 
-// ─── Reusable Metric Card ───
+// =========================================================================
+// ADAPTIVE LAYOUT HELPERS
+// =========================================================================
+
+@Composable
+private fun <T> AdaptiveGrid(
+    itemsList: List<T>,
+    columns: Int,
+    horizontalSpacing: Dp,
+    verticalSpacing: Dp,
+    modifier: Modifier = Modifier,
+    itemContent: @Composable (T) -> Unit
+) {
+    val safeColumns = columns.coerceAtLeast(1)
+    val rows = itemsList.chunked(safeColumns)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(verticalSpacing)
+    ) {
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(horizontalSpacing)
+            ) {
+                rowItems.forEach { item ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        itemContent(item)
+                    }
+                }
+                repeat(safeColumns - rowItems.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdaptiveTwoColumnRow(
+    isTwoColumn: Boolean,
+    spacing: Dp,
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit
+) {
+    if (isTwoColumn) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                first()
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                second()
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            first()
+            second()
+        }
+    }
+}
+
+// =========================================================================
+// INTERNAL UI MODELS
+// =========================================================================
+
+private data class ItKpiUiModel(
+    val title: String,
+    val value: String,
+    val subText: String,
+    val dotColor: Color,
+    val valueColor: Color
+)
+
+private data class ItModuleCardUiModel(
+    val title: String,
+    val badge: String,
+    val healthPercent: String?,
+    val stats: List<Pair<String, Boolean>>,
+    val buttonText: String,
+    val icon: ImageVector,
+    val route: String
+)
+
+// =========================================================================
+// SECTION CARDS
+// =========================================================================
+
+@Composable
+private fun IntegrationIssuesCard(
+    data: ItDashboardData,
+    onReviewClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(tokens.cardCornerRadius),
+        color = whiteBg,
+        border = BorderStroke(1.dp, BorderGray)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(tokens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(gap * 0.9f)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Integration Issues",
+                        fontSize = tokens.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = title_color
+                    )
+                    Text(
+                        text = "Requires technical review and resolution.",
+                        fontSize = tokens.caption,
+                        color = mutedText
+                    )
+                }
+
+                Spacer(Modifier.width(gap * 0.5f))
+
+                StatusBadge(
+                    text = "${data.integrationIssueCount} Issues",
+                    bgColor = orangeBg,
+                    textColor = orangeText,
+                    cornerRadius = tokens.cardCornerRadius
+                )
+            }
+
+            data.integrationIssues.forEach { issue ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f),
+                    color = cardBgLight,
+                    border = BorderStroke(1.dp, BorderGray)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(gap * 0.9f),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.35f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = issue.name,
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = title_color,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.width(gap * 0.5f))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                                    .background(orangeBg)
+                                    .padding(horizontal = gap * 0.55f, vertical = gap * 0.2f)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(gap * 0.45f)
+                                            .clip(CircleShape)
+                                            .background(orangeText)
+                                    )
+                                    Spacer(Modifier.width(gap * 0.35f))
+                                    Text(
+                                        text = "Warning",
+                                        fontSize = tokens.label,
+                                        fontWeight = FontWeight.Medium,
+                                        color = orangeText
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = "${issue.reason} • ${issue.sub}",
+                            fontSize = tokens.caption,
+                            color = mutedText
+                        )
+
+                        Spacer(Modifier.height(gap * 0.3f))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onReviewClick() },
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Review",
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = Primary
+                            )
+                            Spacer(Modifier.width(gap * 0.25f))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = Primary,
+                                modifier = Modifier.size(tokens.iconSize * 0.7f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItHealthTrendCard(
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val trendCategories = listOf(
+        Triple("Network", "99.8%", greentext),
+        Triple("Servers", "98.2%", orangeText),
+        Triple("Applications", "99.5%", greentext),
+        Triple("Database", "99.9%", greentext)
+    )
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(tokens.cardCornerRadius),
+        color = whiteBg,
+        border = BorderStroke(1.dp, BorderGray)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(tokens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(gap * 0.9f)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "IT Health Trend (7 Days)",
+                        fontSize = tokens.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = title_color
+                    )
+                    Text(
+                        text = "Past 7 days performance",
+                        fontSize = tokens.caption,
+                        color = mutedText
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(gap * 0.5f)
+                            .clip(CircleShape)
+                            .background(greentext)
+                    )
+                    Spacer(Modifier.width(gap * 0.35f))
+                    Text(
+                        text = "Healthy",
+                        fontSize = tokens.caption,
+                        color = greentext,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            // Adaptive Category Health Indicators Grid
+            AdaptiveGrid(
+                itemsList = trendCategories,
+                columns = 2,
+                horizontalSpacing = gap * 0.7f,
+                verticalSpacing = gap * 0.7f
+            ) { (category, percentage, color) ->
+                TrendBadgePill(
+                    category = category,
+                    percentage = percentage,
+                    color = color,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Spacer(Modifier.height(gap * 0.4f))
+
+            ItSevenDayTrendChart(
+                points = listOf(96, 97, 96, 98, 97, 98, 97),
+                days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+            )
+        }
+    }
+}
+
+@Composable
+private fun SupportTriageCard(
+    data: ItDashboardData,
+    onViewAllClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(tokens.cardCornerRadius),
+        color = whiteBg,
+        border = BorderStroke(1.dp, BorderGray)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(tokens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Support & Triage",
+                    fontSize = tokens.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = title_color
+                )
+                Text(
+                    text = "View All Tickets",
+                    fontSize = tokens.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = Primary,
+                    modifier = Modifier.clickable { onViewAllClick() }
+                )
+            }
+
+            data.supportTriage.forEach { ticket ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f),
+                    color = cardBgLight,
+                    border = BorderStroke(1.dp, BorderGray)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(gap * 0.9f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = gap * 0.6f)
+                        ) {
+                            Text(
+                                text = "${ticket.id} — ${ticket.title}",
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = title_color,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(gap * 0.2f))
+                            Text(
+                                text = "${ticket.sub} • ${ticket.location}",
+                                fontSize = tokens.caption,
+                                color = mutedText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        StatusBadge(
+                            text = ticket.time,
+                            bgColor = greenBg,
+                            textColor = greentext,
+                            cornerRadius = tokens.cardCornerRadius * 0.4f
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentItActivityCard(
+    data: ItDashboardData,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(tokens.cardCornerRadius),
+        color = whiteBg,
+        border = BorderStroke(1.dp, BorderGray)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(tokens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            Text(
+                text = "Recent IT Activity",
+                fontSize = tokens.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = title_color
+            )
+
+            data.recentActivity.forEach { act ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = gap * 0.6f),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        val dotColor = when (act.type.lowercase()) {
+                            "error" -> redText
+                            "success" -> greentext
+                            "warn" -> orangeText
+                            else -> Primary
+                        }
+                        Box(
+                            modifier = Modifier
+                                .padding(top = gap * 0.45f)
+                                .size(gap * 0.55f)
+                                .clip(CircleShape)
+                                .background(dotColor)
+                        )
+                        Spacer(Modifier.width(gap * 0.8f))
+                        Column {
+                            Text(
+                                text = act.title,
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = title_color
+                            )
+                            Spacer(Modifier.height(gap * 0.2f))
+                            Text(
+                                text = "${act.location} • ${act.subtitle}",
+                                fontSize = tokens.caption,
+                                color = mutedText
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = act.time,
+                        fontSize = tokens.caption,
+                        color = mutedText
+                    )
+                }
+            }
+        }
+    }
+}
+
+// =========================================================================
+// REUSABLE SUB-COMPONENTS
+// =========================================================================
+
 @Composable
 private fun ItMetricCard(
     title: String,
@@ -671,50 +893,59 @@ private fun ItMetricCard(
     modifier: Modifier = Modifier,
     valueColor: Color = title_color
 ) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
         color = whiteBg,
         border = BorderStroke(1.dp, BorderGray)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .fillMaxSize()
+                .padding(gap),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = title,
-                fontSize = 10.sp,
+                fontSize = tokens.label,
                 color = mutedText,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            Spacer(Modifier.height(gap * 0.35f))
             Text(
                 text = value,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = valueColor
+                fontSize = tokens.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            Spacer(Modifier.height(gap * 0.35f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(5.dp)
+                        .size(gap * 0.45f)
                         .clip(CircleShape)
                         .background(dotColor)
                 )
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(gap * 0.45f))
                 Text(
                     text = subText,
-                    fontSize = 10.sp,
+                    fontSize = tokens.label,
                     color = mutedText,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
     }
 }
 
-// ─── Reusable System Module Card ───
 @Composable
 private fun ItSystemModuleCard(
     title: String,
@@ -723,20 +954,23 @@ private fun ItSystemModuleCard(
     stats: List<Pair<String, Boolean>>,
     buttonText: String,
     icon: ImageVector,
+    modifier: Modifier = Modifier,
     onButtonClick: () -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg,
         border = BorderStroke(1.dp, BorderGray)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(tokens.screenPadding),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(gap * 0.8f)
         ) {
             // Header Row: Icon + Title + Status Badge
             Row(
@@ -744,83 +978,85 @@ private fun ItSystemModuleCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = gap * 0.5f)
+                ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .size(tokens.iconSize * 2f)
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
                             .background(cardBgLight)
-                            .border(1.dp, BorderGray, RoundedCornerShape(8.dp)),
+                            .border(1.dp, BorderGray, RoundedCornerShape(tokens.cardCornerRadius * 0.5f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
                             tint = Primary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(tokens.iconSize)
                         )
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(gap * 0.8f))
                     Text(
                         text = title,
-                        fontSize = 15.sp,
+                        fontSize = tokens.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = title_color
+                        color = title_color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(greenBg)
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = badge,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = greentext
-                    )
-                }
+                StatusBadge(
+                    text = badge,
+                    bgColor = greenBg,
+                    textColor = greentext,
+                    cornerRadius = tokens.cardCornerRadius
+                )
             }
 
             // Health Status Headline
             if (!healthPercent.isNullOrBlank()) {
                 Text(
                     text = healthPercent,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = tokens.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
                     color = title_color
                 )
             }
 
             // Details/Stats row items
-            stats.forEach { (label, isWarn) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(if (isWarn) orangeText else greentext)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = label,
-                        fontSize = 11.sp,
-                        color = if (isWarn) orangeText else mutedText
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.45f)) {
+                stats.forEach { (label, isWarn) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(gap * 0.45f)
+                                .clip(CircleShape)
+                                .background(if (isWarn) orangeText else greentext)
+                        )
+                        Spacer(Modifier.width(gap * 0.5f))
+                        Text(
+                            text = label,
+                            fontSize = tokens.caption,
+                            color = if (isWarn) orangeText else mutedText
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.weight(1f, fill = true))
 
-            // Primary Blue Action Button
+            // Primary Action Button
             Button(
                 onClick = onButtonClick,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp),
-                shape = RoundedCornerShape(10.dp),
+                    .height(tokens.buttonHeight),
+                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f),
                 colors = ButtonDefaults.buttonColors(containerColor = Primary)
             ) {
                 Text(
@@ -841,32 +1077,43 @@ private fun TrendBadgePill(
     color: Color,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
         color = cardBgLight,
         border = BorderStroke(1.dp, BorderGray)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = gap * 0.85f, vertical = gap * 0.65f),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = category, fontSize = 11.sp, color = title_color)
+            Text(
+                text = category,
+                fontSize = tokens.caption,
+                color = title_color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(gap * 0.4f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(5.dp)
+                        .size(gap * 0.45f)
                         .clip(CircleShape)
                         .background(color)
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(gap * 0.35f))
                 Text(
                     text = percentage,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = tokens.caption,
+                    fontWeight = FontWeight.SemiBold,
                     color = color
                 )
             }
@@ -874,59 +1121,81 @@ private fun TrendBadgePill(
     }
 }
 
-// ─── Custom Canvas Line Chart for 7-Day Performance Trend ───
+// Custom Canvas Line Chart for 7-Day Performance Trend
 @Composable
 private fun ItSevenDayTrendChart(
     points: List<Int>,
     days: List<String>
 ) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    if (points.isEmpty()) return
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(130.dp)
-                .padding(horizontal = 10.dp)
+                .height(tokens.cardHeight * 1.3f)
+                .padding(horizontal = gap * 0.85f)
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val width = size.width
                 val height = size.height
-                val spacing = width / (points.size - 1)
+                val spacing = if (points.size > 1) width / (points.size - 1) else width / 2f
 
                 val minVal = 94f
                 val maxVal = 100f
 
                 val path = Path()
                 val coordinates = points.mapIndexed { idx, value ->
-                    val x = idx * spacing
+                    val x = if (points.size > 1) idx * spacing else width / 2f
                     val normalizedY = (value - minVal) / (maxVal - minVal)
                     val y = height - (normalizedY * height * 0.8f) - (height * 0.1f)
                     Offset(x, y)
                 }
 
-                // Draw connecting path
-                coordinates.forEachIndexed { i, offset ->
-                    if (i == 0) path.moveTo(offset.x, offset.y)
-                    else path.lineTo(offset.x, offset.y)
+                // Draw smooth curved connecting path
+                if (coordinates.isNotEmpty()) {
+                    path.moveTo(coordinates.first().x, coordinates.first().y)
+                    for (i in 0 until coordinates.size - 1) {
+                        val p1 = coordinates[i]
+                        val p2 = coordinates[i + 1]
+                        val controlX = (p1.x + p2.x) / 2f
+                        path.cubicTo(
+                            controlX, p1.y,
+                            controlX, p2.y,
+                            p2.x, p2.y
+                        )
+                    }
                 }
 
-                drawPath(
-                    path = path,
-                    color = Color(0xFF10B981),
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-                )
+                if (coordinates.size > 1) {
+                    drawPath(
+                        path = path,
+                        color = chartEmerald,
+                        style = Stroke(
+                            width = (gap * 0.25f).toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                    )
+                }
+
+                val pointRadiusPx = (gap * 0.35f).toPx()
+                val pointStrokePx = (gap * 0.18f).toPx()
 
                 // Draw point circles
                 coordinates.forEach { offset ->
                     drawCircle(
-                        color = Color.White,
-                        radius = 4.dp.toPx(),
+                        color = whiteBg,
+                        radius = pointRadiusPx,
                         center = offset
                     )
                     drawCircle(
-                        color = Color(0xFF10B981),
-                        radius = 4.dp.toPx(),
+                        color = chartEmerald,
+                        radius = pointRadiusPx,
                         center = offset,
-                        style = Stroke(width = 2.dp.toPx())
+                        style = Stroke(width = pointStrokePx)
                     )
                 }
             }
@@ -936,13 +1205,13 @@ private fun ItSevenDayTrendChart(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = gap * 0.85f),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             days.forEach { day ->
                 Text(
                     text = day,
-                    fontSize = 10.sp,
+                    fontSize = tokens.label,
                     color = mutedText
                 )
             }
@@ -950,7 +1219,41 @@ private fun ItSevenDayTrendChart(
     }
 }
 
-// ─── Module Icon Resolver ───
+// Route Resolver for Dynamic IT Module Cards
+private fun resolveItRoute(
+    rawLink: String?,
+    title: String = "",
+    iconName: String = ""
+): String {
+    val link = rawLink?.trim()?.lowercase().orEmpty()
+    val titleLower = title.trim().lowercase()
+    val iconLower = iconName.trim().lowercase()
+
+    return when {
+        link in setOf(
+            "it_device_management",
+            "it_integrations",
+            "it_backup_recovery",
+            "it_pos_billing",
+            "it_asset_management",
+            "it_service_desk"
+        ) -> link
+        link == "it_monitoring" || link.contains("device") || link.contains("monitor") -> "it_device_management"
+        link == "it_tickets" || link.contains("ticket") || link.contains("service-desk") || link.contains("service_desk") -> "it_service_desk"
+        link.contains("integrat") -> "it_integrations"
+        link.contains("backup") || link.contains("recovery") -> "it_backup_recovery"
+        link.contains("pos") || link.contains("billing") -> "it_pos_billing"
+        link.contains("asset") -> "it_asset_management"
+        titleLower.contains("backup") || titleLower.contains("recovery") || iconLower == "database" -> "it_backup_recovery"
+        titleLower.contains("pos") || titleLower.contains("billing") || iconLower == "creditcard" -> "it_pos_billing"
+        titleLower.contains("asset") || iconLower == "laptop" -> "it_asset_management"
+        titleLower.contains("integrat") || iconLower in setOf("layouttemplate", "integrations", "linkicon") -> "it_integrations"
+        titleLower.contains("ticket") || titleLower.contains("support") || titleLower.contains("service desk") -> "it_service_desk"
+        else -> "it_device_management"
+    }
+}
+
+// Module Icon Resolver
 private fun resolveModuleIcon(iconName: String): ImageVector {
     return when (iconName.lowercase()) {
         "server" -> Icons.Outlined.Dns

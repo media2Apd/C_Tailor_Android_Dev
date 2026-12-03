@@ -178,7 +178,6 @@ fun ExpensesScreen(
                 onFilterClick = { }
             )
         }
-        HorizontalDivider(color = title_border)
 
         when {
             expenseError != null && expensesPagingState.items.isEmpty() && !expensesPagingState.isInitialLoading -> {

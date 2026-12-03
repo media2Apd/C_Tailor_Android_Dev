@@ -1,3 +1,5 @@
+@file:Suppress("unused", "UNUSED_PARAMETER","DEPRECATION", "AssignedValueIsNeverRead")
+
 package com.cuso.tailor.view.home.inventory.dashboard
 
 import android.annotation.SuppressLint
@@ -5,8 +7,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,24 +28,32 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.toColorInt
 import coil.compose.AsyncImage
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.inventory.*
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.formatCurrency
+import com.cuso.tailor.view.composable.DataCardProgressBar
+import com.cuso.tailor.view.composable.InventoryDashboardSkeleton
+import com.cuso.tailor.view.composable.StatusBadge
 import com.cuso.tailor.viewmodel.InventoryViewModel
 import java.util.Locale
-import androidx.core.graphics.toColorInt
-import com.cuso.tailor.view.composable.PageLoader
 
 @Composable
 fun InventoryDashboardScreen(
@@ -49,6 +61,7 @@ fun InventoryDashboardScreen(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     val summary by viewModel.dashboardSummary.collectAsState()
     val stockHealth by viewModel.stockHealth.collectAsState()
@@ -58,7 +71,7 @@ fun InventoryDashboardScreen(
     val warehouseHealth by viewModel.warehouseHealthList.collectAsState()
     val slowMoving by viewModel.slowMovingProducts.collectAsState()
     val isLoading by viewModel.isDashboardLoading.collectAsState()
-    val isLoadingStockTrends by viewModel.isLoadingStockTrends.collectAsState() // <-- 1. Collect loading state
+    val isLoadingStockTrends by viewModel.isLoadingStockTrends.collectAsState()
 
     var selectedTrendPeriod by remember { mutableStateOf("this_year") }
 
@@ -67,16 +80,13 @@ fun InventoryDashboardScreen(
     }
 
     Scaffold(
-        contentWindowInsets = WindowInsets(0,0,0,0),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Primary_background
     ) { padding ->
         if (isLoading || isLoadingStockTrends || summary == null) {
-            // Show full-screen PageLoader while any inventory API data is loading
-            PageLoader(
-                modifier = Modifier.padding(padding),
-                label = "Loading inventory",
-                messages = listOf("Fetching stock summary", "Checking warehouses", "Almost done"),
-                fullScreen = true
+            // Show layout-matched skeleton loader while inventory API data is loading
+            InventoryDashboardSkeleton(
+                modifier = Modifier.padding(padding)
             )
         } else {
             LazyColumn(
@@ -84,8 +94,8 @@ fun InventoryDashboardScreen(
                     .fillMaxSize()
                     .padding(padding)
                     .padding(horizontal = tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(tokens.extraPadding),
-                contentPadding = PaddingValues(top = tokens.extraPadding, bottom = tokens.cardPadding)
+                verticalArrangement = Arrangement.spacedBy(gap),
+                contentPadding = PaddingValues(top = gap, bottom = tokens.cardPadding)
             ) {
                 // Top Header: Overview Title & Live Sync Badge
                 item {
@@ -105,15 +115,19 @@ fun InventoryDashboardScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(tokens.cardCornerRadius))
                                 .background(greenBg)
-                                .border(1.dp, darkGreenBg.copy(alpha = 0.25f), RoundedCornerShape(tokens.cardCornerRadius))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .border(
+                                    width = 1.dp,
+                                    color = darkGreenBg.copy(alpha = 0.25f),
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius)
+                                )
+                                .padding(horizontal = gap * 0.85f, vertical = gap * 0.35f)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(6.dp)
+                                    .size(gap * 0.5f)
                                     .background(chartEmerald, CircleShape)
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(gap * 0.5f))
                             Text(
                                 text = "Live sync",
                                 color = chartGreenDeep,
@@ -124,7 +138,7 @@ fun InventoryDashboardScreen(
                     }
                 }
 
-                // Adaptive Metric Summary Cards Grid
+                // Adaptive Metric Summary Cards Grid (2 columns on mobile, 3 columns on tablet)
                 item {
                     val metricCards = listOf(
                         MetricCardUiData(
@@ -189,19 +203,24 @@ fun InventoryDashboardScreen(
                         )
                     )
 
-                    Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                        metricCards.chunked(tokens.gridColumns).forEach { rowCards ->
+                    val metricColumns = if (tokens.isTablet) 3 else tokens.gridColumns
+                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                        metricCards.chunked(metricColumns).forEach { rowCards ->
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(gap)
                             ) {
                                 rowCards.forEach { card ->
                                     SummaryMetricCard(
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
                                         data = card
                                     )
                                 }
-                                repeat(tokens.gridColumns - rowCards.size) {
+                                repeat(metricColumns - rowCards.size) {
                                     Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
@@ -209,7 +228,7 @@ fun InventoryDashboardScreen(
                     }
                 }
 
-                // Inventory Value & Stock Trends Chart (Reloads on filter change)
+                // Inventory Value & Stock Trends Chart (Full width across mobile and tablet)
                 item {
                     InventoryValueStockCard(
                         trendsData = stockTrends,
@@ -222,24 +241,44 @@ fun InventoryDashboardScreen(
                     )
                 }
 
-                // Warehouse Health Section
+                // Warehouse Health & Stock Health Donut Chart (Paired on tablet, stacked on mobile)
                 item {
-                    WarehouseHealthSectionCard(warehouses = warehouseHealth)
+                    AdaptiveTwoColumnRow(
+                        isTwoColumn = tokens.isTablet,
+                        spacing = gap,
+                        first = {
+                            WarehouseHealthSectionCard(
+                                warehouses = warehouseHealth,
+                                modifier = Modifier.fillMaxHeight()
+                            )
+                        },
+                        second = {
+                            StockHealthSectionCard(
+                                stockHealth = stockHealth,
+                                modifier = Modifier.fillMaxHeight()
+                            )
+                        }
+                    )
                 }
 
-                // Stock Health Donut Chart Section
+                // Inventory Categories & Fast Moving Products (Paired on tablet, stacked on mobile)
                 item {
-                    StockHealthSectionCard(stockHealth = stockHealth)
-                }
-
-                // Inventory Categories Breakdown Section
-                item {
-                    InventoryCategoriesCard(categories = categories)
-                }
-
-                // Fast Moving Products Section
-                item {
-                    FastMovingSectionCard(products = fastMoving)
+                    AdaptiveTwoColumnRow(
+                        isTwoColumn = tokens.isTablet,
+                        spacing = gap,
+                        first = {
+                            InventoryCategoriesCard(
+                                categories = categories,
+                                modifier = Modifier.fillMaxHeight()
+                            )
+                        },
+                        second = {
+                            FastMovingSectionCard(
+                                products = fastMoving,
+                                modifier = Modifier.fillMaxHeight()
+                            )
+                        }
+                    )
                 }
 
                 // Slow Moving / Dead Stock Section
@@ -252,8 +291,53 @@ fun InventoryDashboardScreen(
 }
 
 // =============================================================================
+// ADAPTIVE LAYOUT HELPER
+// =============================================================================
+
+@Composable
+private fun AdaptiveTwoColumnRow(
+    isTwoColumn: Boolean,
+    spacing: Dp,
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit
+) {
+    if (isTwoColumn) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                first()
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                second()
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            first()
+            second()
+        }
+    }
+}
+
+// =============================================================================
 // DATA HOLDER FOR METRIC CARD
 // =============================================================================
+
 data class MetricCardUiData(
     val title: String,
     val value: String,
@@ -275,15 +359,19 @@ fun SummaryMetricCard(
     data: MetricCardUiData
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(PrimaryBorder))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(PrimaryBorder))
     ) {
         Column(
-            modifier = Modifier.padding(tokens.extraPadding)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(gap),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -292,8 +380,8 @@ fun SummaryMetricCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .size(tokens.iconSize * 2f)
+                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
                         .background(data.iconBg),
                     contentAlignment = Alignment.Center
                 ) {
@@ -309,37 +397,44 @@ fun SummaryMetricCard(
                     data = data.sparkline,
                     lineColor = data.iconTint,
                     modifier = Modifier
-                        .width(52.dp)
-                        .height(24.dp)
+                        .width(tokens.fieldHeight * 1.25f)
+                        .height(tokens.iconSize * 1.3f)
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = data.title,
-                fontSize = tokens.bodySmall,
-                color = TextSecondary,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = data.value,
-                fontSize = tokens.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = TextPrimary
-            )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(gap * 0.85f))
 
-            val trendColor = if (data.isPositive) greentext else redText
-            val trendIcon = if (data.isPositive) "↑" else "↓"
-            Text(
-                text = "$trendIcon ${kotlin.math.abs(data.changePercent)}% vs last month",
-                fontSize = tokens.label,
-                color = trendColor,
-                fontWeight = FontWeight.Medium
-            )
+            Column {
+                Text(
+                    text = data.title,
+                    fontSize = tokens.bodySmall,
+                    color = TextSecondary,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(gap * 0.2f))
+                Text(
+                    text = data.value,
+                    fontSize = tokens.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(gap * 0.35f))
+
+                val trendColor = if (data.isPositive) greentext else redText
+                val trendIcon = if (data.isPositive) "↑" else "↓"
+                Text(
+                    text = "$trendIcon ${kotlin.math.abs(data.changePercent)}% vs last month",
+                    fontSize = tokens.label,
+                    color = trendColor,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -350,6 +445,7 @@ fun MiniSparkline(
     lineColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalAppTokens.current
     if (data.size < 2) return
     Canvas(modifier = modifier) {
         val minVal = data.minOrNull() ?: 0.0
@@ -368,7 +464,7 @@ fun MiniSparkline(
         drawPath(
             path = path,
             color = lineColor,
-            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            style = Stroke(width = (tokens.extraPadding * 0.18f).toPx(), cap = StrokeCap.Round)
         )
     }
 }
@@ -378,10 +474,12 @@ fun MiniSparkline(
 fun InventoryValueStockCard(
     trendsData: StockTrendsData?,
     selectedPeriod: String = "this_year",
-    isLoading: Boolean = false, // <-- Added loading parameter
+    isLoading: Boolean = false,
     onPeriodSelected: (String) -> Unit = {}
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val density = LocalDensity.current
     val points = trendsData?.points ?: emptyList()
     var isDropdownOpen by remember { mutableStateOf(false) }
 
@@ -399,22 +497,27 @@ fun InventoryValueStockCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(PrimaryBorder))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(PrimaryBorder))
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding)) {
+        Column(modifier = Modifier.padding(gap)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text(
                         text = "Inventory Value & Stock",
                         fontSize = tokens.bodyMedium,
                         fontWeight = FontWeight.Medium,
-                        color = Primary
+                        color = Primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(gap * 0.5f))
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = null,
@@ -427,10 +530,10 @@ fun InventoryValueStockCard(
                 Box {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(1.dp, sectionBorder, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                            .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
                             .clickable { isDropdownOpen = true }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(horizontal = gap * 0.85f, vertical = gap * 0.45f),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -466,25 +569,25 @@ fun InventoryValueStockCard(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(gap * 0.85f))
 
             // Chart Legends
             Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(tokens.screenPadding),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ChartLegendItem(color = Primary, text = "Value (${formatCurrency()})", isCircle = true)
-                ChartLegendItem(color = Color(0xFF14B8A6), text = "Incoming", isCircle = false)
-                ChartLegendItem(color = Color(0xFF3B82F6), text = "Outgoing", isCircle = false)
+                ChartLegendItem(color = chartCyan, text = "Incoming", isCircle = false)
+                ChartLegendItem(color = chartBlue, text = "Outgoing", isCircle = false)
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(gap * 1.4f))
 
-           if (points.isEmpty()) {
+            if (points.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(160.dp),
+                        .height(tokens.cardHeight * 1.6f),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -494,19 +597,22 @@ fun InventoryValueStockCard(
                     )
                 }
             } else {
-                val incomingColor = Color(0xFF14B8A6)
-                val outgoingColor = Color(0xFF3B82F6)
+                val incomingColor = chartCyan
+                val outgoingColor = chartBlue
                 val valueLineColor = Primary
-                val gridLineColor = Color(0xFFEEF2F6)
+                val gridLineColor = grey_border
+                val axisLabelColorInt = iconMuted.toArgb()
+                val axisTextSizePx = with(density) { tokens.label.toPx() }
+                val chartAreaHeight = if (tokens.isTablet) tokens.cardHeight * 1.85f else tokens.cardHeight * 1.9f
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(190.dp)
+                        .height(chartAreaHeight)
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        val yAxisLabelWidth = 42.dp.toPx()
-                        val bottomLabelHeight = 24.dp.toPx()
+                        val yAxisLabelWidth = tokens.fieldHeight.toPx()
+                        val bottomLabelHeight = (tokens.extraPadding * 2f).toPx()
                         val chartWidth = size.width - yAxisLabelWidth
                         val chartHeight = size.height - bottomLabelHeight
 
@@ -538,22 +644,26 @@ fun InventoryValueStockCard(
 
                             drawIntoCanvas { canvas ->
                                 val paint = android.graphics.Paint().apply {
-                                    color = android.graphics.Color.parseColor("#94A3B8")
-                                    textSize = 9.dp.toPx()
+                                    color = axisLabelColorInt
+                                    textSize = axisTextSizePx
                                     isAntiAlias = true
                                 }
                                 canvas.nativeCanvas.drawText(
                                     labelText,
-                                    chartWidth + 6.dp.toPx(),
-                                    y + 4.dp.toPx(),
+                                    chartWidth + (tokens.extraPadding * 0.5f).toPx(),
+                                    y + (tokens.extraPadding * 0.35f).toPx(),
                                     paint
                                 )
                             }
                         }
 
                         val stepX = chartWidth / points.size
-                        val barWidth = (stepX * 0.28f).coerceIn(3.5.dp.toPx(), 8.dp.toPx())
-                        val barSpacing = 2.dp.toPx()
+                        val barWidth = (stepX * 0.28f).coerceIn(
+                            (tokens.extraPadding * 0.3f).toPx(),
+                            (tokens.extraPadding * 0.75f).toPx()
+                        )
+                        val barSpacing = (tokens.extraPadding * 0.18f).toPx()
+                        val cornerRadiusPx = (tokens.extraPadding * 0.2f).toPx()
                         val linePath = Path()
 
                         points.forEachIndexed { index, point ->
@@ -567,7 +677,7 @@ fun InventoryValueStockCard(
                                     color = incomingColor,
                                     topLeft = Offset(centerX - barWidth - (barSpacing / 2f), chartHeight - incomingHeight),
                                     size = Size(barWidth, incomingHeight),
-                                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                                    cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx)
                                 )
                             }
 
@@ -576,7 +686,7 @@ fun InventoryValueStockCard(
                                     color = outgoingColor,
                                     topLeft = Offset(centerX + (barSpacing / 2f), chartHeight - outgoingHeight),
                                     size = Size(barWidth, outgoingHeight),
-                                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                                    cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx)
                                 )
                             }
 
@@ -592,15 +702,15 @@ fun InventoryValueStockCard(
 
                             drawIntoCanvas { canvas ->
                                 val textPaint = android.graphics.Paint().apply {
-                                    color = android.graphics.Color.parseColor("#94A3B8")
-                                    textSize = 9.5.dp.toPx()
+                                    color = axisLabelColorInt
+                                    textSize = axisTextSizePx
                                     textAlign = android.graphics.Paint.Align.CENTER
                                     isAntiAlias = true
                                 }
                                 canvas.nativeCanvas.drawText(
                                     point.month,
                                     centerX,
-                                    size.height - 4.dp.toPx(),
+                                    size.height - (tokens.extraPadding * 0.35f).toPx(),
                                     textPaint
                                 )
                             }
@@ -610,7 +720,7 @@ fun InventoryValueStockCard(
                             path = linePath,
                             color = valueLineColor,
                             style = Stroke(
-                                width = 2.5.dp.toPx(),
+                                width = (tokens.extraPadding * 0.22f).toPx(),
                                 cap = StrokeCap.Round,
                                 join = StrokeJoin.Round
                             )
@@ -625,13 +735,17 @@ fun InventoryValueStockCard(
 @Composable
 fun ChartLegendItem(color: Color, text: String, isCircle: Boolean) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(if (isCircle) 8.dp else 10.dp)
-                .background(color, if (isCircle) CircleShape else RoundedCornerShape(2.dp))
+                .size(if (isCircle) gap * 0.7f else gap * 0.85f)
+                .background(
+                    color = color,
+                    shape = if (isCircle) CircleShape else RoundedCornerShape(tokens.cardCornerRadius * 0.15f)
+                )
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(gap * 0.35f))
         Text(
             text = text,
             fontSize = tokens.caption,
@@ -642,16 +756,20 @@ fun ChartLegendItem(color: Color, text: String, isCircle: Boolean) {
 }
 
 @Composable
-fun WarehouseHealthSectionCard(warehouses: List<WarehouseHealthItem>) {
+fun WarehouseHealthSectionCard(
+    warehouses: List<WarehouseHealthItem>,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(PrimaryBorder))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(PrimaryBorder))
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding)) {
+        Column(modifier = Modifier.padding(gap)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -671,7 +789,7 @@ fun WarehouseHealthSectionCard(warehouses: List<WarehouseHealthItem>) {
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(gap))
 
             warehouses.forEach { wh ->
                 val barColor = when (wh.color.lowercase()) {
@@ -681,7 +799,7 @@ fun WarehouseHealthSectionCard(warehouses: List<WarehouseHealthItem>) {
                     else -> redText
                 }
 
-                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                Column(modifier = Modifier.padding(vertical = gap * 0.35f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -690,7 +808,7 @@ fun WarehouseHealthSectionCard(warehouses: List<WarehouseHealthItem>) {
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(end = 12.dp),
+                                .padding(end = gap),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -702,7 +820,7 @@ fun WarehouseHealthSectionCard(warehouses: List<WarehouseHealthItem>) {
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(gap * 0.5f))
                             Text(
                                 text = wh.location,
                                 fontSize = tokens.caption,
@@ -734,22 +852,14 @@ fun WarehouseHealthSectionCard(warehouses: List<WarehouseHealthItem>) {
                         }
                     }
 
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(gap * 0.5f))
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(lightGray)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth((wh.percent.toFloat() / 100f).coerceIn(0f, 1f))
-                                .fillMaxHeight()
-                                .background(barColor)
-                        )
-                    }
+                    DataCardProgressBar(
+                        progress = (wh.percent.toFloat() / 100f).coerceIn(0f, 1f),
+                        progressColor = barColor,
+                        trackColor = lightGray,
+                        height = gap * 0.5f
+                    )
                 }
             }
         }
@@ -757,16 +867,22 @@ fun WarehouseHealthSectionCard(warehouses: List<WarehouseHealthItem>) {
 }
 
 @Composable
-fun StockHealthSectionCard(stockHealth: StockHealthData?) {
+fun StockHealthSectionCard(
+    stockHealth: StockHealthData?,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val donutContainerSize = tokens.cardHeight * 1.2f
+    val donutRingSize = tokens.cardHeight * 1.05f
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(PrimaryBorder))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(PrimaryBorder))
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding)) {
+        Column(modifier = Modifier.padding(gap)) {
             Text(
                 text = "Stock Health",
                 fontSize = tokens.bodyMedium,
@@ -774,18 +890,18 @@ fun StockHealthSectionCard(stockHealth: StockHealthData?) {
                 color = Primary
             )
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(gap * 1.15f))
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp),
+                    .height(donutContainerSize),
                 contentAlignment = Alignment.Center
             ) {
                 val segments = stockHealth?.segments ?: emptyList()
-                Canvas(modifier = Modifier.size(120.dp)) {
+                Canvas(modifier = Modifier.size(donutRingSize)) {
                     var startAngle = -90f
-                    val strokeWidth = 14.dp.toPx()
+                    val strokeWidth = (tokens.extraPadding * 1.15f).toPx()
 
                     if (segments.isEmpty()) {
                         drawArc(
@@ -832,7 +948,7 @@ fun StockHealthSectionCard(stockHealth: StockHealthData?) {
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(gap * 1.15f))
 
             stockHealth?.segments?.forEach { seg ->
                 val parsedColor = try {
@@ -844,17 +960,17 @@ fun StockHealthSectionCard(stockHealth: StockHealthData?) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = gap * 0.35f),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(gap * 0.65f)
                                 .background(parsedColor, CircleShape)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(gap * 0.7f))
                         Text(
                             text = seg.label,
                             fontSize = tokens.bodySmall,
@@ -884,16 +1000,20 @@ fun StockHealthSectionCard(stockHealth: StockHealthData?) {
 }
 
 @Composable
-fun InventoryCategoriesCard(categories: List<CategoryBreakdownItem>) {
+fun InventoryCategoriesCard(
+    categories: List<CategoryBreakdownItem>,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(PrimaryBorder))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(PrimaryBorder))
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding)) {
+        Column(modifier = Modifier.padding(gap)) {
             Text(
                 text = "Inventory Categories",
                 fontSize = tokens.bodyMedium,
@@ -901,10 +1021,10 @@ fun InventoryCategoriesCard(categories: List<CategoryBreakdownItem>) {
                 color = Primary
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(gap))
 
             categories.forEach { cat ->
-                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                Column(modifier = Modifier.padding(vertical = gap * 0.35f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -913,8 +1033,12 @@ fun InventoryCategoriesCard(categories: List<CategoryBreakdownItem>) {
                             text = cat.name,
                             fontSize = tokens.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = textSubdued
+                            color = textSubdued,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
+                        Spacer(Modifier.width(gap * 0.5f))
                         Text(
                             text = "${cat.count} (${cat.percent}%)",
                             fontSize = tokens.bodySmall,
@@ -922,21 +1046,13 @@ fun InventoryCategoriesCard(categories: List<CategoryBreakdownItem>) {
                             fontWeight = FontWeight.Medium
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(lightGray)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth((cat.percent.toFloat() / 100f).coerceIn(0f, 1f))
-                                .fillMaxHeight()
-                                .background(BluePrimary)
-                        )
-                    }
+                    Spacer(Modifier.height(gap * 0.5f))
+                    DataCardProgressBar(
+                        progress = (cat.percent.toFloat() / 100f).coerceIn(0f, 1f),
+                        progressColor = BluePrimary,
+                        trackColor = lightGray,
+                        height = gap * 0.45f
+                    )
                 }
             }
         }
@@ -944,16 +1060,20 @@ fun InventoryCategoriesCard(categories: List<CategoryBreakdownItem>) {
 }
 
 @Composable
-fun FastMovingSectionCard(products: List<FastMovingProductItem>) {
+fun FastMovingSectionCard(
+    products: List<FastMovingProductItem>,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(PrimaryBorder))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(PrimaryBorder))
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding)) {
+        Column(modifier = Modifier.padding(gap)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -973,7 +1093,7 @@ fun FastMovingSectionCard(products: List<FastMovingProductItem>) {
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(gap * 0.85f))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -984,7 +1104,7 @@ fun FastMovingSectionCard(products: List<FastMovingProductItem>) {
             }
 
             HorizontalDivider(
-                modifier = Modifier.padding(vertical = 8.dp),
+                modifier = Modifier.padding(vertical = gap * 0.7f),
                 thickness = 0.5.dp,
                 color = dividerColor
             )
@@ -993,7 +1113,7 @@ fun FastMovingSectionCard(products: List<FastMovingProductItem>) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = gap * 0.5f),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1003,8 +1123,8 @@ fun FastMovingSectionCard(products: List<FastMovingProductItem>) {
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .size(tokens.iconSize * 2f)
+                                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
                                 .background(badgeGrey),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1023,7 +1143,7 @@ fun FastMovingSectionCard(products: List<FastMovingProductItem>) {
                                 )
                             }
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(gap * 0.85f))
                         Column {
                             Text(
                                 text = item.name,
@@ -1041,6 +1161,8 @@ fun FastMovingSectionCard(products: List<FastMovingProductItem>) {
                             )
                         }
                     }
+
+                    Spacer(Modifier.width(gap * 0.6f))
 
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
@@ -1065,14 +1187,15 @@ fun FastMovingSectionCard(products: List<FastMovingProductItem>) {
 @Composable
 fun SlowMovingSectionCard(products: List<SlowMovingProductItem>) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(PrimaryBorder))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(PrimaryBorder))
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding)) {
+        Column(modifier = Modifier.padding(gap)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1092,136 +1215,145 @@ fun SlowMovingSectionCard(products: List<SlowMovingProductItem>) {
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(gap * 1.15f))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Product",
-                    fontSize = tokens.caption,
-                    color = mutedText,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(2.3f)
-                )
-                Text(
-                    text = "Days Idle",
-                    fontSize = tokens.caption,
-                    color = mutedText,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1.1f)
-                )
-                Text(
-                    text = "Value (${formatCurrency()})",
-                    fontSize = tokens.caption,
-                    color = mutedText,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1.3f)
-                )
-                Text(
-                    text = "Status",
-                    fontSize = tokens.caption,
-                    color = mutedText,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                    modifier = Modifier.weight(1.4f)
-                )
-            }
+            // Responsive table: fits full width on tablets and scrolls horizontally on narrow devices
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val minTableWidth = tokens.fieldHeight * 9f
+                val tableWidth = if (maxWidth > minTableWidth) maxWidth else minTableWidth
 
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 10.dp),
-                thickness = 0.5.dp,
-                color = dividerColor
-            )
-
-            products.forEach { item ->
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .horizontalScroll(rememberScrollState())
                 ) {
                     Row(
-                        modifier = Modifier.weight(2.3f),
+                        modifier = Modifier.width(tableWidth),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFFEFF3F8)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (!item.image.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = item.image,
-                                    contentDescription = item.name,
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.Inventory2,
-                                    contentDescription = null,
-                                    tint = iconMuted,
-                                    modifier = Modifier.size(tokens.iconSize)
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.width(10.dp))
-
                         Text(
-                            text = item.name,
-                            fontSize = tokens.bodySmall,
+                            text = "Product",
+                            fontSize = tokens.caption,
+                            color = mutedText,
                             fontWeight = FontWeight.Medium,
-                            color = TitleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            modifier = Modifier.weight(2.3f)
+                        )
+                        Text(
+                            text = "Days Idle",
+                            fontSize = tokens.caption,
+                            color = mutedText,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1.1f)
+                        )
+                        Text(
+                            text = "Value (${formatCurrency()})",
+                            fontSize = tokens.caption,
+                            color = mutedText,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1.3f)
+                        )
+                        Text(
+                            text = "Status",
+                            fontSize = tokens.caption,
+                            color = mutedText,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1.4f)
                         )
                     }
 
-                    Text(
-                        text = item.daysIdle,
-                        fontSize = tokens.bodySmall,
-                        color = TextSecondary,
-                        fontWeight = FontWeight.Normal,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1.1f)
+                    HorizontalDivider(
+                        modifier = Modifier
+                            .width(tableWidth)
+                            .padding(vertical = gap * 0.85f),
+                        thickness = 0.5.dp,
+                        color = dividerColor
                     )
 
-                    Text(
-                        text = item.stockValue,
-                        fontSize = tokens.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = TitleColor,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1.3f)
-                    )
-
-                    val isDisposal = item.recommendation.contains("Disposal", ignoreCase = true)
-                    Box(
-                        modifier = Modifier.weight(1.4f),
-                        contentAlignment = Alignment.CenterEnd
-                    ) {
-                        Box(
+                    products.forEach { item ->
+                        Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(if (isDisposal) redBg else Color(0xFFFFFBEB))
-                                .border(
-                                    width = 1.dp,
-                                    color = if (isDisposal) redText.copy(alpha = 0.35f) else Color(0xFFFDE68A),
-                                    shape = RoundedCornerShape(6.dp)
-                                )
-                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                                .width(tableWidth)
+                                .padding(vertical = gap * 0.65f),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Row(
+                                modifier = Modifier.weight(2.3f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(tokens.iconSize * 2f)
+                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                        .background(badgeGrey),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!item.image.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = item.image,
+                                            contentDescription = item.name,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Inventory2,
+                                            contentDescription = null,
+                                            tint = iconMuted,
+                                            modifier = Modifier.size(tokens.iconSize)
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.width(gap * 0.85f))
+
+                                Text(
+                                    text = item.name,
+                                    fontSize = tokens.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = TitleColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(end = gap * 0.5f)
+                                )
+                            }
+
                             Text(
-                                text = item.recommendation,
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Medium,
-                                color = if (isDisposal) redText else Color(0xFFD97706)
+                                text = item.daysIdle,
+                                fontSize = tokens.bodySmall,
+                                color = TextSecondary,
+                                fontWeight = FontWeight.Normal,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1.1f)
                             )
+
+                            Text(
+                                text = item.stockValue,
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = TitleColor,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1.3f)
+                            )
+
+                            val isDisposal = item.recommendation.contains("Disposal", ignoreCase = true)
+                            Box(
+                                modifier = Modifier.weight(1.4f),
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                StatusBadge(
+                                    text = item.recommendation,
+                                    bgColor = if (isDisposal) redBg else yellowBg,
+                                    textColor = if (isDisposal) redText else yellowText,
+                                    cornerRadius = tokens.cardCornerRadius * 0.4f,
+                                    showDot = false,
+                                    modifier = Modifier.border(
+                                        width = 1.dp,
+                                        color = if (isDisposal) redText.copy(alpha = 0.35f) else orangeBg,
+                                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f)
+                                    )
+                                )
+                            }
                         }
                     }
                 }

@@ -226,8 +226,6 @@ fun TransferOrdersStockListScreen(
                     height = tokens.fieldHeight * 1.1f
                 )
 
-                HorizontalDivider(color = grey_border)
-
                 when {
                     !adjustmentErrorMessage.isNullOrBlank() && displayPagingState.items.isEmpty() && !displayPagingState.isInitialLoading -> {
                         AppErrorState(

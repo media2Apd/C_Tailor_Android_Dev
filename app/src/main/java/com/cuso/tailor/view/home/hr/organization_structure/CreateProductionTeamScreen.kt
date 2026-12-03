@@ -1136,7 +1136,6 @@ private fun AddProductionMembersDialog(
                     placeholder = "Search by employee name or code...",
                     isSearchBarAlone = true
                 )
-                HorizontalDivider(color = title_border)
 
                 LazyColumn(
                     modifier = Modifier

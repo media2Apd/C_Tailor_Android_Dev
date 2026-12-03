@@ -1,4 +1,5 @@
 @file:Suppress("unused", "AssignedValueIsNeverRead", "UnusedVariable")
+
 package com.cuso.tailor.view.home.security.dashboard
 
 import androidx.compose.foundation.BorderStroke
@@ -19,7 +20,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +41,7 @@ fun SecurityDashboardScreen(
     onClose: () -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     val isLoading by viewModel.isLoading.collectAsState()
     val summary by viewModel.summary.collectAsState()
@@ -54,6 +58,7 @@ fun SecurityDashboardScreen(
     val attackPeriod by viewModel.attackPeriod.collectAsState()
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TitleBar(
                 title = "Security Dashboard",
@@ -77,10 +82,10 @@ fun SecurityDashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
-            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 1.5f)
+            contentPadding = PaddingValues(horizontal = tokens.screenPadding, vertical = gap),
+            verticalArrangement = Arrangement.spacedBy(gap * 1.5f)
         ) {
-            // ── 1. Date Range Picker Field ──
+            // 1. Date Range Picker Field
             item {
                 DateRangePickerField(
                     startDate = startDate,
@@ -89,7 +94,7 @@ fun SecurityDashboardScreen(
                 )
             }
 
-            // ── 2. Key Metrics ──
+            // 2. Key Metrics (2 cols on mobile, 4 cols on tablet)
             item {
                 Text(
                     text = "KEY METRICS",
@@ -97,14 +102,11 @@ fun SecurityDashboardScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = Primary
                 )
-                Spacer(Modifier.height(tokens.extraPadding))
+                Spacer(Modifier.height(gap))
 
                 val sum = summary
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                    ) {
+                val statCards: List<@Composable (Modifier) -> Unit> = listOf(
+                    { mod ->
                         SecurityStatCard(
                             title = "Total Users",
                             value = (sum?.totalUsers?.value ?: 0).toString(),
@@ -113,8 +115,10 @@ fun SecurityDashboardScreen(
                             icon = Icons.Default.People,
                             iconTint = Primary,
                             iconBg = primary_light,
-                            modifier = Modifier.weight(1f)
+                            modifier = mod
                         )
+                    },
+                    { mod ->
                         SecurityStatCard(
                             title = "Active Users",
                             value = (sum?.activeUsers?.value ?: 0).toString(),
@@ -123,14 +127,10 @@ fun SecurityDashboardScreen(
                             icon = Icons.Default.Bolt,
                             iconTint = greentext,
                             iconBg = greenBg,
-                            modifier = Modifier.weight(1f)
+                            modifier = mod
                         )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                    ) {
+                    },
+                    { mod ->
                         SecurityStatCard(
                             title = "Login Attempts",
                             value = (sum?.loginAttempts?.value ?: 0).toString(),
@@ -139,8 +139,10 @@ fun SecurityDashboardScreen(
                             icon = Icons.AutoMirrored.Filled.Login,
                             iconTint = orangeText,
                             iconBg = orangeBg,
-                            modifier = Modifier.weight(1f)
+                            modifier = mod
                         )
+                    },
+                    { mod ->
                         SecurityStatCard(
                             title = "Failed Logins",
                             value = (sum?.failedLogins?.value ?: 0).toString(),
@@ -149,8 +151,31 @@ fun SecurityDashboardScreen(
                             icon = Icons.Default.Lock,
                             iconTint = redText,
                             iconBg = redBg,
-                            modifier = Modifier.weight(1f)
+                            modifier = mod
                         )
+                    }
+                )
+
+                val statCols = if (tokens.isTablet) 4 else 2
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    statCards.chunked(statCols).forEach { rowCards ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(gap)
+                        ) {
+                            rowCards.forEach { renderCard ->
+                                renderCard(
+                                    Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                            }
+                            repeat(statCols - rowCards.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
 
                     SecurityAlertsSummaryCard(
@@ -160,42 +185,112 @@ fun SecurityDashboardScreen(
                 }
             }
 
-            // ── 3. Login Attempts Trend ──
-            item {
-                LoginAttemptsTrendWidget(
-                    trendData = loginTrend,
-                    selectedGranularity = trendGranularity,
-                    onGranularitySelected = { viewModel.onTrendGranularityChanged(it) }
-                )
+            // 3 & 4. Login Attempts Trend + Security Health (Side-by-side on tablet, stacked on mobile)
+            if (tokens.isTablet) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 1.5f)
+                    ) {
+                        LoginAttemptsTrendWidget(
+                            trendData = loginTrend,
+                            selectedGranularity = trendGranularity,
+                            onGranularitySelected = { viewModel.onTrendGranularityChanged(it) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                        SecurityHealthWidget(
+                            healthData = health,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
+            } else {
+                item {
+                    LoginAttemptsTrendWidget(
+                        trendData = loginTrend,
+                        selectedGranularity = trendGranularity,
+                        onGranularitySelected = { viewModel.onTrendGranularityChanged(it) }
+                    )
+                }
+                item {
+                    SecurityHealthWidget(healthData = health)
+                }
             }
 
-            // ── 4. Security Health ──
-            item {
-                SecurityHealthWidget(healthData = health)
+            // 5 & 6. Users by Role + Top Attack Types (Side-by-side on tablet, stacked on mobile)
+            if (tokens.isTablet) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 1.5f)
+                    ) {
+                        UsersByRoleWidget(
+                            rolesData = usersByRole,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                        TopAttackTypesWidget(
+                            data = attackTypes,
+                            selectedPeriod = attackPeriod,
+                            onPeriodChanged = { viewModel.onAttackPeriodChanged(it) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
+            } else {
+                item {
+                    UsersByRoleWidget(rolesData = usersByRole)
+                }
+                item {
+                    TopAttackTypesWidget(
+                        data = attackTypes,
+                        selectedPeriod = attackPeriod,
+                        onPeriodChanged = { viewModel.onAttackPeriodChanged(it) }
+                    )
+                }
             }
 
-            // ── 5. Users by Role (Donut Chart) ──
-            item {
-                UsersByRoleWidget(rolesData = usersByRole)
-            }
-
-            // ── 6. Top Attack Types ──
-            item {
-                TopAttackTypesWidget(
-                    data = attackTypes,
-                    selectedPeriod = attackPeriod,
-                    onPeriodChanged = { viewModel.onAttackPeriodChanged(it) }
-                )
-            }
-
-            // ── 7. Recent Security Alerts ──
-            item {
-                RecentAlertsWidget(alerts = recentAlerts)
-            }
-
-            // ── 8. Active Sessions ──
-            item {
-                ActiveSessionsWidget(sessions = activeSessions)
+            // 7 & 8. Recent Security Alerts + Active Sessions (Side-by-side on tablet, stacked on mobile)
+            if (tokens.isTablet) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 1.5f)
+                    ) {
+                        RecentAlertsWidget(
+                            alerts = recentAlerts,
+                            modifier = Modifier
+                                .weight(1.2f)
+                                .fillMaxHeight()
+                        )
+                        ActiveSessionsWidget(
+                            sessions = activeSessions,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
+            } else {
+                item {
+                    RecentAlertsWidget(alerts = recentAlerts)
+                }
+                item {
+                    ActiveSessionsWidget(sessions = activeSessions)
+                }
             }
 
             item { Spacer(Modifier.height(tokens.screenPadding * 2)) }
@@ -203,9 +298,7 @@ fun SecurityDashboardScreen(
     }
 }
 
-// ─────────────────────────────────────────────────────────────
-// COMPONENT WIDGET IMPLEMENTATIONS
-// ─────────────────────────────────────────────────────────────
+// Component Widget Implementations
 
 @Composable
 fun SecurityStatCard(
@@ -219,13 +312,19 @@ fun SecurityStatCard(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     Surface(
         color = whiteBg,
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         border = BorderStroke(1.dp, sectionBorder),
         modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding * 1.4f)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(gap * 1.4f),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -247,18 +346,22 @@ fun SecurityStatCard(
                     color = if (isPositive) greentext else redText
                 )
             }
-            Spacer(Modifier.height(tokens.extraPadding))
-            Text(
-                text = title,
-                fontSize = tokens.caption,
-                color = mutedText
-            )
-            Text(
-                text = value,
-                fontSize = tokens.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = title_color
-            )
+            Spacer(Modifier.height(gap))
+            Column {
+                Text(
+                    text = title,
+                    fontSize = tokens.caption,
+                    color = mutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = value,
+                    fontSize = tokens.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = title_color
+                )
+            }
         }
     }
 }
@@ -266,6 +369,7 @@ fun SecurityStatCard(
 @Composable
 fun SecurityAlertsSummaryCard(count: Int, trend: String) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     Surface(
         color = whiteBg,
         shape = RoundedCornerShape(tokens.cardCornerRadius),
@@ -275,7 +379,7 @@ fun SecurityAlertsSummaryCard(count: Int, trend: String) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(tokens.extraPadding * 1.4f),
+                .padding(gap * 1.4f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -294,7 +398,7 @@ fun SecurityAlertsSummaryCard(count: Int, trend: String) {
                         modifier = Modifier.size(tokens.iconSize)
                     )
                 }
-                Spacer(Modifier.width(tokens.extraPadding))
+                Spacer(Modifier.width(gap))
                 Column {
                     Text("Security Alerts", fontSize = tokens.caption, color = mutedText)
                     Text(count.toString(), fontSize = tokens.bodyLarge, fontWeight = FontWeight.SemiBold, color = title_color)
@@ -309,38 +413,45 @@ fun SecurityAlertsSummaryCard(count: Int, trend: String) {
 fun LoginAttemptsTrendWidget(
     trendData: LoginTrendData?,
     selectedGranularity: String,
-    onGranularitySelected: (String) -> Unit
+    onGranularitySelected: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     var expanded by remember { mutableStateOf(false) }
 
     Surface(
         color = whiteBg,
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         border = BorderStroke(1.dp, sectionBorder),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding * 1.5f)) {
+        Column(modifier = Modifier.padding(gap * 1.5f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text(
-                        "Login Attempts Trend",
+                        text = "Login Attempts Trend",
                         fontSize = tokens.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = title_color
+                        color = title_color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.width(tokens.extraPadding * 0.4f))
+                    Spacer(Modifier.width(gap * 0.4f))
                     Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.8f))
                 }
 
                 Box {
                     OutlinedButton(
                         onClick = { expanded = true },
-                        contentPadding = PaddingValues(horizontal = tokens.extraPadding, vertical = 0.dp),
+                        contentPadding = PaddingValues(horizontal = gap, vertical = 0.dp),
                         shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                         border = BorderStroke(1.dp, sectionBorder),
                         modifier = Modifier.height(tokens.buttonHeight * 0.75f)
@@ -366,14 +477,14 @@ fun LoginAttemptsTrendWidget(
                 }
             }
 
-            Spacer(Modifier.height(tokens.extraPadding))
+            Spacer(Modifier.height(gap))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 1.5f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap * 1.5f)) {
                 LegendIndicator(label = "Successful Logins", color = chartEmerald)
                 LegendIndicator(label = "Failed Logins", color = chartRose)
             }
 
-            Spacer(Modifier.height(tokens.extraPadding * 1.5f))
+            Spacer(Modifier.height(gap * 1.5f))
 
             val points = trendData?.points ?: emptyList()
             Box(
@@ -400,73 +511,120 @@ fun LoginAttemptsTrendWidget(
                         val maxFailed = points.maxOfOrNull { it.failed }?.coerceAtLeast(1L) ?: 1L
                         val maxOverall = maxOf(maxSuccess, maxFailed).toFloat()
                         val stepX = if (points.size > 1) w / (points.size - 1) else w / 2
+                        val baseBottom = h - 6f
+                        val chartHeight = h * 0.8f
 
-                        // Successful Logins line
-                        for (i in 0 until points.size - 1) {
-                            val p1X = i * stepX
-                            val p1Y = h - (points[i].successful.toFloat() / maxOverall) * (h * 0.8f)
-                            val p2X = (i + 1) * stepX
-                            val p2Y = h - (points[i + 1].successful.toFloat() / maxOverall) * (h * 0.8f)
+                        val successOffsets = points.mapIndexed { index, point ->
+                            val x = if (points.size > 1) index * stepX else w / 2
+                            val y = baseBottom - (point.successful.toFloat() / maxOverall) * chartHeight
+                            Offset(x, y)
+                        }
 
-                            drawLine(
+                        val failedOffsets = points.mapIndexed { index, point ->
+                            val x = if (points.size > 1) index * stepX else w / 2
+                            val y = baseBottom - (point.failed.toFloat() / maxOverall) * chartHeight
+                            Offset(x, y)
+                        }
+
+                        fun buildSmoothPath(offsets: List<Offset>): Path {
+                            return Path().apply {
+                                if (offsets.isNotEmpty()) {
+                                    moveTo(offsets.first().x, offsets.first().y)
+                                    for (i in 0 until offsets.size - 1) {
+                                        val p1 = offsets[i]
+                                        val p2 = offsets[i + 1]
+                                        val controlX = (p1.x + p2.x) / 2f
+                                        cubicTo(
+                                            controlX, p1.y,
+                                            controlX, p2.y,
+                                            p2.x, p2.y
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Successful Logins smooth curve
+                        if (successOffsets.size > 1) {
+                            drawPath(
+                                path = buildSmoothPath(successOffsets),
                                 color = chartEmerald,
-                                start = Offset(p1X, p1Y),
-                                end = Offset(p2X, p2Y),
-                                strokeWidth = 6f,
-                                cap = StrokeCap.Round
+                                style = Stroke(
+                                    width = 6f,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
                             )
-                            drawCircle(chartEmerald, radius = 6f, center = Offset(p1X, p1Y))
                         }
-                        if (points.isNotEmpty()) {
-                            val lastIdx = points.lastIndex
-                            val lastX = if (points.size > 1) lastIdx * stepX else w / 2
-                            val lastY = h - (points[lastIdx].successful.toFloat() / maxOverall) * (h * 0.8f)
-                            drawCircle(chartEmerald, radius = 6f, center = Offset(lastX, lastY))
+                        successOffsets.forEach { offset ->
+                            drawCircle(chartEmerald, radius = 6f, center = offset)
                         }
 
-                        // Failed Logins line
-                        for (i in 0 until points.size - 1) {
-                            val p1X = i * stepX
-                            val p1Y = h - (points[i].failed.toFloat() / maxOverall) * (h * 0.8f)
-                            val p2X = (i + 1) * stepX
-                            val p2Y = h - (points[i + 1].failed.toFloat() / maxOverall) * (h * 0.8f)
-
-                            drawLine(
+                        // Failed Logins smooth curve
+                        if (failedOffsets.size > 1) {
+                            drawPath(
+                                path = buildSmoothPath(failedOffsets),
                                 color = chartRose,
-                                start = Offset(p1X, p1Y),
-                                end = Offset(p2X, p2Y),
-                                strokeWidth = 6f,
-                                cap = StrokeCap.Round
+                                style = Stroke(
+                                    width = 6f,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
                             )
-                            drawCircle(chartRose, radius = 6f, center = Offset(p1X, p1Y))
+                        }
+                        failedOffsets.forEach { offset ->
+                            drawCircle(chartRose, radius = 6f, center = offset)
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(tokens.extraPadding * 0.8f))
+            Spacer(Modifier.height(gap * 0.8f))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                points.forEach {
-                    Text(it.period, fontSize = tokens.label, color = mutedText)
+                points.forEach { point ->
+                    Text(
+                        text = extractDayLabel(point.period),
+                        fontSize = tokens.label,
+                        color = mutedText,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
         }
     }
 }
 
+private fun extractDayLabel(period: String): String {
+    val cleanDate = period.trim().substringBefore("T").substringBefore(" ")
+    val isoMatch = Regex("""^\d{4}[-/]\d{1,2}[-/](\d{1,2})$""").find(cleanDate)
+    if (isoMatch != null) {
+        return isoMatch.groupValues[1].padStart(2, '0')
+    }
+    val dmyMatch = Regex("""^(\d{1,2})[-/]\d{1,2}[-/]\d{4}$""").find(cleanDate)
+    if (dmyMatch != null) {
+        return dmyMatch.groupValues[1].padStart(2, '0')
+    }
+    return period
+}
+
 @Composable
-fun SecurityHealthWidget(healthData: SecurityHealthData?) {
+fun SecurityHealthWidget(
+    healthData: SecurityHealthData?,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     Surface(
         color = whiteBg,
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         border = BorderStroke(1.dp, sectionBorder),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding * 1.5f)) {
+        Column(modifier = Modifier.padding(gap * 1.5f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -474,14 +632,14 @@ fun SecurityHealthWidget(healthData: SecurityHealthData?) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Security Health", fontSize = tokens.bodyMedium, fontWeight = FontWeight.SemiBold, color = title_color)
-                    Spacer(Modifier.width(tokens.extraPadding * 0.4f))
+                    Spacer(Modifier.width(gap * 0.4f))
                     Icon(Icons.Default.Info, null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.8f))
                 }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
                         .background(greenBg)
-                        .padding(horizontal = tokens.extraPadding * 0.8f, vertical = 2.dp)
+                        .padding(horizontal = gap * 0.8f, vertical = gap * 0.2f)
                 ) {
                     Text(
                         text = "Overall: ${healthData?.overall ?: 0}%",
@@ -492,12 +650,12 @@ fun SecurityHealthWidget(healthData: SecurityHealthData?) {
                 }
             }
 
-            Spacer(Modifier.height(tokens.extraPadding * 1.4f))
+            Spacer(Modifier.height(gap * 1.4f))
 
             val items = healthData?.items ?: emptyList()
             items.forEach { item ->
                 SecurityHealthRow(item)
-                Spacer(Modifier.height(tokens.extraPadding))
+                Spacer(Modifier.height(gap))
             }
         }
     }
@@ -506,6 +664,7 @@ fun SecurityHealthWidget(healthData: SecurityHealthData?) {
 @Composable
 fun SecurityHealthRow(item: SecurityHealthItemDto) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     val (statusBg, statusText) = when (item.status.lowercase()) {
         "excellent" -> greenBg to greentext
         "good" -> cyanBg to chartCyan
@@ -519,19 +678,28 @@ fun SecurityHealthRow(item: SecurityHealthItemDto) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
                 Icon(Icons.Default.CheckCircle, null, tint = Primary, modifier = Modifier.size(tokens.iconSize * 0.9f))
-                Spacer(Modifier.width(tokens.extraPadding * 0.6f))
-                Text(item.label, fontSize = tokens.bodySmall, color = title_color)
+                Spacer(Modifier.width(gap * 0.6f))
+                Text(
+                    text = item.label,
+                    fontSize = tokens.bodySmall,
+                    color = title_color,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${item.percent}%", fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = title_color)
-                Spacer(Modifier.width(tokens.extraPadding * 0.8f))
+                Spacer(Modifier.width(gap * 0.8f))
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
                         .background(statusBg)
-                        .padding(horizontal = tokens.extraPadding * 0.6f, vertical = 2.dp)
+                        .padding(horizontal = gap * 0.6f, vertical = gap * 0.2f)
                 ) {
                     Text(
                         text = item.status.replaceFirstChar { it.uppercase() },
@@ -543,12 +711,12 @@ fun SecurityHealthRow(item: SecurityHealthItemDto) {
             }
         }
 
-        Spacer(Modifier.height(tokens.extraPadding * 0.5f))
+        Spacer(Modifier.height(gap * 0.5f))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(tokens.extraPadding * 0.6f)
+                .height(gap * 0.6f)
                 .clip(CircleShape)
                 .background(light_grey)
         ) {
@@ -564,24 +732,28 @@ fun SecurityHealthRow(item: SecurityHealthItemDto) {
 }
 
 @Composable
-fun UsersByRoleWidget(rolesData: UsersByRoleData?) {
+fun UsersByRoleWidget(
+    rolesData: UsersByRoleData?,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     val roleColors = listOf(chartEmerald, chartBlue, chartAmber, chartRose, chartCyan, chartViolet)
 
     Surface(
         color = whiteBg,
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         border = BorderStroke(1.dp, sectionBorder),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding * 1.5f)) {
+        Column(modifier = Modifier.padding(gap * 1.5f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Users by Role", fontSize = tokens.bodyMedium, fontWeight = FontWeight.SemiBold, color = title_color)
-                Spacer(Modifier.width(tokens.extraPadding * 0.4f))
+                Spacer(Modifier.width(gap * 0.4f))
                 Icon(Icons.Default.Info, null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.8f))
             }
 
-            Spacer(Modifier.height(tokens.extraPadding * 1.5f))
+            Spacer(Modifier.height(gap * 1.5f))
 
             val roles = rolesData?.roles ?: emptyList()
             val total = rolesData?.total ?: 0L
@@ -643,10 +815,10 @@ fun UsersByRoleWidget(rolesData: UsersByRoleData?) {
                 }
             }
 
-            Spacer(Modifier.height(tokens.extraPadding * 1.5f))
+            Spacer(Modifier.height(gap * 1.5f))
 
             // Roles Breakdown Legend List
-            Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.8f)) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.8f)) {
                 roles.forEachIndexed { index, role ->
                     val color = roleColors[index % roleColors.size]
                     Row(
@@ -657,11 +829,11 @@ fun UsersByRoleWidget(rolesData: UsersByRoleData?) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .size(tokens.extraPadding * 0.8f)
+                                    .size(gap * 0.8f)
                                     .clip(CircleShape)
                                     .background(color)
                             )
-                            Spacer(Modifier.width(tokens.extraPadding * 0.8f))
+                            Spacer(Modifier.width(gap * 0.8f))
                             Text(
                                 text = role.name.replaceFirstChar { it.uppercase() },
                                 fontSize = tokens.bodySmall,
@@ -684,33 +856,45 @@ fun UsersByRoleWidget(rolesData: UsersByRoleData?) {
 fun TopAttackTypesWidget(
     data: TopAttackTypesData?,
     selectedPeriod: String,
-    onPeriodChanged: (String) -> Unit
+    onPeriodChanged: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     var expanded by remember { mutableStateOf(false) }
 
     Surface(
         color = whiteBg,
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         border = BorderStroke(1.dp, sectionBorder),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding * 1.5f)) {
+        Column(modifier = Modifier.padding(gap * 1.5f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Top Attack Types", fontSize = tokens.bodyMedium, fontWeight = FontWeight.SemiBold, color = title_color)
-                    Spacer(Modifier.width(tokens.extraPadding * 0.4f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "Top Attack Types",
+                        fontSize = tokens.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = title_color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.width(gap * 0.4f))
                     Icon(Icons.Default.Info, null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.8f))
                 }
 
                 Box {
                     OutlinedButton(
                         onClick = { expanded = true },
-                        contentPadding = PaddingValues(horizontal = tokens.extraPadding, vertical = 0.dp),
+                        contentPadding = PaddingValues(horizontal = gap, vertical = 0.dp),
                         shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                         border = BorderStroke(1.dp, sectionBorder),
                         modifier = Modifier.height(tokens.buttonHeight * 0.75f)
@@ -741,7 +925,7 @@ fun TopAttackTypesWidget(
                 }
             }
 
-            Spacer(Modifier.height(tokens.extraPadding * 1.4f))
+            Spacer(Modifier.height(gap * 1.4f))
 
             val items = data?.items ?: emptyList()
             items.forEach { item ->
@@ -754,11 +938,11 @@ fun TopAttackTypesWidget(
                         Text(item.label, fontSize = tokens.bodySmall, color = title_color)
                         Text("${item.count} (${item.percent}%)", fontSize = tokens.caption, color = mutedText)
                     }
-                    Spacer(Modifier.height(tokens.extraPadding * 0.5f))
+                    Spacer(Modifier.height(gap * 0.5f))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(tokens.extraPadding * 0.6f)
+                            .height(gap * 0.6f)
                             .clip(CircleShape)
                             .background(light_grey)
                     ) {
@@ -771,22 +955,26 @@ fun TopAttackTypesWidget(
                         )
                     }
                 }
-                Spacer(Modifier.height(tokens.extraPadding))
+                Spacer(Modifier.height(gap))
             }
         }
     }
 }
 
 @Composable
-fun RecentAlertsWidget(alerts: List<SecurityAlertItemDto>) {
+fun RecentAlertsWidget(
+    alerts: List<SecurityAlertItemDto>,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     Surface(
         color = whiteBg,
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         border = BorderStroke(1.dp, sectionBorder),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding * 1.5f)) {
+        Column(modifier = Modifier.padding(gap * 1.5f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -794,20 +982,20 @@ fun RecentAlertsWidget(alerts: List<SecurityAlertItemDto>) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Recent Security Alerts", fontSize = tokens.bodyMedium, fontWeight = FontWeight.SemiBold, color = title_color)
-                    Spacer(Modifier.width(tokens.extraPadding * 0.4f))
+                    Spacer(Modifier.width(gap * 0.4f))
                     Icon(Icons.Default.Info, null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.8f))
                 }
                 Text("View all", fontSize = tokens.caption, color = Primary, fontWeight = FontWeight.Medium)
             }
 
-            Spacer(Modifier.height(tokens.extraPadding * 1.2f))
+            Spacer(Modifier.height(gap * 1.2f))
 
             // Table Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(grey_border)
-                    .padding(horizontal = tokens.extraPadding, vertical = tokens.extraPadding * 0.6f),
+                    .padding(horizontal = gap, vertical = gap * 0.6f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("ALERT", fontSize = tokens.label, color = mutedText, modifier = Modifier.weight(1.4f))
@@ -832,7 +1020,7 @@ fun RecentAlertsWidget(alerts: List<SecurityAlertItemDto>) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = tokens.extraPadding, vertical = tokens.extraPadding),
+                            .padding(horizontal = gap, vertical = gap),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1.4f)) {
@@ -865,7 +1053,7 @@ fun RecentAlertsWidget(alerts: List<SecurityAlertItemDto>) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Default.LocationOn, null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.7f))
-                            Spacer(Modifier.width(tokens.extraPadding * 0.3f))
+                            Spacer(Modifier.width(gap * 0.3f))
                             Text(alert.location, fontSize = tokens.caption, color = title_color, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
 
@@ -880,7 +1068,7 @@ fun RecentAlertsWidget(alerts: List<SecurityAlertItemDto>) {
                                 .weight(0.8f)
                                 .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
                                 .background(stBg)
-                                .padding(horizontal = tokens.extraPadding * 0.6f, vertical = 2.dp),
+                                .padding(horizontal = gap * 0.6f, vertical = gap * 0.2f),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -899,22 +1087,26 @@ fun RecentAlertsWidget(alerts: List<SecurityAlertItemDto>) {
 }
 
 @Composable
-fun ActiveSessionsWidget(sessions: List<ActiveSessionItemDto>) {
+fun ActiveSessionsWidget(
+    sessions: List<ActiveSessionItemDto>,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     Surface(
         color = whiteBg,
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         border = BorderStroke(1.dp, sectionBorder),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(tokens.extraPadding * 1.5f)) {
+        Column(modifier = Modifier.padding(gap * 1.5f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Active Sessions", fontSize = tokens.bodyMedium, fontWeight = FontWeight.SemiBold, color = title_color)
-                Spacer(Modifier.width(tokens.extraPadding * 0.4f))
+                Spacer(Modifier.width(gap * 0.4f))
                 Icon(Icons.Default.Info, null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.8f))
             }
 
-            Spacer(Modifier.height(tokens.extraPadding * 1.2f))
+            Spacer(Modifier.height(gap * 1.2f))
 
             if (sessions.isEmpty()) {
                 Box(
@@ -930,11 +1122,11 @@ fun ActiveSessionsWidget(sessions: List<ActiveSessionItemDto>) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = tokens.extraPadding * 0.8f),
+                            .padding(vertical = gap * 0.8f),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(session.name, fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = title_color)
                             Text(
                                 text = "${session.role.replaceFirstChar { it.uppercase() }} • ${session.ipAddress}",
@@ -947,16 +1139,16 @@ fun ActiveSessionsWidget(sessions: List<ActiveSessionItemDto>) {
                             modifier = Modifier
                                 .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
                                 .background(greenBg)
-                                .padding(horizontal = tokens.extraPadding * 0.8f, vertical = 3.dp),
+                                .padding(horizontal = gap * 0.8f, vertical = gap * 0.3f),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(tokens.extraPadding * 0.6f)
+                                    .size(gap * 0.6f)
                                     .clip(CircleShape)
                                     .background(greentext)
                             )
-                            Spacer(Modifier.width(tokens.extraPadding * 0.4f))
+                            Spacer(Modifier.width(gap * 0.4f))
                             Text("Active", fontSize = tokens.label, color = greentext, fontWeight = FontWeight.Medium)
                         }
                     }
@@ -970,14 +1162,15 @@ fun ActiveSessionsWidget(sessions: List<ActiveSessionItemDto>) {
 @Composable
 fun LegendIndicator(label: String, color: Color) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(tokens.extraPadding * 0.8f)
+                .size(gap * 0.8f)
                 .clip(CircleShape)
                 .background(color)
         )
-        Spacer(Modifier.width(tokens.extraPadding * 0.5f))
+        Spacer(Modifier.width(gap * 0.5f))
         Text(label, fontSize = tokens.caption, color = mutedText)
     }
 }

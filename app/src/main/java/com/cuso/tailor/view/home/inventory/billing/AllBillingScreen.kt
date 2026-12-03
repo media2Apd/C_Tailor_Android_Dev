@@ -114,8 +114,6 @@ fun AllBillsScreen(
                     )
                 }
 
-                HorizontalDivider(color = dividerColor, thickness = 1.dp)
-
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 80.dp)

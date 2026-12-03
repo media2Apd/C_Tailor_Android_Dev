@@ -85,8 +85,8 @@ import com.cuso.tailor.view.composable.FilterDrawer
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.composable.PageLoader
 import com.cuso.tailor.view.composable.PaginatedDataList
+import com.cuso.tailor.view.composable.ProductionTeamsSkeleton
 import com.cuso.tailor.view.composable.SearchFilterBar
 import com.cuso.tailor.view.composable.StatusBadge
 import com.cuso.tailor.view.composable.TitleBar
@@ -185,12 +185,8 @@ fun ProductionTeamsScreen(
             )
 
             if (pagingState.isInitialLoading) {
-                // Show full-screen PageLoader while production teams data loads
-                PageLoader(
-                    modifier = Modifier.weight(1f),
-                    label = "Loading production teams",
-                    messages = listOf("Fetching teams", "Checking availability", "Almost done"),
-                    fullScreen = true
+                ProductionTeamsSkeleton(
+                    modifier = Modifier.weight(1f)
                 )
             } else {
                 SearchFilterBar(

@@ -146,7 +146,6 @@ fun ManualJournalEntryScreen(
 
             Column {
 
-
                 SearchFilterBar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },

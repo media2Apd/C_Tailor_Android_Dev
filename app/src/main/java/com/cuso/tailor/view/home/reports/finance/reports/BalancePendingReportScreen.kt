@@ -183,6 +183,7 @@ fun BalancePendingReportScreen(
                             ),
                             listOf(
                                 ReportGridCell("Grand Total", viewModel.formatCurrency(item.grandTotal)),
+                                ReportGridCell("Amount Paid", viewModel.formatCurrency(item.amountPaid)),
                                 ReportGridCell("Balance Due", viewModel.formatCurrency(item.balanceDue))
                             )
                         )

@@ -30,7 +30,6 @@ import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.DataCardField
 import com.cuso.tailor.view.composable.FabScaffold
-import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.composable.SearchFilterBar
 import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.HrViewModel
@@ -106,7 +105,6 @@ fun RoleSettingsScreen(
                         placeholder = "Search Role...",
                         onFilterClick = { }
                     )
-                    HorizontalDivider(color = title_border)
 
                     Box(
                         modifier = Modifier
@@ -215,17 +213,17 @@ fun RoleSettingsScreen(
                                                     asRow = true,
                                                     labelColor = mutedText
                                                 )
-                                            ),
-                                            actions = listOf(
-                                                MenuAction(
-                                                    label = "Edit",
-                                                    icon = Icons.Default.Edit,
-                                                    onClick = {
-                                                        // Navigates to full CreateRoleScreen with role ID
-                                                        onEditRoleClick(role._id)
-                                                    }
-                                                )
                                             )
+//                                            actions = listOf(
+//                                                MenuAction(
+//                                                    label = "Edit",
+//                                                    icon = Icons.Default.Edit,
+//                                                    onClick = {
+//                                                        // Navigates to full CreateRoleScreen with role ID
+//                                                        onEditRoleClick(role._id)
+//                                                    }
+//                                                )
+//                                            )
                                         )
                                     }
                                     item { Spacer(Modifier.height(tokens.extraPadding)) }

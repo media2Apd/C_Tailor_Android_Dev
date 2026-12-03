@@ -170,8 +170,6 @@ fun LeaveBalancesScreen(
                 onClose = onBack
             )
 
-            Spacer(modifier = Modifier.height(tokens.extraPadding * 0.6f))
-
             // Reusable Search and Filter Bar
             SearchFilterBar(
                 query = searchQuery,

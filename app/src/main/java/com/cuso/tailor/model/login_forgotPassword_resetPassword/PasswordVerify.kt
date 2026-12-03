@@ -28,10 +28,8 @@ data class PasswordResponse(
 
 // Request payload for updating a temporary password
 data class ChangeTemporaryPasswordRequest(
-    val temporaryPassword: String,
-    val newPassword: String,
-    val confirmPassword: String,
-    val challengeToken: String? = null
+    val currentPassword: String,
+    val newPassword: String
 )
 
 // Response payload returned after updating the temporary password
@@ -58,4 +56,58 @@ data class VerifyTwoFAResponse(
     val workspaceLocked: Boolean = false,
     val challengeToken: String? = null,
     val data: LoginData? = null
+)
+
+// Account setup flags nested inside data.setup
+data class SetupStatus(
+    val mustChangePassword: Boolean = false,
+    val require2FASetup: Boolean = false
+)
+
+// GET /api/two-factor/status
+data class TwoFactorStatusResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val data: TwoFactorStatusData? = null
+)
+
+data class TwoFactorStatusData(
+    val enabled: Boolean = false,
+    val method: String? = null,
+    val configuredAt: String? = null
+)
+
+// POST /api/two-factor/setup/initiate
+data class TwoFactorInitiateRequest(
+    val method: String
+)
+
+data class TwoFactorInitiateResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val data: TwoFactorInitiateData? = null
+)
+
+data class TwoFactorInitiateData(
+    val method: String = "",
+    val otpauthUrl: String? = null,
+    val secret: String? = null
+)
+
+// POST /api/two-factor/setup/verify
+data class TwoFactorSetupVerifyRequest(
+    val method: String,
+    val code: String
+)
+
+data class TwoFactorSetupVerifyResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val data: TwoFactorSetupVerifyData? = null
+)
+
+data class TwoFactorSetupVerifyData(
+    val enabled: Boolean = false,
+    val method: String = "",
+    val backupCodes: List<String> = emptyList()
 )

@@ -21,6 +21,12 @@ import com.cuso.tailor.model.sales.CategoryItem
 import com.cuso.tailor.model.sales.ConvertToOrderData
 import com.cuso.tailor.model.sales.CustomerAnalyticsData
 import com.cuso.tailor.model.sales.CustomerAnalyticsResponse
+import com.cuso.tailor.model.sales.CustomerMeasurementRecordDto
+import com.cuso.tailor.model.sales.CustomerMeasurementsViewAllResponse
+import com.cuso.tailor.model.sales.CustomerOrderItemDto
+import com.cuso.tailor.model.sales.CustomerOrdersListResponse
+import com.cuso.tailor.model.sales.CustomerProfileDetailDto
+import com.cuso.tailor.model.sales.CustomerProfileViewOneResponse
 import com.cuso.tailor.model.sales.CustomerSearchResponse
 import com.cuso.tailor.model.sales.DashboardChartsData
 import com.cuso.tailor.model.sales.DashboardChartsResponse
@@ -1170,6 +1176,133 @@ class SalesViewModel @Inject constructor(
 
             _isLoadingPaymentTerms.value = false
         }
+    }
+
+    // =============================================================
+    // Customer Detail Tabs (Profile View-One, Measurements, Orders)
+    // =============================================================
+
+    private val _customerProfileDetail = MutableStateFlow<CustomerProfileDetailDto?>(null)
+    val customerProfileDetail: StateFlow<CustomerProfileDetailDto?> = _customerProfileDetail.asStateFlow()
+
+    private val _isLoadingCustomerProfile = MutableStateFlow(false)
+    val isLoadingCustomerProfile: StateFlow<Boolean> = _isLoadingCustomerProfile.asStateFlow()
+
+    private val _customerProfileError = MutableStateFlow<String?>(null)
+    val customerProfileError: StateFlow<String?> = _customerProfileError.asStateFlow()
+
+    private val _customerMeasurements = MutableStateFlow<List<CustomerMeasurementRecordDto>>(emptyList())
+    val customerMeasurements: StateFlow<List<CustomerMeasurementRecordDto>> = _customerMeasurements.asStateFlow()
+
+    private val _isLoadingCustomerMeasurements = MutableStateFlow(false)
+    val isLoadingCustomerMeasurements: StateFlow<Boolean> = _isLoadingCustomerMeasurements.asStateFlow()
+
+    private val _customerMeasurementsError = MutableStateFlow<String?>(null)
+    val customerMeasurementsError: StateFlow<String?> = _customerMeasurementsError.asStateFlow()
+
+    private val _customerOrders = MutableStateFlow<List<CustomerOrderItemDto>>(emptyList())
+    val customerOrders: StateFlow<List<CustomerOrderItemDto>> = _customerOrders.asStateFlow()
+
+    private val _isLoadingCustomerOrders = MutableStateFlow(false)
+    val isLoadingCustomerOrders: StateFlow<Boolean> = _isLoadingCustomerOrders.asStateFlow()
+
+    private val _customerOrdersError = MutableStateFlow<String?>(null)
+    val customerOrdersError: StateFlow<String?> = _customerOrdersError.asStateFlow()
+
+    /**
+     * Fetches full customer profile details for the Profile & Details tab.
+     */
+    fun fetchCustomerProfileDetail(customerId: String) {
+        if (customerId.isBlank()) return
+        viewModelScope.launch {
+            _isLoadingCustomerProfile.value = true
+            _customerProfileError.value = null
+
+            apiRepository.request<CustomerProfileViewOneResponse> {
+                get("/api/sales/customers/view-one/$customerId")
+            }.fold(
+                onSuccess = { response ->
+                    if (response.success) {
+                        _customerProfileDetail.value = response.data
+                    } else {
+                        _customerProfileError.value = response.message ?: "Failed to load customer profile"
+                    }
+                },
+                onFailure = { error ->
+                    _customerProfileError.value = error.message ?: "Failed to load customer profile"
+                }
+            )
+
+            _isLoadingCustomerProfile.value = false
+        }
+    }
+
+    /**
+     * Fetches all measurements configured for the selected customer.
+     */
+    fun fetchCustomerMeasurements(customerId: String) {
+        if (customerId.isBlank()) return
+        viewModelScope.launch {
+            _isLoadingCustomerMeasurements.value = true
+            _customerMeasurementsError.value = null
+
+            apiRepository.request<CustomerMeasurementsViewAllResponse> {
+                get("/api/sales/customers/measurements/view-all/$customerId")
+            }.fold(
+                onSuccess = { response ->
+                    if (response.success) {
+                        _customerMeasurements.value = response.data
+                    } else {
+                        _customerMeasurementsError.value = response.message ?: "Failed to load measurements"
+                    }
+                },
+                onFailure = { error ->
+                    _customerMeasurementsError.value = error.message ?: "Failed to load measurements"
+                }
+            )
+
+            _isLoadingCustomerMeasurements.value = false
+        }
+    }
+
+    /**
+     * Fetches sales orders history placed by the selected customer.
+     */
+    fun fetchCustomerOrders(customerId: String) {
+        if (customerId.isBlank()) return
+        viewModelScope.launch {
+            _isLoadingCustomerOrders.value = true
+            _customerOrdersError.value = null
+
+            apiRepository.request<CustomerOrdersListResponse> {
+                get("/api/sales/customers/orders/$customerId")
+            }.fold(
+                onSuccess = { response ->
+                    if (response.success) {
+                        _customerOrders.value = response.data
+                    } else {
+                        _customerOrdersError.value = response.message ?: "Failed to load customer orders"
+                    }
+                },
+                onFailure = { error ->
+                    _customerOrdersError.value = error.message ?: "Failed to load customer orders"
+                }
+            )
+
+            _isLoadingCustomerOrders.value = false
+        }
+    }
+
+    /**
+     * Clears customer detail tab states when opening create mode or resetting.
+     */
+    fun clearCustomerDetailData() {
+        _customerProfileDetail.value = null
+        _customerProfileError.value = null
+        _customerMeasurements.value = emptyList()
+        _customerMeasurementsError.value = null
+        _customerOrders.value = emptyList()
+        _customerOrdersError.value = null
     }
 
     // =============================================================

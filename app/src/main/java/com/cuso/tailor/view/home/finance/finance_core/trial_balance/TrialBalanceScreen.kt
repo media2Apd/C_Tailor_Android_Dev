@@ -110,7 +110,6 @@ fun TrialBalanceScreen(
 
         Column {
 
-
             // ── Search & Filter bar ──
             SearchFilterBar(
                 query = searchQuery,

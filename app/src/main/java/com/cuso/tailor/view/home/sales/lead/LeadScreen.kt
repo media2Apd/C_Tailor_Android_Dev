@@ -580,7 +580,8 @@ fun LeadFormScreen(
             enquiryDate = formatLeadDate(l.enquiryDate).takeIf { it.isNotBlank() && it != "—" } ?: todayFormatted
             leadOwner = l.leadOwner
             pipelineStatus = l.status.takeIf { it.isNotBlank() } ?: "New"
-            customerType = l.customerType.replaceFirstChar { c -> c.uppercase() }?.takeIf { it.isNotBlank() } ?: "Individual"
+            customerType = l.customerType.replaceFirstChar { c -> c.uppercase() }.takeIf { it.isNotBlank() }
+                ?: "Individual"
             fullName = l.fullName
             mobileNumber = l.phone
             emailAddress = l.email
@@ -1445,8 +1446,8 @@ fun LeadFormScreen(
                             showArrow = false,
                             trailing = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Appointment Required?", fontSize = tokens.caption, color = headerGrey)
-                                    Spacer(Modifier.width(8.dp))
+//                                    Text("Appointment Required?", fontSize = tokens.caption, color = headerGrey)
+//                                    Spacer(Modifier.width(8.dp))
                                     MiniSwitch(
                                         checked = appointmentRequired,
                                         onCheckedChange = { checked ->

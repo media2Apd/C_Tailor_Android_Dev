@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="2800"
+    android:repeatCount="infinite"
+    android:repeatMode="restart">
+    <propertyValuesHolder
+        android:propertyName="rotation"
+        android:valueType="floatType">
+        <keyframe android:fraction="0.0" android:value="0" />
+        <keyframe android:fraction="0.17" android:value="0" />
+        <keyframe android:fraction="0.195" android:value="20" />
+        <keyframe android:fraction="0.26" android:value="50" />
+        <keyframe android:fraction="0.31" android:value="0" />
+        <keyframe android:fraction="0.335" android:value="25" />
+        <keyframe android:fraction="0.42" android:value="60" />
+        <keyframe android:fraction="1.0" android:value="60" />
+    </propertyValuesHolder>
+    <propertyValuesHolder
+        android:propertyName="scaleX"
+        android:valueType="floatType">
+        <keyframe android:fraction="0.0" android:value="0" />
+        <keyframe android:fraction="0.17" android:value="0" />
+        <keyframe android:fraction="0.195" android:value="1.1" />
+        <keyframe android:fraction="0.26" android:value="0" />
+        <keyframe android:fraction="0.31" android:value="0" />
+        <keyframe android:fraction="0.335" android:value="1.35" />
+        <keyframe android:fraction="0.42" android:value="0" />
+        <keyframe android:fraction="1.0" android:value="0" />
+    </propertyValuesHolder>
+    <propertyValuesHolder
+        android:propertyName="scaleY"
+        android:valueType="floatType">
+        <keyframe android:fraction="0.0" android:value="0" />
+        <keyframe android:fraction="0.17" android:value="0" />
+        <keyframe android:fraction="0.195" android:value="1.1" />
+        <keyframe android:fraction="0.26" android:value="0" />
+        <keyframe android:fraction="0.31" android:value="0" />
+        <keyframe android:fraction="0.335" android:value="1.35" />
+        <keyframe android:fraction="0.42" android:value="0" />
+        <keyframe android:fraction="1.0" android:value="0" />
+    </propertyValuesHolder>
+</objectAnimator>

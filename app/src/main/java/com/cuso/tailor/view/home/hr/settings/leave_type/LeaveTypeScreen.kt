@@ -112,8 +112,6 @@ fun LeaveTypesListScreen(
                 }
             )
 
-            Spacer(Modifier.height(6.dp))
-
             // Search and Filter Bar
             SearchFilterBar(
                 query = searchQuery,
@@ -125,8 +123,6 @@ fun LeaveTypesListScreen(
                 showFilterIcon = true,
                 onFilterClick = { filterDrawerState.open() }
             )
-
-            HorizontalDivider(color = sectionBorder, thickness = 1.dp)
 
             // Content Area
             Box(

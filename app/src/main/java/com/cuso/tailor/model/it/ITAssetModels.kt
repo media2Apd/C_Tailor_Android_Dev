@@ -23,7 +23,9 @@ data class AssetItemDto(
     @SerializedName("status") val status: String = "Available",
     @SerializedName("lifecycle") val lifecycle: String? = null,
     @SerializedName("manufacturer") val manufacturer: String? = null,
-    @SerializedName("model") val model: String? = null
+    @SerializedName("model") val model: String? = null,
+    @SerializedName("registeredOn") val registeredOn: String? = null,
+    @SerializedName("createdAt") val createdAt: String? = null
 )
 
 data class AssetPaginationDto(

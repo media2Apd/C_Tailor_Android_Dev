@@ -447,7 +447,6 @@ private fun CustomerPurchaseOrdersTab(
             onFilterClick = { }
         )
 
-        HorizontalDivider(color = dividerColor)
 
         Column(
             modifier = Modifier

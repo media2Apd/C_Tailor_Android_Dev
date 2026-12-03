@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -75,37 +74,8 @@ fun UserManagementScreen(
             // Page Header with Export trailing action
             TitleBar(
                 title = "User Management",
-                onClose = onBack,
-                trailingContent = {
-                    OutlinedButton(
-                        onClick = { /* Handle Export */ },
-                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f),
-                        border = BorderStroke(1.dp, sectionBorder),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = whiteBg),
-                        contentPadding = PaddingValues(
-                            horizontal = tokens.extraPadding * 1.2f,
-                            vertical = tokens.extraPadding * 0.6f
-                        ),
-                        modifier = Modifier.height(tokens.buttonHeight * 0.85f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FileDownload,
-                            contentDescription = "Export",
-                            tint = TextPrimary,
-                            modifier = Modifier.size(tokens.iconSize)
-                        )
-                        Spacer(Modifier.width(tokens.extraPadding * 0.6f))
-                        Text(
-                            text = "Export",
-                            fontSize = tokens.caption,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                }
+                onClose = onBack
             )
-
-            HorizontalDivider(color = title_border)
 
             // Search Bar & Filter Button
             SearchFilterBar(
@@ -211,7 +181,7 @@ private fun UserManagementCard(
         topBadgeBgColor = if (isActive) greenBg else redBg,
         topBadgeInline = true,
         showActionsInHeader = false,
-        actions = menuActions,
+//        actions = menuActions,
         onClick = { onView() },
         content = {
             Column(

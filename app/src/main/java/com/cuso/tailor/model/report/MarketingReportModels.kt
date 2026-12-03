@@ -15,19 +15,21 @@ data class CampaignPerformanceItemDto(
     @SerializedName("_id")
     @SerialName("_id")
     val id: String = "",
-    @SerializedName("campaignName") val campaignName: String = "",
     @SerializedName("campaignCode") val campaignCode: String = "",
-    @SerializedName("status") val status: String = "",
+    @SerializedName("campaignName") val campaignName: String = "",
     @SerializedName("platform") val platform: String = "",
-    @SerializedName("channel") val channel: String = "",
+    @SerializedName("channelType") val channelType: String = "",
+    @SerializedName("statusBadge") val statusBadge: String = "",
     @SerializedName("budget") val budget: Double = 0.0,
-    @SerializedName("actualSpend") val actualSpend: Double = 0.0,
-    @SerializedName("attributedRevenue") val attributedRevenue: Double = 0.0,
+    @SerializedName("spend") val spend: Double = 0.0,
+    @SerializedName("revenue") val revenue: Double = 0.0,
+    @SerializedName("netProfit") val netProfit: Double = 0.0,
     @SerializedName("roas") val roas: String = "0x",
     @SerializedName("roiPercent") val roiPercent: String = "0%",
-    @SerializedName("roiValue") val roiValue: Double = 0.0,
-    @SerializedName("conversionsCount") val conversionsCount: Int = 0,
-    @SerializedName("clicksCount") val clicksCount: Int = 0,
+    @SerializedName("clicks") val clicks: Int = 0,
+    @SerializedName("conversions") val conversions: Int = 0,
+    @SerializedName("startDate") val startDate: String? = null,
+    @SerializedName("endDate") val endDate: String? = null,
     @SerializedName("createdAt") val createdAt: String? = null
 )
 
@@ -52,16 +54,12 @@ data class ChannelPerformanceItemDto(
     @SerialName("_id")
     val id: String = "",
     @SerializedName("channelName") val channelName: String = "",
-    @SerializedName("channelCode") val channelCode: String = "",
-    @SerializedName("channelType") val channelType: String = "",
-    @SerializedName("status") val status: String = "",
+    @SerializedName("platform") val platform: String = "",
     @SerializedName("acquiredCustomers") val acquiredCustomers: Int = 0,
     @SerializedName("totalOrders") val totalOrders: Int = 0,
-    @SerializedName("channelRevenue") val channelRevenue: Double = 0.0,
-    @SerializedName("averageOrderValue") val averageOrderValue: Double = 0.0,
-    @SerializedName("conversionRate") val conversionRate: String = "0%",
-    @SerializedName("revenueSharePercent") val revenueSharePercent: String = "0%",
-    @SerializedName("createdAt") val createdAt: String? = null
+    @SerializedName("revenue") val revenue: Double = 0.0,
+    @SerializedName("avgOrderValue") val avgOrderValue: Double = 0.0,
+    @SerializedName("avgClv") val avgClv: Double = 0.0
 )
 
 @Serializable

@@ -401,7 +401,7 @@ fun CustomerCreditReceivablesReportScreen(
         DataCard(
             item = item,
             title = item.fullName.ifBlank { "--" },
-            subtitle = "${item.customerCode}  •  ${item.customerLevel}",
+            subtitle = "${item.customerCode.ifBlank { "--" }}  •  ${item.customerLevel.ifBlank { "--" }}",
             topBadgeText = "${item.unpaidOrdersCount} Unpaid",
             topBadgeTextColor = redText,
             topBadgeBgColor = redBg,
@@ -517,19 +517,26 @@ fun CustomerDormantWinbackReportScreen(
         DataCard(
             item = item,
             title = item.fullName.ifBlank { "--" },
-            subtitle = "${item.customerCode}  •  ${item.customerLevel}",
-            topBadgeText = "${item.daysInactive}d Inactive",
+            subtitle = "${item.customerCode.ifBlank { "--" }}  •  ${item.customerLevel.ifBlank { "--" }}",
+            topBadgeText = item.daysInactive.ifBlank { "--" },
             topBadgeTextColor = yellowText,
             topBadgeBgColor = yellowBg,
             topBadgeInline = true,
             onClick = onViewDetail,
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
+                    ReportInlineMetricRow(label = "Preferred Contact") {
+                        Text(
+                            text = item.preferredContactMethod.ifBlank { "--" },
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                     ReportDetailGridBox(
                         rows = listOf(
                             listOf(
                                 ReportGridCell("Mobile", item.mobileNumber.ifBlank { "--" }),
-                                ReportGridCell("Orders", item.totalOrdersCount.toString()),
+                                ReportGridCell("Orders", item.lifetimeOrdersCount.toString()),
                                 ReportGridCell("Past Spend", viewModel.formatCurrency(item.lifetimeSpend))
                             )
                         )

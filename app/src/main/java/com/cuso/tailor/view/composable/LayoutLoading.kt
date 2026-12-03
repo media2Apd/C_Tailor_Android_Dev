@@ -1,73 +1,51 @@
-@file:Suppress("unused", "AssignedValueIsNeverRead")
+@file:Suppress("UNUSED_PARAMETER", "AssignedValueIsNeverRead", "VariableNeverRead", "DEPRECATION", "unusedVariable")
 
 package com.cuso.tailor.view.composable
 
 import android.graphics.BlurMaskFilter
 import android.graphics.Matrix as AndroidMatrix
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
@@ -77,36 +55,29 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.setFrom
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
+import com.cuso.tailor.adaptive_screen.LocalAppTokens
+import com.cuso.tailor.ui.theme.PrimaryBorder
+import com.cuso.tailor.ui.theme.Primary_background
+import com.cuso.tailor.ui.theme.grey_border
+import com.cuso.tailor.ui.theme.light_grey
+import com.cuso.tailor.ui.theme.sectionBorder
+import com.cuso.tailor.ui.theme.whiteBg
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlin.math.PI
 import kotlin.math.sqrt
-import kotlin.math.tan
 
-// ── Calibrated industrial shimmer brush (kept for utility compatibility) ──
+// Calibrated industrial shimmer brush (kept for utility compatibility)
 @Composable
 fun rememberShimmerBrush(
     shimmerColors: List<Color> = listOf(
-        Color(0xFFE3E5EB),
-        Color(0xFFF1F3F8),
-        Color(0xFFE3E5EB)
+        sectionBorder,
+        light_grey,
+        sectionBorder
     )
 ): Brush {
     val transition = rememberInfiniteTransition(label = "shimmer_transition")
@@ -130,7 +101,7 @@ fun rememberShimmerBrush(
 @Composable
 fun ShimmerBox(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(8.dp),
+    shape: Shape = RoundedCornerShape(LocalAppTokens.current.cardCornerRadius * 0.5f),
     brush: Brush = rememberShimmerBrush()
 ) {
     Box(
@@ -141,7 +112,7 @@ fun ShimmerBox(
 }
 
 // =============================================================
-// PAGE LOADER — Tailor SaaS Brand Loader (Exact React Match)
+// PAGE LOADER — Tailor SaaS Brand Loader
 // =============================================================
 
 private const val DIAMOND_D = 126f
@@ -317,631 +288,6 @@ private fun evalSweepX(p: Float): Float = when {
     else -> 420f
 }
 
-@Composable
-fun PageLoader(
-    modifier: Modifier = Modifier,
-    label: String = "Loading",
-    messages: List<String> = emptyList(),
-    size: Dp = 128.dp,
-    intervalMs: Long = 1900L,
-    fullScreen: Boolean = false,
-    backgroundColor: Color = Color.White,
-    startImmediately: Boolean = false
-) {
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-
-    // Cycling messages
-    var msgIndex by remember(messages) { mutableIntStateOf(0) }
-    LaunchedEffect(messages, intervalMs) {
-        msgIndex = 0
-        if (messages.size >= 2) {
-            while (true) {
-                delay(intervalMs)
-                msgIndex = (msgIndex + 1) % messages.size
-            }
-        }
-    }
-
-    // Entrance & loop timelines
-    val initialProgress = if (startImmediately) 1f else 0f
-    val pieceProgress = remember(startImmediately) {
-        List(LOADER_PIECES.size) { Animatable(initialProgress) }
-    }
-    val scInProgress = remember(startImmediately) { Animatable(initialProgress) }
-    val openProgress = remember(startImmediately) { Animatable(initialProgress) }
-    val glowAlpha = remember(startImmediately) { Animatable(if (startImmediately) 0.20f else 0f) }
-    val floorAlpha = remember(startImmediately) { Animatable(initialProgress) }
-    val loopProgress = remember { Animatable(0f) }
-    var loopStarted by remember(startImmediately) { mutableStateOf(startImmediately) }
-
-    LaunchedEffect(startImmediately) {
-        if (startImmediately) {
-            // Start scissor snip and shimmer animation immediately on the first frame
-            loopStarted = true
-            loopProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(2800, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                )
-            )
-        } else {
-            LOADER_PIECES.forEachIndexed { i, spec ->
-                launch {
-                    if (spec.delayMs > 0) delay(spec.delayMs.toLong())
-                    pieceProgress[i].animateTo(1f, tween(600, easing = EasePieceIn))
-                }
-            }
-            launch {
-                delay(300L)
-                glowAlpha.animateTo(0.20f, tween(1200, easing = FastOutSlowInEasing))
-            }
-            launch {
-                delay(300L)
-                floorAlpha.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
-            }
-            launch {
-                delay(450L)
-                scInProgress.animateTo(1f, tween(700, easing = EaseScIn))
-            }
-            launch {
-                delay(550L)
-                openProgress.animateTo(1f, tween(700, easing = EaseOpen))
-            }
-            launch {
-                delay(1400L)
-                loopStarted = true
-                loopProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(2800, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart
-                    )
-                )
-            }
-        }
-    }
-
-    // Continuous glow spin, bar slide, dots pulse
-    val infiniteTransition = rememberInfiniteTransition(label = "pl_continuous")
-    val glowRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(16000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pl_glow_spin"
-    )
-    val barProgress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1700, easing = EaseBar),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pl_bar"
-    )
-    val dotPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pl_dots"
-    )
-
-    // Pointer tilt + tap pop + ripple
-    var targetPx by remember { mutableStateOf(0f) }
-    var targetPy by remember { mutableStateOf(0f) }
-    val px by animateFloatAsState(
-        targetValue = targetPx,
-        animationSpec = tween(400, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)),
-        label = "pl_px"
-    )
-    val py by animateFloatAsState(
-        targetValue = targetPy,
-        animationSpec = tween(400, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)),
-        label = "pl_py"
-    )
-    val popScale = remember { Animatable(1f) }
-    val rippleAnim = remember { Animatable(1f) }
-    var rippleActive by remember { mutableStateOf(false) }
-
-    fun triggerPop() {
-        scope.launch {
-            popScale.snapTo(1f)
-            popScale.animateTo(1.07f, tween(196, easing = CubicBezierEasing(0.3f, 1.5f, 0.5f, 1f)))
-            popScale.animateTo(1f, tween(364, easing = CubicBezierEasing(0.3f, 1.5f, 0.5f, 1f)))
-        }
-        scope.launch {
-            rippleActive = true
-            rippleAnim.snapTo(0f)
-            rippleAnim.animateTo(1f, tween(950, easing = CubicBezierEasing(0.2f, 0.7f, 0.2f, 1f)))
-            rippleActive = false
-        }
-    }
-
-    // Prebuilt SVG paths & brushes
-    val piecePaths = remember { LOADER_PIECES.map { buildDiamondPiecePath(it.deg) } }
-    val clipCombinedPath = remember {
-        Path().apply {
-            LOADER_PIECES.forEachIndexed { idx, p ->
-                val shifted = Path().apply {
-                    addPath(piecePaths[idx], Offset(p.tx, p.ty))
-                }
-                addPath(shifted)
-            }
-        }
-    }
-    val scissorHalfPath = remember { buildScissorHalfPath() }
-    val bevel1 = remember { buildBevelHighlight1() }
-    val bevel2 = remember { buildBevelHighlight2() }
-    val sparkPath = remember { buildSparkStarPath() }
-    val skewMatrix = remember {
-        val m = AndroidMatrix().apply {
-            setSkew(tan(-20.0 * PI / 180.0).toFloat(), 0f)
-        }
-        Matrix().apply { setFrom(m) }
-    }
-
-    val interactionSource = remember { MutableInteractionSource() }
-    val containerModifier = if (fullScreen) {
-        modifier
-            .fillMaxSize()
-            .defaultMinSize(minHeight = 480.dp)
-            .background(backgroundColor)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {}
-            )
-    } else {
-        modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 320.dp)
-    }
-
-    val stageSizePx = with(density) { size.toPx() }
-    val contentColor = if (fullScreen && backgroundColor == Color.White) {
-        Color(0xFF0F172A)
-    } else {
-        LocalContentColor.current
-    }
-    Column(
-        modifier = containerModifier
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragEnd = { targetPx = 0f; targetPy = 0f },
-                    onDragCancel = { targetPx = 0f; targetPy = 0f }
-                ) { change, _ ->
-                    val nx = ((change.position.x / this.size.width.coerceAtLeast(1)) * 2f - 1f).coerceIn(-1f, 1f)
-                    val ny = ((change.position.y / this.size.height.coerceAtLeast(1)) * 2f - 1f).coerceIn(-1f, 1f)
-                    targetPx = nx
-                    targetPy = ny
-                }
-            },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        // ── Stage ──
-        Box(
-            modifier = Modifier
-                .size(size)
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onPress = {
-                            triggerPop()
-                            tryAwaitRelease()
-                        }
-                    )
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            // Glow + floor shadow behind tilted SVG
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = this.size.width
-                val h = this.size.height
-
-                // .pl-glow (inset -16%, blurred conic gradient)
-                val ga = glowAlpha.value
-                if (ga > 0f) {
-                    val glowRadius = w * 0.66f
-                    val glowCenter = Offset(w / 2f, h / 2f)
-                    withTransform({
-                        rotate(glowRotation, pivot = glowCenter)
-                    }) {
-                        drawIntoCanvas { canvas ->
-                            val paint = Paint().apply {
-                                alpha = ga
-                                asFrameworkPaint().apply {
-                                    isAntiAlias = true
-                                    maskFilter = BlurMaskFilter(
-                                        (w * 0.24f).coerceAtLeast(1f),
-                                        BlurMaskFilter.Blur.NORMAL
-                                    )
-                                }
-                            }
-                            val brush = Brush.sweepGradient(
-                                colors = listOf(
-                                    Color(0xFF1A66B0),
-                                    Color(0xFFF9B018),
-                                    Color(0xFFE62729),
-                                    Color(0xFF247A3C),
-                                    Color(0xFF1A66B0)
-                                ),
-                                center = glowCenter
-                            )
-                            brush.applyTo(Size(glowRadius * 2f, glowRadius * 2f), paint, ga)
-                            canvas.drawCircle(glowCenter, glowRadius, paint)
-                        }
-                    }
-                }
-
-                // .pl-floor (left/right 20%, bottom -9%, height 9%)
-                val fa = floorAlpha.value
-                if (fa > 0f) {
-                    val left = w * 0.20f
-                    val right = w * 0.80f
-                    val top = h * 1.00f
-                    val floorH = h * 0.09f
-                    drawIntoCanvas { canvas ->
-                        val paint = Paint().apply {
-                            alpha = fa
-                            asFrameworkPaint().apply {
-                                isAntiAlias = true
-                                maskFilter = BlurMaskFilter(
-                                    (w * 0.055f).coerceAtLeast(1f),
-                                    BlurMaskFilter.Blur.NORMAL
-                                )
-                            }
-                        }
-                        val ovalCenter = Offset((left + right) / 2f, top + floorH / 2f)
-                        val rx = (right - left) / 2f
-                        val brush = Brush.radialGradient(
-                            colors = listOf(Color(0x4D0F172A), Color.Transparent),
-                            center = ovalCenter,
-                            radius = rx.coerceAtLeast(1f)
-                        )
-                        brush.applyTo(Size(rx * 2f, floorH), paint, fa)
-                        canvas.drawOval(left, top, right, top + floorH, paint)
-                    }
-                }
-            }
-
-            // .pl-tilt + .pl-pop + SVG Canvas (viewBox 0 0 512 512)
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        cameraDistance = 820f
-                        rotationX = py * -10f
-                        rotationY = px * 10f
-                        scaleX = popScale.value
-                        scaleY = popScale.value
-                    }
-            ) {
-                val viewScale = this.size.width / 512f
-                val lp = if (loopStarted) loopProgress.value else 0f
-                val liftY = if (loopStarted) evalBlueLiftY(lp) else 0f
-                val sweepX = if (loopStarted) evalSweepX(lp) else -520f
-
-                withTransform({
-                    scale(viewScale, viewScale, pivot = Offset.Zero)
-                }) {
-                    // ---------- 1. Four-diamond mark ----------
-                    withTransform({
-                        translate(256f, 256f)
-                    }) {
-                        // Drop shadow filter (#ps: dy=6, stdDeviation=6, #0b1220 @ 0.26)
-                        LOADER_PIECES.forEachIndexed { idx, piece ->
-                            val prog = pieceProgress[idx].value
-                            if (prog > 0.001f) {
-                                val currTx = lerpFloat(piece.tx * 0.5f, piece.tx, prog)
-                                val currTy = lerpFloat(piece.ty * 0.5f, piece.ty, prog)
-                                val currScale = lerpFloat(0.4f, 1f, prog)
-                                val extraY = if (piece.key == "blue") liftY else 0f
-                                val path = piecePaths[idx]
-                                val bounds = path.getBounds()
-
-                                withTransform({
-                                    translate(currTx, currTy + extraY)
-                                    scale(currScale, currScale, pivot = Offset.Zero)
-                                }) {
-                                    // Shadow
-                                    drawPathWithBlurShadow(
-                                        path = path,
-                                        dx = 0f,
-                                        dy = 6f,
-                                        blur = 8f,
-                                        shadowColor = Color(0xFF0B1220).copy(alpha = 0.26f * prog)
-                                    )
-
-                                    // Piece gradient
-                                    drawPath(
-                                        path = path,
-                                        brush = Brush.verticalGradient(
-                                            colors = listOf(piece.colorTop, piece.colorBottom),
-                                            startY = bounds.top,
-                                            endY = bounds.bottom
-                                        ),
-                                        alpha = prog
-                                    )
-
-                                    // Piece sheen
-                                    drawPath(
-                                        path = path,
-                                        brush = Brush.linearGradient(
-                                            0.0f to Color.White.copy(alpha = 0.26f),
-                                            0.55f to Color.White.copy(alpha = 0.04f),
-                                            1.0f to Color.Black.copy(alpha = 0.06f),
-                                            start = Offset(bounds.left, bounds.top),
-                                            end = Offset(bounds.right, bounds.bottom)
-                                        ),
-                                        alpha = prog
-                                    )
-                                }
-                            }
-                        }
-
-                        // Shimmer sweep clipped to all 4 diamonds (once assembled)
-                        if (loopStarted) {
-                            clipPath(clipCombinedPath) {
-                                withTransform({
-                                    translate(sweepX, 0f)
-                                    transform(skewMatrix)
-                                }) {
-                                    drawRect(
-                                        brush = Brush.horizontalGradient(
-                                            0.0f to Color.White.copy(alpha = 0f),
-                                            0.5f to Color.White.copy(alpha = 0.6f),
-                                            1.0f to Color.White.copy(alpha = 0f),
-                                            startX = 0f,
-                                            endX = 90f
-                                        ),
-                                        topLeft = Offset(0f, -360f),
-                                        size = Size(90f, 720f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // ---------- 2. Scissors ----------
-                    val scIn = scInProgress.value
-                    if (scIn > 0.001f) {
-                        val scParX = (px * 9f) / viewScale.coerceAtLeast(0.01f)
-                        val scParY = (py * 7f) / viewScale.coerceAtLeast(0.01f)
-                        val scInY = lerpFloat(36f, 0f, scIn)
-                        val scInScale = lerpFloat(0.82f, 1f, scIn)
-                        val scInRot = lerpFloat(-8f, 0f, scIn)
-                        val thrustY = if (loopStarted) evalThrustY(lp) else 0f
-
-                        val bladeAngleA = if (loopStarted) {
-                            evalSnipAngleA(lp)
-                        } else {
-                            lerpFloat(-5f, -44f, openProgress.value)
-                        }
-                        val bladeAngleB = -bladeAngleA
-
-                        withTransform({
-                            translate(257f + scParX, 276f + scParY + scInY + thrustY)
-                            scale(scInScale, scInScale, pivot = Offset.Zero)
-                            rotate(scInRot, pivot = Offset.Zero)
-                        }) {
-                            // Blade B (mirrored)
-                            withTransform({
-                                rotate(bladeAngleB, pivot = Offset.Zero)
-                                scale(-1f, 1f, pivot = Offset.Zero)
-                            }) {
-                                drawScissorHalf(scissorHalfPath, bevel1, bevel2, scIn)
-                            }
-
-                            // Blade A
-                            withTransform({
-                                rotate(bladeAngleA, pivot = Offset.Zero)
-                            }) {
-                                drawScissorHalf(scissorHalfPath, bevel1, bevel2, scIn)
-                            }
-
-                            // Center screw
-                            drawCircle(
-                                color = Color(0xFF0B1220).copy(alpha = 0.35f * scIn),
-                                radius = 10f,
-                                center = Offset(0f, 3f)
-                            )
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color.White, Color(0xFFAAB3C1)),
-                                    center = Offset(-3f, -4f),
-                                    radius = 16f
-                                ),
-                                radius = 10f,
-                                center = Offset.Zero,
-                                alpha = scIn
-                            )
-                            drawCircle(
-                                color = Color(0xFF1B2230),
-                                radius = 10f,
-                                center = Offset.Zero,
-                                alpha = scIn,
-                                style = Stroke(width = 2f)
-                            )
-                            drawCircle(
-                                color = Color(0xFF68738A),
-                                radius = 3.4f,
-                                center = Offset.Zero,
-                                alpha = scIn
-                            )
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.9f),
-                                radius = 1.6f,
-                                center = Offset(-2.6f, -3f),
-                                alpha = scIn
-                            )
-
-                            // Glint sparks at (0, -168)
-                            if (loopStarted) {
-                                val spark = evalSpark(lp)
-                                if (spark.alpha > 0.005f && spark.scale > 0.005f) {
-                                    withTransform({
-                                        translate(0f, -168f)
-                                        rotate(spark.rotDeg, pivot = Offset.Zero)
-                                        scale(spark.scale, spark.scale, pivot = Offset.Zero)
-                                    }) {
-                                        drawPath(
-                                            path = sparkPath,
-                                            color = Color.White,
-                                            alpha = spark.alpha
-                                        )
-                                        withTransform({
-                                            translate(24f, -16f)
-                                            scale(0.5f, 0.5f, pivot = Offset.Zero)
-                                        }) {
-                                            drawPath(
-                                                path = sparkPath,
-                                                color = Color.White,
-                                                alpha = spark.alpha
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // .pl-ripple on tap
-            if (rippleActive) {
-                val t = rippleAnim.value
-                val rScale = lerpFloat(0.7f, 1.55f, t)
-                val rAlpha = lerpFloat(0.9f, 0f, t)
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize(0.88f)
-                        .graphicsLayer {
-                            scaleX = rScale
-                            scaleY = rScale
-                            alpha = rAlpha
-                        }
-                        .border(
-                            width = 6.dp,
-                            color = Color(0x24F9B018),
-                            shape = CircleShape
-                        )
-                        .border(
-                            width = 2.dp,
-                            color = Color(0x8C1A66B0),
-                            shape = CircleShape
-                        )
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(30.dp))
-
-        // ── Text block (.pl-text) ──
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = label,
-                color = contentColor,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.01.em,
-                lineHeight = 20.8.sp,
-                textAlign = TextAlign.Center
-            )
-
-            Box(
-                modifier = Modifier.height(20.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (messages.isNotEmpty()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.alpha(0.62f)
-                    ) {
-                        AnimatedContent(
-                            targetState = messages[msgIndex],
-                            transitionSpec = {
-                                (fadeIn(tween(550, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f))) +
-                                        slideInVertically(
-                                            tween(550, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f))
-                                        ) { it / 2 })
-                                    .togetherWith(fadeOut(tween(150)))
-                            },
-                            label = "pl_msg"
-                        ) { msg ->
-                            Text(
-                                text = msg,
-                                color = contentColor,
-                                fontSize = 13.sp,
-                                lineHeight = 20.sp
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(5.dp))
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            repeat(3) { dotIdx ->
-                                val shifted = (dotPhase - dotIdx * 0.125f + 1f) % 1f
-                                val dotAlpha = when {
-                                    shifted < 0.4f -> lerpFloat(0.2f, 0.9f, shifted / 0.4f)
-                                    else -> lerpFloat(0.9f, 0.2f, (shifted - 0.4f) / 0.6f)
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(3.dp)
-                                        .alpha(dotAlpha)
-                                        .background(contentColor, CircleShape)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // .pl-bar (132dp x 3dp gradient sweep)
-            Box(
-                modifier = Modifier
-                    .padding(top = 6.dp)
-                    .width(132.dp)
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .clipToBounds()
-                    .background(contentColor.copy(alpha = 0.12f))
-            ) {
-                val thumbWidth = 132.dp * 0.44f
-                val offsetDp = thumbWidth * lerpFloat(-1f, 2.3f, barProgress)
-                Box(
-                    modifier = Modifier
-                        .offset(x = offsetDp)
-                        .width(thumbWidth)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color(0xFF1A66B0),
-                                    Color(0xFFF9B018),
-                                    Color(0xFFE62729),
-                                    Color(0xFF247A3C)
-                                )
-                            )
-                        )
-                )
-            }
-        }
-    }
-}
-
 private fun DrawScope.drawPathWithBlurShadow(
     path: Path,
     dx: Float,
@@ -971,7 +317,6 @@ private fun DrawScope.drawScissorHalf(
     bevel2: Path,
     alpha: Float
 ) {
-    // Drop shadow (#sh: dy=7, stdDeviation=5.5, #0b1220 @ 0.38)
     drawPathWithBlurShadow(
         path = outlinePath,
         dx = 0f,
@@ -980,7 +325,6 @@ private fun DrawScope.drawScissorHalf(
         shadowColor = Color(0xFF0B1220).copy(alpha = 0.38f * alpha)
     )
 
-    // Finger hole subtle inner reflection
     drawOval(
         brush = Brush.radialGradient(
             colors = listOf(Color.White, Color(0xFFDFE4EC)),
@@ -992,7 +336,6 @@ private fun DrawScope.drawScissorHalf(
         alpha = alpha
     )
 
-    // Steel blade + handle gradient (x1=-46 -> x2=46)
     drawPath(
         path = outlinePath,
         brush = Brush.horizontalGradient(
@@ -1007,7 +350,6 @@ private fun DrawScope.drawScissorHalf(
         alpha = alpha
     )
 
-    // Blade outline stroke
     drawPath(
         path = outlinePath,
         color = Color(0xFF1B2230),
@@ -1015,7 +357,6 @@ private fun DrawScope.drawScissorHalf(
         style = Stroke(width = 2.2f, join = StrokeJoin.Round)
     )
 
-    // Bevel + cutting-edge highlights
     drawPath(
         path = bevel1,
         color = Color.White.copy(alpha = 0.95f),
@@ -1029,7 +370,6 @@ private fun DrawScope.drawScissorHalf(
         style = Stroke(width = 1f, cap = StrokeCap.Round)
     )
 
-    // Ring rims
     drawOval(
         color = Color(0xFF1B2230).copy(alpha = 0.5f),
         topLeft = Offset(-28f, 132f - 33f),
@@ -1086,111 +426,3178 @@ object AppLoader {
 }
 
 @Composable
-fun FullScreenLoaderOverlay(
-    isLoading: Boolean,
-    label: String = "Loading",
-    messages: List<String> = listOf("Fetching data", "Syncing", "Almost done"),
-    backgroundColor: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-    content: @Composable () -> Unit
+fun ListSkeleton(
+    modifier: Modifier = Modifier,
+    itemCount: Int? = null
 ) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        content()
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val count = itemCount ?: 6
+    val columns = if (tokens.isTablet) 2 else 1
 
-        AnimatedVisibility(
-            visible = isLoading,
-            enter = fadeIn(tween(220)),
-            exit = fadeOut(tween(220))
-        ) {
-            PageLoader(
-                label = label,
-                messages = messages,
-                fullScreen = true,
-                backgroundColor = backgroundColor
-            )
+    val shimmerBrush = rememberShimmerBrush()
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        userScrollEnabled = false
+    ) {
+        val rows = List(count) { it }.chunked(columns)
+        items(rows.size) { rowIdx ->
+            val rowItems = rows[rowIdx]
+            if (columns > 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = tokens.screenPadding),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    rowItems.forEach { _ ->
+                        ListSkeletonCard(
+                            brush = shimmerBrush,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat(columns - rowItems.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            } else {
+                ListSkeletonCard(brush = shimmerBrush)
+            }
         }
     }
 }
 
 @Composable
-fun TailorSplashScreen(
-    isReady: Boolean,
-    onSplashFinished: () -> Unit,
-    minDisplayMs: Long = 4200L,
-    label: String = "Loading",
-    backgroundColor: Color = Color.White,
+private fun ListSkeletonCard(
+    brush: Brush,
+    modifier: Modifier = Modifier
 ) {
-    val ready by rememberUpdatedState(isReady)
-    val finished by rememberUpdatedState(onSplashFinished)
-    LaunchedEffect(Unit) {
-        delay(minDisplayMs)
-        snapshotFlow { ready }.first { it }
-        finished()
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val avatarSize = if (tokens.isTablet) tokens.imageDp * 0.85f else tokens.imageDp * 0.73f
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = gap),
+        color = whiteBg
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = tokens.screenPadding, vertical = gap * 1.2f)
+        ) {
+            // Header Row (Date + StatusBadge)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SkeletonItem(
+                        modifier = Modifier.size(tokens.iconSize * 0.8f),
+                        brush = brush,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.25f)
+                    )
+                    Spacer(Modifier.width(gap * 0.5f))
+                    SkeletonItem(
+                        modifier = Modifier
+                            .width(tokens.fieldHeight * 2.3f)
+                            .height(gap),
+                        brush = brush
+                    )
+                }
+
+                SkeletonItem(
+                    modifier = Modifier
+                        .width(tokens.fieldHeight * 1.7f)
+                        .height(tokens.iconSize * 1.1f),
+                    brush = brush,
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 1.3f)
+                )
+            }
+
+            Spacer(Modifier.height(gap))
+
+            // Primary Identity Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) {
+                SkeletonItem(
+                    modifier = Modifier.size(avatarSize),
+                    brush = brush,
+                    shape = CircleShape
+                )
+
+                Spacer(Modifier.width(gap))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)
+                    ) {
+                        SkeletonItem(
+                            modifier = Modifier
+                                .fillMaxWidth(0.55f)
+                                .height(gap * 1.3f),
+                            brush = brush
+                        )
+                        SkeletonItem(
+                            modifier = Modifier
+                                .width(tokens.fieldHeight)
+                                .height(gap),
+                            brush = brush
+                        )
+                    }
+
+                    Spacer(Modifier.height(gap * 0.5f))
+
+                    SkeletonItem(
+                        modifier = Modifier
+                            .fillMaxWidth(0.38f)
+                            .height(gap),
+                        brush = brush
+                    )
+                }
+
+                Spacer(Modifier.width(gap * 0.7f))
+
+                SkeletonItem(
+                    modifier = Modifier
+                        .width(gap * 0.5f)
+                        .height(tokens.iconSize),
+                    brush = brush,
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.2f)
+                )
+            }
+
+            Spacer(Modifier.height(gap))
+
+            // Footer Columns
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                    SkeletonItem(
+                        modifier = Modifier
+                            .width(tokens.fieldHeight * 1.6f)
+                            .height(gap * 0.85f),
+                        brush = brush
+                    )
+                    SkeletonItem(
+                        modifier = Modifier
+                            .width(tokens.fieldHeight * 2f)
+                            .height(gap * 1.2f),
+                        brush = brush
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(gap * 0.35f)
+                ) {
+                    SkeletonItem(
+                        modifier = Modifier
+                            .width(tokens.fieldHeight * 1.6f)
+                            .height(gap * 0.85f),
+                        brush = brush
+                    )
+                    SkeletonItem(
+                        modifier = Modifier
+                            .width(tokens.fieldHeight * 1.8f)
+                            .height(gap * 1.2f),
+                        brush = brush
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(gap))
+
+            // Footer Bottom Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SkeletonItem(
+                        modifier = Modifier.size(tokens.iconSize * 0.8f),
+                        brush = brush,
+                        shape = CircleShape
+                    )
+                    Spacer(Modifier.width(gap * 0.5f))
+                    SkeletonItem(
+                        modifier = Modifier
+                            .width(tokens.fieldHeight * 2.5f)
+                            .height(gap),
+                        brush = brush
+                    )
+                }
+
+                SkeletonItem(
+                    modifier = Modifier
+                        .width(tokens.fieldHeight * 1.6f)
+                        .height(tokens.iconSize * 1.2f),
+                    brush = brush,
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 1.3f)
+                )
+            }
+        }
     }
-    PageLoader(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(backgroundColor),
-        label = label
-    )
-}
-// =============================================================
-// APPLIED FULL-SCREEN TO ALL DASHBOARD & LIST LOADERS
-// =============================================================
-
-@Composable
-fun DashboardSkeleton() {
-    PageLoader(
-        label = "Loading dashboard",
-        messages = listOf("Fetching metrics", "Preparing overview", "Almost done"),
-        fullScreen = true
-    )
 }
 
 @Composable
-fun ListSkeleton(
+private fun SkeletonItem(
     modifier: Modifier = Modifier,
-    itemCount: Int? = null
+    brush: Brush,
+    shape: Shape = RoundedCornerShape(LocalAppTokens.current.cardCornerRadius * 0.4f)
 ) {
-    PageLoader(
-        modifier = modifier,
-        label = "Loading orders",
-        messages = listOf("Fetching", "Sorting", "Almost done"),
-        fullScreen = true
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(brush)
     )
 }
 
 @Composable
-fun LegalDashboardSkeleton() {
-    PageLoader(
-        label = "Loading legal analytics",
-        messages = listOf("Checking compliance", "Calculating risk metrics", "Almost done"),
-        fullScreen = true
+fun ProductionTeamsSkeleton(
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shimmerBrush = rememberShimmerBrush()
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Transparent),
+        userScrollEnabled = false,
+        verticalArrangement = Arrangement.spacedBy(gap)
+    ) {
+        // 1. Search & Filter Bar Skeleton
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = tokens.screenPadding, vertical = gap * 0.5f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HomeSkeletonBox(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(tokens.fieldHeight),
+                    brush = shimmerBrush,
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f)
+                )
+                Spacer(Modifier.width(gap * 0.7f))
+                HomeSkeletonBox(
+                    modifier = Modifier.size(tokens.fieldHeight),
+                    brush = shimmerBrush,
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f)
+                )
+            }
+        }
+
+        // 2. KPI Summary Grid Skeleton (2 cols on mobile, 4 cols on tablet)
+        item {
+            val kpiColumns = if (tokens.isTablet) 4 else 2
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(whiteBg)
+                    .padding(horizontal = tokens.screenPadding, vertical = gap),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                List(4) { it }.chunked(kpiColumns).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        rowItems.forEach { _ ->
+                            Card(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
+                                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                                border = BorderStroke(1.dp, sectionBorder)
+                            ) {
+                                Column(modifier = Modifier.padding(gap)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        HomeSkeletonBox(
+                                            modifier = Modifier.fillMaxWidth(0.55f).height(gap * 0.85f),
+                                            brush = shimmerBrush
+                                        )
+                                        HomeSkeletonBox(
+                                            modifier = Modifier.size(tokens.iconSize * 1.4f),
+                                            brush = shimmerBrush,
+                                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f)
+                                        )
+                                    }
+                                    Spacer(Modifier.height(gap * 0.5f))
+                                    HomeSkeletonBox(
+                                        modifier = Modifier.fillMaxWidth(0.35f).height(gap * 1.5f),
+                                        brush = shimmerBrush
+                                    )
+                                    Spacer(Modifier.height(gap * 0.3f))
+                                    HomeSkeletonBox(
+                                        modifier = Modifier.fillMaxWidth(0.75f).height(gap * 0.9f),
+                                        brush = shimmerBrush
+                                    )
+                                }
+                            }
+                        }
+                        repeat(kpiColumns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Teams Table Card Skeleton
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = gap),
+                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.75f),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, sectionBorder)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(grey_border)
+                            .padding(horizontal = tokens.screenPadding, vertical = gap),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.4f).height(gap * 0.9f), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.7f).height(gap * 0.9f), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.5f).height(gap * 0.9f), brush = shimmerBrush)
+                    }
+                    HorizontalDivider(color = sectionBorder)
+
+                    repeat(5) { index ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = tokens.screenPadding, vertical = gap),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.6f).height(gap * 1.1f), brush = shimmerBrush)
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.6f).height(gap * 0.85f), brush = shimmerBrush)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2f).height(gap), brush = shimmerBrush)
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.4f).height(gap * 0.85f), brush = shimmerBrush)
+                            }
+                            HomeSkeletonBox(
+                                modifier = Modifier.width(tokens.fieldHeight * 1.6f).height(tokens.iconSize * 1.1f),
+                                brush = shimmerBrush,
+                                shape = CircleShape
+                            )
+                        }
+                        if (index < 4) {
+                            HorizontalDivider(color = grey_border)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AttendanceCalendarSkeleton(
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shimmerBrush = rememberShimmerBrush()
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Transparent),
+        userScrollEnabled = false,
+        contentPadding = PaddingValues(bottom = tokens.screenPadding)
+    ) {
+        // 1. Sub-header Title & Description
+        item {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = tokens.screenPadding,
+                    vertical = gap * 0.5f
+                ),
+                verticalArrangement = Arrangement.spacedBy(gap * 0.35f)
+            ) {
+                HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.55f).height(gap * 1.3f), brush = shimmerBrush)
+                HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.7f).height(gap * 0.9f), brush = shimmerBrush)
+            }
+        }
+
+        // 2 & 3. View Switcher + Export Button (Side-by-side on tablet, stacked on mobile)
+        item {
+            if (tokens.isTablet) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = tokens.screenPadding, vertical = gap * 0.4f),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    HomeSkeletonBox(
+                        modifier = Modifier.weight(1f).height(tokens.fieldHeight),
+                        brush = shimmerBrush,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius)
+                    )
+                    HomeSkeletonBox(
+                        modifier = Modifier.weight(1f).height(tokens.buttonHeight),
+                        brush = shimmerBrush,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f)
+                    )
+                }
+            } else {
+                Column {
+                    HomeSkeletonBox(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = tokens.screenPadding, vertical = gap * 0.4f)
+                            .height(tokens.fieldHeight),
+                        brush = shimmerBrush,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius)
+                    )
+                    HomeSkeletonBox(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = tokens.screenPadding, vertical = gap * 0.4f)
+                            .height(tokens.buttonHeight),
+                        brush = shimmerBrush,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f)
+                    )
+                }
+            }
+        }
+
+        // 4. Month & Employee Dropdowns (Side-by-side on tablet, stacked on mobile)
+        item {
+            if (tokens.isTablet) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = tokens.screenPadding, vertical = gap * 0.4f),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    repeat(2) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.7f).height(gap), brush = shimmerBrush)
+                            HomeSkeletonBox(
+                                modifier = Modifier.fillMaxWidth().height(tokens.fieldHeight),
+                                brush = shimmerBrush,
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                            )
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = tokens.screenPadding, vertical = gap * 0.4f),
+                    verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
+                ) {
+                    repeat(2) {
+                        Column(verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.7f).height(gap), brush = shimmerBrush)
+                            HomeSkeletonBox(
+                                modifier = Modifier.fillMaxWidth().height(tokens.fieldHeight),
+                                brush = shimmerBrush,
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Status Filters Card
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = tokens.screenPadding, vertical = gap * 0.5f),
+                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, grey_border)
+            ) {
+                Column(modifier = Modifier.padding(gap * 0.8f)) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.4f).height(gap * 0.85f), brush = shimmerBrush)
+                    Spacer(Modifier.height(gap * 0.6f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap * 0.6f)) {
+                        repeat(4) {
+                            HomeSkeletonBox(
+                                modifier = Modifier.width(tokens.fieldHeight * 1.7f).height(gap * 2f),
+                                brush = shimmerBrush,
+                                shape = CircleShape
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Calendar Grid Card
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = tokens.screenPadding, vertical = gap * 0.5f),
+                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, sectionBorder)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(grey_border)
+                            .padding(vertical = gap * 0.5f),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        repeat(7) {
+                            HomeSkeletonBox(modifier = Modifier.width(gap * 1.2f).height(gap), brush = shimmerBrush)
+                        }
+                    }
+                    HorizontalDivider(color = sectionBorder)
+
+                    repeat(5) { weekIdx ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = gap * 0.5f, vertical = gap * 0.5f),
+                            horizontalArrangement = Arrangement.spacedBy(gap * 0.35f)
+                        ) {
+                            repeat(7) {
+                                HomeSkeletonBox(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(tokens.cardHeight * 0.6f),
+                                    brush = shimmerBrush,
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f)
+                                )
+                            }
+                        }
+                        if (weekIdx < 4) {
+                            HorizontalDivider(color = grey_border)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7. Employee Summary Card
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = tokens.screenPadding, vertical = gap * 0.4f),
+                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, grey_border)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(gap),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HomeSkeletonBox(modifier = Modifier.size(tokens.buttonHeight), brush = shimmerBrush, shape = CircleShape)
+                    Spacer(Modifier.width(gap * 0.8f))
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3f).height(gap * 1.2f), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.1f).height(gap * 0.9f), brush = shimmerBrush)
+                    }
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.4f).height(gap * 1.7f), brush = shimmerBrush, shape = CircleShape)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HomeSkeleton(
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shimmerBrush = rememberShimmerBrush()
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Transparent),
+        userScrollEnabled = false,
+        contentPadding = PaddingValues(
+            horizontal = tokens.screenPadding,
+            vertical = tokens.screenPadding
+        ),
+        verticalArrangement = Arrangement.spacedBy(tokens.screenPadding)
+    ) {
+        // 1. Greeting Card Skeleton
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, sectionBorder)
+            ) {
+                Column(modifier = Modifier.padding(tokens.screenPadding)) {
+                    HomeSkeletonBox(
+                        modifier = Modifier
+                            .fillMaxWidth(0.55f)
+                            .height(tokens.iconSize),
+                        brush = shimmerBrush
+                    )
+                    Spacer(Modifier.height(gap * 0.5f))
+                    HomeSkeletonBox(
+                        modifier = Modifier
+                            .fillMaxWidth(0.8f)
+                            .height(gap * 1.1f),
+                        brush = shimmerBrush
+                    )
+                }
+            }
+        }
+
+        // 2. Branch & Period Filter Dropdowns Skeleton
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                repeat(2) {
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
+                        colors = CardDefaults.cardColors(containerColor = whiteBg),
+                        border = BorderStroke(1.dp, sectionBorder)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = gap, vertical = gap * 0.85f),
+                            verticalArrangement = Arrangement.spacedBy(gap * 0.5f)
+                        ) {
+                            HomeSkeletonBox(
+                                modifier = Modifier
+                                    .width(tokens.fieldHeight * 1.2f)
+                                    .height(gap * 0.85f),
+                                brush = shimmerBrush
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                HomeSkeletonBox(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.65f)
+                                        .height(gap * 1.2f),
+                                    brush = shimmerBrush
+                                )
+                                HomeSkeletonBox(
+                                    modifier = Modifier.size(tokens.iconSize * 0.9f),
+                                    brush = shimmerBrush,
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.25f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Key Metrics Grid Skeleton (Adaptive via tokens.gridColumns)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                HomeSkeletonBox(
+                    modifier = Modifier
+                        .width(tokens.fieldHeight * 2.4f)
+                        .height(gap * 1.25f),
+                    brush = shimmerBrush
+                )
+                HomeSkeletonBox(
+                    modifier = Modifier
+                        .width(tokens.fieldHeight * 4.7f)
+                        .height(gap * 0.9f),
+                    brush = shimmerBrush
+                )
+
+                List(6) { it }.chunked(tokens.gridColumns).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        rowItems.forEach { _ ->
+                            Card(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.7f),
+                                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                                border = BorderStroke(1.dp, sectionBorder)
+                            ) {
+                                Column(modifier = Modifier.padding(gap)) {
+                                    HomeSkeletonBox(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.65f)
+                                            .height(gap),
+                                        brush = shimmerBrush
+                                    )
+                                    Spacer(Modifier.height(gap * 0.5f))
+                                    HomeSkeletonBox(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.5f)
+                                            .height(tokens.iconSize),
+                                        brush = shimmerBrush
+                                    )
+                                    Spacer(Modifier.height(gap * 0.4f))
+                                    HomeSkeletonBox(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.45f)
+                                            .height(gap * 0.9f),
+                                        brush = shimmerBrush
+                                    )
+                                }
+                            }
+                        }
+                        repeat(tokens.gridColumns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Sales Targets Progress Bar Skeleton
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, sectionBorder)
+            ) {
+                Column(modifier = Modifier.padding(tokens.screenPadding)) {
+                    HomeSkeletonBox(
+                        modifier = Modifier
+                            .width(tokens.fieldHeight * 2.6f)
+                            .height(gap * 1.25f),
+                        brush = shimmerBrush
+                    )
+                    Spacer(Modifier.height(gap * 0.5f))
+                    HomeSkeletonBox(
+                        modifier = Modifier
+                            .width(tokens.fieldHeight * 4.4f)
+                            .height(gap * 0.9f),
+                        brush = shimmerBrush
+                    )
+                    Spacer(Modifier.height(gap))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        HomeSkeletonBox(
+                            modifier = Modifier
+                                .width(tokens.fieldHeight * 2.75f)
+                                .height(gap),
+                            brush = shimmerBrush
+                        )
+                        HomeSkeletonBox(
+                            modifier = Modifier
+                                .width(tokens.fieldHeight * 1.6f)
+                                .height(gap),
+                            brush = shimmerBrush
+                        )
+                    }
+                    Spacer(Modifier.height(gap * 0.5f))
+                    HomeSkeletonBox(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(gap * 0.6f),
+                        brush = shimmerBrush,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.3f)
+                    )
+                }
+            }
+        }
+
+        // 5. Donut Chart Cards Skeleton (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.screenPadding)
+                ) {
+                    repeat(2) {
+                        HomeDonutCardSkeleton(
+                            brush = shimmerBrush,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
+            }
+        } else {
+            items(2) {
+                HomeDonutCardSkeleton(brush = shimmerBrush)
+            }
+        }
+
+        // 6. Marketing Performance Skeleton
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, sectionBorder)
+            ) {
+                Column(modifier = Modifier.padding(tokens.screenPadding)) {
+                    HomeSkeletonBox(
+                        modifier = Modifier
+                            .width(tokens.fieldHeight * 3.75f)
+                            .height(gap * 1.25f),
+                        brush = shimmerBrush
+                    )
+                    Spacer(Modifier.height(gap * 0.5f))
+                    HomeSkeletonBox(
+                        modifier = Modifier
+                            .width(tokens.fieldHeight * 4.1f)
+                            .height(gap * 0.9f),
+                        brush = shimmerBrush
+                    )
+                    Spacer(Modifier.height(gap))
+
+                    repeat(3) {
+                        Column(modifier = Modifier.padding(vertical = gap * 0.3f)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                HomeSkeletonBox(
+                                    modifier = Modifier
+                                        .width(tokens.fieldHeight * 2.2f)
+                                        .height(gap * 0.9f),
+                                    brush = shimmerBrush
+                                )
+                                HomeSkeletonBox(
+                                    modifier = Modifier
+                                        .width(tokens.fieldHeight * 1.4f)
+                                        .height(gap * 0.9f),
+                                    brush = shimmerBrush
+                                )
+                            }
+                            Spacer(Modifier.height(gap * 0.4f))
+                            HomeSkeletonBox(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(gap * 0.5f),
+                                brush = shimmerBrush,
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.2f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7. Top Products Ranking Skeleton
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, sectionBorder)
+            ) {
+                Column(modifier = Modifier.padding(tokens.screenPadding)) {
+                    HomeSkeletonBox(
+                        modifier = Modifier
+                            .width(tokens.fieldHeight * 3.85f)
+                            .height(gap * 1.25f),
+                        brush = shimmerBrush
+                    )
+                    Spacer(Modifier.height(gap * 0.5f))
+                    HomeSkeletonBox(
+                        modifier = Modifier
+                            .width(tokens.fieldHeight * 5f)
+                            .height(gap * 0.9f),
+                        brush = shimmerBrush
+                    )
+                    Spacer(Modifier.height(gap))
+
+                    repeat(3) { index ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = gap * 0.6f),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                HomeSkeletonBox(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.55f)
+                                        .height(gap * 1.1f),
+                                    brush = shimmerBrush
+                                )
+                                Spacer(Modifier.height(gap * 0.3f))
+                                HomeSkeletonBox(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.45f)
+                                        .height(gap * 0.9f),
+                                    brush = shimmerBrush
+                                )
+                            }
+                            HomeSkeletonBox(
+                                modifier = Modifier
+                                    .width(tokens.fieldHeight)
+                                    .height(gap),
+                                brush = shimmerBrush
+                            )
+                        }
+                        if (index != 2) {
+                            HorizontalDivider(color = grey_border, thickness = 1.dp)
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(tokens.screenPadding * 2))
+        }
+    }
+}
+
+@Composable
+private fun HomeDonutCardSkeleton(
+    brush: Brush,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val outerSize = tokens.cardHeight * 1.1f
+    val innerHoleSize = (outerSize - (gap * 3f)).coerceAtLeast(tokens.fieldHeight)
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
+        colors = CardDefaults.cardColors(containerColor = whiteBg),
+        border = BorderStroke(1.dp, sectionBorder)
+    ) {
+        Column(modifier = Modifier.padding(tokens.screenPadding)) {
+            HomeSkeletonBox(
+                modifier = Modifier
+                    .width(tokens.fieldHeight * 2.75f)
+                    .height(gap * 1.25f),
+                brush = brush
+            )
+            Spacer(Modifier.height(gap * 0.5f))
+            HomeSkeletonBox(
+                modifier = Modifier
+                    .width(tokens.fieldHeight * 4f)
+                    .height(gap * 0.9f),
+                brush = brush
+            )
+            Spacer(Modifier.height(gap))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier.size(outerSize),
+                    contentAlignment = Alignment.Center
+                ) {
+                    HomeSkeletonBox(
+                        modifier = Modifier.fillMaxSize(),
+                        brush = brush,
+                        shape = CircleShape
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(innerHoleSize)
+                            .clip(CircleShape)
+                            .background(whiteBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            HomeSkeletonBox(
+                                modifier = Modifier
+                                    .width(tokens.iconSize * 1.65f)
+                                    .height(gap * 1.2f),
+                                brush = brush
+                            )
+                            Spacer(Modifier.height(gap * 0.35f))
+                            HomeSkeletonBox(
+                                modifier = Modifier
+                                    .width(tokens.fieldHeight)
+                                    .height(gap * 0.8f),
+                                brush = brush
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.width(tokens.screenPadding))
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
+                ) {
+                    repeat(3) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                HomeSkeletonBox(
+                                    modifier = Modifier.size(tokens.iconSize * 0.45f),
+                                    brush = brush,
+                                    shape = CircleShape
+                                )
+                                Spacer(Modifier.width(gap * 0.5f))
+                                HomeSkeletonBox(
+                                    modifier = Modifier
+                                        .width(tokens.fieldHeight * 1.8f)
+                                        .height(gap * 0.9f),
+                                    brush = brush
+                                )
+                            }
+                            HomeSkeletonBox(
+                                modifier = Modifier
+                                    .width(tokens.iconSize * 1.3f)
+                                    .height(gap * 0.9f),
+                                brush = brush
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeSkeletonBox(
+    modifier: Modifier = Modifier,
+    brush: Brush,
+    shape: Shape = RoundedCornerShape(LocalAppTokens.current.cardCornerRadius * 0.4f)
+) {
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(brush)
     )
 }
 
 @Composable
-fun HomeSkeleton() {
-    PageLoader(
-        label = "Loading home",
-        messages = listOf("Fetching overview", "Syncing targets", "Almost done"),
-        fullScreen = true
-    )
+fun FinanceDashboardSkeleton(
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shimmerBrush = rememberShimmerBrush()
+
+    val cashFlowCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.padding(tokens.screenPadding)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.25f).height(gap * 1.25f), brush = shimmerBrush)
+                    HomeSkeletonBox(
+                        modifier = Modifier.width(tokens.fieldHeight * 3f).height(tokens.fieldHeight),
+                        brush = shimmerBrush,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                    )
+                }
+                Spacer(Modifier.height(gap * 0.85f))
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.4f).height(gap * 0.85f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.4f).height(gap * 0.85f), brush = shimmerBrush)
+                }
+                Spacer(Modifier.height(gap * 1.2f))
+                HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(tokens.cardHeight * 1.2f), brush = shimmerBrush)
+                Spacer(Modifier.height(gap * 0.7f))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    repeat(6) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.iconSize * 1.45f).height(gap * 0.85f), brush = shimmerBrush)
+                    }
+                }
+            }
+        }
+    }
+
+    val distributionCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.padding(tokens.screenPadding), verticalArrangement = Arrangement.spacedBy(gap)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.5f).height(gap * 1.25f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight).height(gap * 1.1f), brush = shimmerBrush)
+                }
+                repeat(3) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        HomeSkeletonBox(modifier = Modifier.size(gap), brush = shimmerBrush, shape = CircleShape)
+                        Spacer(Modifier.width(gap * 0.85f))
+                        Column(verticalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.75f).height(gap), brush = shimmerBrush)
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.1f).height(gap * 0.85f), brush = shimmerBrush)
+                        }
+                    }
+                }
+                HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(gap * 0.7f), brush = shimmerBrush, shape = CircleShape)
+            }
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Transparent),
+        userScrollEnabled = false,
+        contentPadding = PaddingValues(horizontal = tokens.screenPadding, vertical = tokens.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(gap * 1.2f)
+    ) {
+        // Page Title
+        item {
+            HomeSkeletonBox(
+                modifier = Modifier.width(tokens.fieldHeight * 4.75f).height(tokens.iconSize * 1.35f),
+                brush = shimmerBrush
+            )
+        }
+
+        // Key Metrics Header + Branch & Period Filter Dropdowns + KPI Grid (2 cols on mobile, 3 cols on tablet)
+        item {
+            val kpiColumns = if (tokens.isTablet) 3 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 1.2f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.25f).height(gap * 1.25f), brush = shimmerBrush)
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)) {
+                        HomeSkeletonBox(
+                            modifier = Modifier.width(tokens.fieldHeight * 2.9f).height(tokens.fieldHeight),
+                            brush = shimmerBrush,
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                        )
+                        HomeSkeletonBox(
+                            modifier = Modifier.width(tokens.fieldHeight * 2.6f).height(tokens.fieldHeight),
+                            brush = shimmerBrush,
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                        )
+                    }
+                }
+
+                List(6) { it }.chunked(kpiColumns).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 1.2f)
+                    ) {
+                        rowItems.forEach { _ ->
+                            Card(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                                border = BorderStroke(1.dp, sectionBorder)
+                            ) {
+                                Column(modifier = Modifier.padding(gap * 1.2f)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        HomeSkeletonBox(
+                                            modifier = Modifier.size(tokens.iconSize * 2f),
+                                            brush = shimmerBrush,
+                                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f)
+                                        )
+                                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.15f).height(gap), brush = shimmerBrush)
+                                    }
+                                    Spacer(Modifier.height(gap))
+                                    HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.72f).height(gap), brush = shimmerBrush)
+                                    Spacer(Modifier.height(gap * 0.5f))
+                                    HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.55f).height(gap * 1.35f), brush = shimmerBrush)
+                                }
+                            }
+                        }
+                        repeat(kpiColumns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+
+                // Pending Actions Card
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    colors = CardDefaults.cardColors(containerColor = whiteBg),
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(gap * 1.2f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HomeSkeletonBox(modifier = Modifier.size(tokens.iconSize * 2f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f))
+                            Spacer(Modifier.width(gap * 0.85f))
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3f).height(gap * 1.1f), brush = shimmerBrush)
+                        }
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.iconSize * 1.85f).height(gap * 1.35f), brush = shimmerBrush)
+                    }
+                }
+            }
+        }
+
+        // Cash Flow Trends & Finance Distribution (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(gap * 1.2f)
+                ) {
+                    cashFlowCardBlock(Modifier.weight(1f).fillMaxHeight())
+                    distributionCardBlock(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        } else {
+            item { cashFlowCardBlock(Modifier) }
+            item { distributionCardBlock(Modifier) }
+        }
+
+        // Bank Snapshot Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, sectionBorder)
+            ) {
+                Column(modifier = Modifier.padding(tokens.screenPadding), verticalArrangement = Arrangement.spacedBy(gap * 0.85f)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.75f).height(gap * 1.25f), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.8f).height(gap * 1.1f), brush = shimmerBrush)
+                    }
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.5f).height(gap * 0.9f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.75f).height(gap * 1.35f), brush = shimmerBrush)
+                    repeat(3) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3f).height(gap), brush = shimmerBrush)
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.75f).height(gap), brush = shimmerBrush)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
-fun FinanceDashboardSkeleton() {
-    PageLoader(
-        label = "Loading finance",
-        messages = listOf("Calculating cash flow", "Syncing ledger", "Almost done"),
-        fullScreen = true
-    )
+fun SalesDashboardSkeleton(
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shimmerBrush = rememberShimmerBrush()
+
+    val revenueTrendCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.padding(tokens.screenPadding)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4.1f).height(gap * 1.25f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.1f).height(gap * 2.2f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = gap), color = grey_border)
+                Row(horizontalArrangement = Arrangement.spacedBy(tokens.screenPadding)) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.1f).height(gap * 0.9f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.5f).height(gap * 0.9f), brush = shimmerBrush)
+                }
+                Spacer(Modifier.height(tokens.screenPadding))
+                HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(tokens.cardHeight * 1.9f), brush = shimmerBrush)
+            }
+        }
+    }
+
+    val pipelineHealthCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.padding(tokens.screenPadding)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4.1f).height(gap * 1.25f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.2f).height(gap * 0.9f), brush = shimmerBrush)
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = gap), color = grey_border)
+                Column(verticalArrangement = Arrangement.spacedBy(gap * 1.15f)) {
+                    repeat(4) {
+                        Column(verticalArrangement = Arrangement.spacedBy(gap * 0.65f)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.85f).height(gap), brush = shimmerBrush)
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.8f).height(gap * 1.5f), brush = shimmerBrush, shape = CircleShape)
+                            }
+                            HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(gap * 0.65f), brush = shimmerBrush, shape = CircleShape)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val orderStatusMixCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.padding(tokens.screenPadding)) {
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.4f).height(gap * 1.25f), brush = shimmerBrush)
+                Spacer(Modifier.height(gap))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.3f).height(tokens.fieldHeight * 0.85f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
+                    Spacer(Modifier.width(gap * 0.7f))
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.8f).height(tokens.fieldHeight * 0.85f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = gap), color = grey_border)
+                OrderStatusMixSkeletonContent()
+            }
+        }
+    }
+
+    val revenueCategoryCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.padding(tokens.screenPadding)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4f).height(gap * 1.25f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.1f).height(gap * 2.2f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = gap), color = grey_border)
+                Column(verticalArrangement = Arrangement.spacedBy(gap * 1.15f)) {
+                    repeat(4) {
+                        Column(verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.5f).height(gap), brush = shimmerBrush)
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.75f).height(gap), brush = shimmerBrush)
+                            }
+                            HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(gap * 0.5f), brush = shimmerBrush, shape = CircleShape)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Transparent),
+        userScrollEnabled = false,
+        contentPadding = PaddingValues(horizontal = tokens.screenPadding, vertical = tokens.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(gap * 1.15f)
+    ) {
+        // Top Bar (Title + Period Dropdown)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4.4f).height(tokens.iconSize * 1.45f), brush = shimmerBrush)
+                HomeSkeletonBox(
+                    modifier = Modifier.width(tokens.fieldHeight * 3.5f).height(tokens.fieldHeight),
+                    brush = shimmerBrush,
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f)
+                )
+            }
+        }
+
+        // 6 KPI Cards (2 cols on mobile, 3 cols on tablet)
+        item {
+            val kpiColumns = if (tokens.isTablet) 3 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                List(6) { it }.chunked(kpiColumns).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        rowItems.forEach { _ ->
+                            Card(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                                border = BorderStroke(1.dp, sectionBorder)
+                            ) {
+                                Column(modifier = Modifier.padding(gap * 1.15f)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        HomeSkeletonBox(modifier = Modifier.size(tokens.iconSize * 2f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f))
+                                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.6f).height(tokens.iconSize * 1.4f), brush = shimmerBrush)
+                                    }
+                                    Spacer(Modifier.height(gap * 1.15f))
+                                    HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.7f).height(gap), brush = shimmerBrush)
+                                    Spacer(Modifier.height(gap * 0.5f))
+                                    HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.55f).height(tokens.iconSize), brush = shimmerBrush)
+                                    Spacer(Modifier.height(gap * 0.7f))
+                                    HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.65f).height(gap * 0.9f), brush = shimmerBrush)
+                                }
+                            }
+                        }
+                        repeat(kpiColumns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Revenue Trend & Pipeline Health (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(gap * 1.15f)
+                ) {
+                    revenueTrendCardBlock(Modifier.weight(1f).fillMaxHeight())
+                    pipelineHealthCardBlock(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        } else {
+            item { revenueTrendCardBlock(Modifier) }
+            item { pipelineHealthCardBlock(Modifier) }
+        }
+
+        // Order Status Mix & Revenue by Category (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(gap * 1.15f)
+                ) {
+                    orderStatusMixCardBlock(Modifier.weight(1f).fillMaxHeight())
+                    revenueCategoryCardBlock(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        } else {
+            item { orderStatusMixCardBlock(Modifier) }
+        }
+    }
 }
 
 @Composable
-fun SalesDashboardSkeleton() {
-    PageLoader(
-        label = "Loading sales",
-        messages = listOf("Fetching pipeline", "Calculating revenue", "Almost done"),
-        fullScreen = true
-    )
+fun OrderStatusMixSkeletonContent() {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shimmerBrush = rememberShimmerBrush()
+    val diameter = tokens.cardHeight * 1.45f
+    val innerDiameter = (diameter - gap * 3.7f).coerceAtLeast(tokens.fieldHeight)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.size(diameter), contentAlignment = Alignment.Center) {
+                HomeSkeletonBox(modifier = Modifier.fillMaxSize(), brush = shimmerBrush, shape = CircleShape)
+                Box(
+                    modifier = Modifier
+                        .size(innerDiameter)
+                        .clip(CircleShape)
+                        .background(whiteBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight).height(tokens.iconSize), brush = shimmerBrush)
+                        Spacer(Modifier.height(gap * 0.35f))
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.7f).height(gap * 0.85f), brush = shimmerBrush)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(tokens.cardPadding))
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            repeat(4) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        HomeSkeletonBox(modifier = Modifier.size(gap * 0.85f), brush = shimmerBrush, shape = CircleShape)
+                        Spacer(Modifier.width(gap))
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.6f).height(gap), brush = shimmerBrush)
+                    }
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.8f).height(gap), brush = shimmerBrush)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LegalDashboardSkeleton(
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shimmerBrush = rememberShimmerBrush()
+
+    val trendCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.padding(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(verticalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4f).height(gap * 1.25f), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.5f).height(gap * 0.9f), brush = shimmerBrush)
+                    }
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.1f).height(gap * 2.2f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                }
+                HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(tokens.cardHeight * 1.4f), brush = shimmerBrush)
+            }
+        }
+    }
+
+    val healthCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.padding(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.6f).height(gap * 1.25f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.2f).height(gap * 1.85f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f))
+                }
+                repeat(3) {
+                    Column(verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.75f).height(gap), brush = shimmerBrush)
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2f).height(gap * 1.35f), brush = shimmerBrush)
+                        }
+                        HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(gap * 0.5f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.25f))
+                    }
+                }
+            }
+        }
+    }
+
+    val riskCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        val donutSize = tokens.cardHeight * 1.4f
+        val innerDonutSize = (donutSize - gap * 3f).coerceAtLeast(tokens.fieldHeight)
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.padding(gap), verticalArrangement = Arrangement.spacedBy(tokens.screenPadding)) {
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.25f).height(gap * 1.25f), brush = shimmerBrush)
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(donutSize), contentAlignment = Alignment.Center) {
+                        HomeSkeletonBox(modifier = Modifier.fillMaxSize(), brush = shimmerBrush, shape = CircleShape)
+                        Box(
+                            modifier = Modifier.size(innerDonutSize).clip(CircleShape).background(whiteBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.2f).height(tokens.iconSize), brush = shimmerBrush)
+                        }
+                    }
+                }
+                repeat(3) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.4f).height(gap), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.6f).height(gap), brush = shimmerBrush)
+                    }
+                }
+            }
+        }
+    }
+
+    val categoriesCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.padding(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.4f).height(gap * 1.25f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.8f).height(gap * 1.6f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                }
+                repeat(4) {
+                    Column(verticalArrangement = Arrangement.spacedBy(gap * 0.45f)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.5f).height(gap), brush = shimmerBrush)
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.5f).height(gap), brush = shimmerBrush)
+                        }
+                        HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(gap * 0.5f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.25f))
+                    }
+                }
+            }
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Transparent),
+        userScrollEnabled = false,
+        contentPadding = PaddingValues(tokens.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(gap)
+    ) {
+        // Executive Header
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4.1f).height(tokens.iconSize), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.4f).height(gap), brush = shimmerBrush)
+                }
+                HomeSkeletonBox(
+                    modifier = Modifier.width(tokens.fieldHeight * 2.15f).height(tokens.fieldHeight * 0.85f),
+                    brush = shimmerBrush,
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                )
+            }
+        }
+
+        // Metrics Snapshot (2 cols on mobile, 2 or 4 cols on tablet)
+        item {
+            val cols = if (tokens.isTablet) {
+                if (tokens.gridColumns >= 4) 4 else 2
+            } else 2
+
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3f).height(gap), brush = shimmerBrush)
+                    if (!tokens.isTablet) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.1f).height(gap), brush = shimmerBrush)
+                    }
+                }
+
+                if (tokens.isTablet) {
+                    List(4) { it }.chunked(cols).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(gap * 0.8f)
+                        ) {
+                            rowItems.forEach { _ ->
+                                Card(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                                    colors = CardDefaults.cardColors(containerColor = whiteBg),
+                                    border = BorderStroke(1.dp, sectionBorder)
+                                ) {
+                                    Column(modifier = Modifier.padding(gap), verticalArrangement = Arrangement.spacedBy(gap * 0.7f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)) {
+                                            HomeSkeletonBox(modifier = Modifier.size(tokens.iconSize * 1.9f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                            HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.75f).height(gap), brush = shimmerBrush)
+                                        }
+                                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.6f).height(tokens.iconSize), brush = shimmerBrush)
+                                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.4f).height(gap * 0.9f), brush = shimmerBrush)
+                                        HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(tokens.iconSize), brush = shimmerBrush)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap * 0.8f)) {
+                        repeat(2) {
+                            Card(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                                border = BorderStroke(1.dp, sectionBorder)
+                            ) {
+                                Column(modifier = Modifier.padding(gap), verticalArrangement = Arrangement.spacedBy(gap * 0.7f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)) {
+                                        HomeSkeletonBox(modifier = Modifier.size(tokens.iconSize * 1.9f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                        HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.75f).height(gap), brush = shimmerBrush)
+                                    }
+                                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.6f).height(tokens.iconSize), brush = shimmerBrush)
+                                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.4f).height(gap * 0.9f), brush = shimmerBrush)
+                                    HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(tokens.iconSize), brush = shimmerBrush)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Compliance Trend & Legal Health Status (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    trendCardBlock(Modifier.weight(1f).fillMaxHeight())
+                    healthCardBlock(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        } else {
+            item { trendCardBlock(Modifier) }
+            item { healthCardBlock(Modifier) }
+        }
+
+        // Risk Distribution & Legal Categories (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    riskCardBlock(Modifier.weight(1f).fillMaxHeight())
+                    categoriesCardBlock(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        } else {
+            item { riskCardBlock(Modifier) }
+        }
+    }
+}
+
+@Composable
+fun ServicesDashboardSkeleton(
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shimmerBrush = rememberShimmerBrush()
+
+    val graphCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.padding(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4.6f).height(gap * 1.2f), brush = shimmerBrush)
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 5.2f).height(gap * 0.9f), brush = shimmerBrush)
+                HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(tokens.cardHeight * 1.4f), brush = shimmerBrush)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    repeat(6) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.iconSize * 1.35f).height(gap * 0.85f), brush = shimmerBrush)
+                    }
+                }
+            }
+        }
+    }
+
+    val donutCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        val donutSize = tokens.cardHeight * 1.4f
+        val innerSize = (donutSize - gap * 3.6f).coerceAtLeast(tokens.fieldHeight)
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.padding(gap), verticalArrangement = Arrangement.spacedBy(gap * 1.4f)) {
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.5f).height(gap * 1.2f), brush = shimmerBrush)
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4.75f).height(gap * 0.9f), brush = shimmerBrush)
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.size(donutSize), contentAlignment = Alignment.Center) {
+                        HomeSkeletonBox(modifier = Modifier.fillMaxSize(), brush = shimmerBrush, shape = CircleShape)
+                        Box(modifier = Modifier.size(innerSize).clip(CircleShape).background(whiteBg))
+                    }
+                }
+                repeat(4) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.6f).height(gap * 0.9f), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.4f).height(gap * 0.9f), brush = shimmerBrush)
+                    }
+                }
+            }
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Transparent),
+        userScrollEnabled = false,
+        contentPadding = PaddingValues(tokens.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(gap)
+    ) {
+        // Title + 6 KPI Cards (2 cols on mobile, 3 cols on tablet)
+        item {
+            val kpiColumns = if (tokens.isTablet) 3 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(tokens.screenPadding)) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.6f).height(gap * 1.35f), brush = shimmerBrush)
+                }
+                List(6) { it }.chunked(kpiColumns).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        rowItems.forEach { _ ->
+                            Card(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                                border = BorderStroke(1.dp, sectionBorder)
+                            ) {
+                                Column(modifier = Modifier.padding(gap * 1.15f), verticalArrangement = Arrangement.spacedBy(gap * 0.6f)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        HomeSkeletonBox(modifier = Modifier.size(tokens.iconSize * 1.65f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.2f).height(tokens.iconSize * 0.78f), brush = shimmerBrush)
+                                    }
+                                    HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.75f).height(gap * 0.9f), brush = shimmerBrush)
+                                    HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.45f).height(gap * 1.35f), brush = shimmerBrush)
+                                    HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.65f).height(gap * 0.85f), brush = shimmerBrush)
+                                }
+                            }
+                        }
+                        repeat(kpiColumns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Graph & Donut Cards (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    graphCardBlock(Modifier.weight(1f).fillMaxHeight())
+                    donutCardBlock(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        } else {
+            item { graphCardBlock(Modifier) }
+            item { donutCardBlock(Modifier) }
+        }
+
+        // Table Cards Placeholder
+        items(2) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, sectionBorder)
+            ) {
+                Column(modifier = Modifier.padding(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4f).height(gap * 1.2f), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.45f).height(gap), brush = shimmerBrush)
+                    }
+                    HorizontalDivider(color = grey_border)
+                    repeat(3) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.1f).height(gap), brush = shimmerBrush)
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.5f).height(gap), brush = shimmerBrush)
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.7f).height(tokens.iconSize), brush = shimmerBrush, shape = CircleShape)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TeamOperationsDashboardSkeleton(
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shimmerBrush = rememberShimmerBrush()
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Transparent),
+        userScrollEnabled = false,
+        contentPadding = PaddingValues(tokens.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(gap)
+    ) {
+        // Segmented Switch
+        item {
+            HomeSkeletonBox(
+                modifier = Modifier.fillMaxWidth().height(tokens.buttonHeight),
+                brush = shimmerBrush,
+                shape = RoundedCornerShape(tokens.cardCornerRadius)
+            )
+        }
+
+        // 6 Overview Stat Cards (2 cols on mobile, 3 cols on tablet)
+        item {
+            val cols = if (tokens.isTablet) 3 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                List(6) { it }.chunked(cols).forEach { rowItems ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                        rowItems.forEach { _ ->
+                            Card(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                                border = BorderStroke(1.dp, sectionBorder)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(gap),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(gap)
+                                ) {
+                                    HomeSkeletonBox(
+                                        modifier = Modifier.size(tokens.buttonHeight),
+                                        brush = shimmerBrush,
+                                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f)
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                                        HomeSkeletonBox(modifier = Modifier.width(tokens.iconSize * 1.9f).height(gap * 1.25f), brush = shimmerBrush)
+                                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.7f).height(gap * 0.9f), brush = shimmerBrush)
+                                    }
+                                }
+                            }
+                        }
+                        repeat(cols - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Search & Filter Row
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)) {
+                    HomeSkeletonBox(
+                        modifier = Modifier.weight(1f).height(tokens.fieldHeight),
+                        brush = shimmerBrush,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius)
+                    )
+                    HomeSkeletonBox(
+                        modifier = Modifier.size(tokens.fieldHeight),
+                        brush = shimmerBrush,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)) {
+                    repeat(3) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.7f).height(tokens.iconSize * 1.45f), brush = shimmerBrush)
+                    }
+                }
+            }
+        }
+
+        // Horizontal Employee Profile Selector Row
+        item {
+            val profileCount = if (tokens.isTablet) 4 else 3
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                repeat(profileCount) {
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius),
+                        colors = CardDefaults.cardColors(containerColor = whiteBg),
+                        border = BorderStroke(1.dp, sectionBorder)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(gap),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(gap * 0.5f)
+                        ) {
+                            HomeSkeletonBox(modifier = Modifier.size(tokens.imageDp * 0.8f), brush = shimmerBrush, shape = CircleShape)
+                            HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.8f).height(gap), brush = shimmerBrush)
+                            HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.6f).height(gap * 0.85f), brush = shimmerBrush)
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.4f).height(tokens.iconSize), brush = shimmerBrush, shape = CircleShape)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Selected Employee Detail Card
+        item {
+            val tileColumns = if (tokens.isTablet) 4 else 2
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, sectionBorder)
+            ) {
+                Column(modifier = Modifier.padding(gap), verticalArrangement = Arrangement.spacedBy(gap * 1.2f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.85f)) {
+                            HomeSkeletonBox(modifier = Modifier.size(tokens.buttonHeight), brush = shimmerBrush, shape = CircleShape)
+                            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.6f).height(gap * 1.2f), brush = shimmerBrush)
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.25f).height(gap * 0.85f), brush = shimmerBrush)
+                            }
+                        }
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.6f).height(tokens.iconSize * 1.1f), brush = shimmerBrush, shape = CircleShape)
+                    }
+
+                    List(4) { it }.chunked(tileColumns).forEach { rowItems ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)) {
+                            rowItems.forEach { _ ->
+                                HomeSkeletonBox(
+                                    modifier = Modifier.weight(1f).height(tokens.fieldHeight * 1.3f),
+                                    brush = shimmerBrush,
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OrganizationStructureSkeleton(
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shimmerBrush = rememberShimmerBrush()
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = tokens.screenPadding),
+        userScrollEnabled = false,
+        contentPadding = PaddingValues(top = tokens.screenPadding, bottom = tokens.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(gap * 1.2f)
+    ) {
+        // Department Filter Dropdown Skeleton
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.15f).height(gap), brush = shimmerBrush)
+                HomeSkeletonBox(
+                    modifier = Modifier.fillMaxWidth().height(tokens.fieldHeight),
+                    brush = shimmerBrush,
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                )
+            }
+        }
+
+        // Organization Tree Card Skeleton
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.7f),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, sectionBorder)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(tokens.screenPadding * 0.85f),
+                    verticalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    // Owner Card
+                    OrgMemberSkeletonCard(brush = shimmerBrush)
+
+                    // Child Member Cards (Indented)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = tokens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        if (tokens.isTablet) {
+                            List(4) { it }.chunked(2).forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(gap)
+                                ) {
+                                    rowItems.forEach { _ ->
+                                        OrgMemberSkeletonCard(brush = shimmerBrush, modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        } else {
+                            repeat(4) {
+                                OrgMemberSkeletonCard(brush = shimmerBrush)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrgMemberSkeletonCard(
+    brush: Brush,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
+        colors = CardDefaults.cardColors(containerColor = whiteBg),
+        border = BorderStroke(1.dp, sectionBorder)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = gap, vertical = gap * 0.85f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HomeSkeletonBox(
+                modifier = Modifier.size(tokens.imageDp * 0.75f),
+                brush = brush,
+                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f)
+            )
+            Spacer(Modifier.width(gap))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(gap * 0.45f)
+            ) {
+                HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.55f).height(gap * 1.2f), brush = brush)
+                HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.35f).height(gap * 0.85f), brush = brush)
+                HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.45f).height(gap * 0.85f), brush = brush)
+            }
+        }
+    }
+}
+
+@Composable
+fun LogisticsDashboardSkeleton(
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shimmerBrush = rememberShimmerBrush()
+
+    val trendCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(tokens.screenPadding),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4.4f).height(gap * 1.25f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.95f).height(gap * 2.2f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(tokens.screenPadding)) {
+                    repeat(3) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                            HomeSkeletonBox(modifier = Modifier.size(gap * 0.5f), brush = shimmerBrush, shape = CircleShape)
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.35f).height(gap * 0.85f), brush = shimmerBrush)
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(tokens.cardHeight * 1.3f),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            repeat(4) {
+                                HorizontalDivider(color = grey_border, thickness = 1.dp)
+                            }
+                        }
+                        HomeSkeletonBox(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(tokens.cardHeight * 0.65f),
+                            brush = shimmerBrush,
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                        )
+                    }
+
+                    Spacer(Modifier.height(gap * 0.5f))
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        repeat(6) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.iconSize * 1.35f).height(gap * 0.85f), brush = shimmerBrush)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val perfCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(tokens.screenPadding),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.5f).height(gap * 1.25f), brush = shimmerBrush)
+
+                repeat(5) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.5f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.85f).height(gap * 0.9f), brush = shimmerBrush)
+                            Row(horizontalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.2f).height(gap * 0.85f), brush = shimmerBrush)
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.iconSize * 1.9f).height(gap * 0.9f), brush = shimmerBrush)
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.15f).height(gap * 1.35f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                            }
+                        }
+                        HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(gap * 0.45f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.2f))
+                    }
+                }
+            }
+        }
+    }
+
+    val statusDonutCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        val donutSize = tokens.cardHeight * 1.1f
+        val innerSize = (donutSize - gap * 2f).coerceAtLeast(tokens.fieldHeight)
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(tokens.screenPadding),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.85f).height(gap * 1.25f), brush = shimmerBrush)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(modifier = Modifier.size(donutSize), contentAlignment = Alignment.Center) {
+                        HomeSkeletonBox(modifier = Modifier.fillMaxSize(), brush = shimmerBrush, shape = CircleShape)
+                        Box(
+                            modifier = Modifier.size(innerSize).clip(CircleShape).background(whiteBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.iconSize * 1.8f).height(gap * 1.2f), brush = shimmerBrush)
+                                Spacer(Modifier.height(gap * 0.35f))
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.iconSize * 1.5f).height(gap * 0.8f), brush = shimmerBrush)
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f).padding(start = tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.5f)
+                    ) {
+                        repeat(5) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                                    HomeSkeletonBox(modifier = Modifier.size(gap * 0.5f), brush = shimmerBrush, shape = CircleShape)
+                                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.85f).height(gap * 0.85f), brush = shimmerBrush)
+                                }
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight).height(gap * 0.85f), brush = shimmerBrush)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val courierCardBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(tokens.screenPadding),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.5f).height(gap * 1.25f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.3f).height(gap * 2f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(gap * 0.85f)) {
+                    repeat(4) {
+                        Column(verticalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.4f).height(gap * 0.9f), brush = shimmerBrush)
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.35f).height(gap * 0.9f), brush = shimmerBrush)
+                            }
+                            HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(gap * 0.45f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.2f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Transparent),
+        userScrollEnabled = false,
+        contentPadding = PaddingValues(vertical = gap),
+        verticalArrangement = Arrangement.spacedBy(gap)
+    ) {
+        // 1 & 2. Header + Date Pickers (Side-by-side on tablet, stacked on mobile)
+        item {
+            val dateRowBlock: @Composable (Modifier) -> Unit = { rowMod ->
+                Row(
+                    modifier = rowMod,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(gap * 0.65f)
+                ) {
+                    HomeSkeletonBox(
+                        modifier = Modifier.weight(1f).height(tokens.fieldHeight),
+                        brush = shimmerBrush,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                    )
+                    HomeSkeletonBox(modifier = Modifier.width(gap * 1.2f).height(gap * 0.85f), brush = shimmerBrush)
+                    HomeSkeletonBox(
+                        modifier = Modifier.weight(1f).height(tokens.fieldHeight),
+                        brush = shimmerBrush,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                    )
+                }
+            }
+
+            if (tokens.isTablet) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = tokens.screenPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    HomeSkeletonBox(modifier = Modifier.weight(1f).height(tokens.iconSize * 1.35f), brush = shimmerBrush)
+                    Spacer(Modifier.width(gap))
+                    dateRowBlock(Modifier.weight(1.2f))
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = tokens.screenPadding),
+                    verticalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4.6f).height(tokens.iconSize * 1.35f), brush = shimmerBrush)
+                    dateRowBlock(Modifier.fillMaxWidth())
+                }
+            }
+        }
+
+        // 3. Key Metrics 7-Card Grid Skeleton (Adaptive via tokens.gridColumns)
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = tokens.screenPadding),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                HomeSkeletonBox(
+                    modifier = Modifier.width(tokens.fieldHeight * 2.15f).height(gap * 1.25f),
+                    brush = shimmerBrush
+                )
+
+                List(7) { it }.chunked(tokens.gridColumns).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        rowItems.forEach { _ ->
+                            LogisticsKpiSkeletonCard(
+                                brush = shimmerBrush,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                        }
+                        repeat(tokens.gridColumns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4 & 5. Trend + Delivery Performance (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
+                        .padding(horizontal = tokens.screenPadding),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    trendCardBlock(Modifier.weight(1f).fillMaxHeight())
+                    perfCardBlock(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        } else {
+            item { trendCardBlock(Modifier.padding(horizontal = tokens.screenPadding)) }
+            item { perfCardBlock(Modifier.padding(horizontal = tokens.screenPadding)) }
+        }
+
+        // 6 & 7. Shipment Status + Shipments by Courier (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
+                        .padding(horizontal = tokens.screenPadding),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    statusDonutCardBlock(Modifier.weight(1f).fillMaxHeight())
+                    courierCardBlock(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        } else {
+            item { statusDonutCardBlock(Modifier.padding(horizontal = tokens.screenPadding)) }
+            item { courierCardBlock(Modifier.padding(horizontal = tokens.screenPadding)) }
+        }
+
+        // 8 & 9. Recent Shipments + COD Orders Summary (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
+                        .padding(horizontal = tokens.screenPadding),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    LogisticsTableSkeletonSection(
+                        brush = shimmerBrush,
+                        titleWidth = tokens.fieldHeight * 3f,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                    LogisticsTableSkeletonSection(
+                        brush = shimmerBrush,
+                        titleWidth = tokens.fieldHeight * 3.5f,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                }
+            }
+        } else {
+            item {
+                LogisticsTableSkeletonSection(
+                    brush = shimmerBrush,
+                    titleWidth = tokens.fieldHeight * 3f,
+                    modifier = Modifier.padding(horizontal = tokens.screenPadding)
+                )
+            }
+            item {
+                LogisticsTableSkeletonSection(
+                    brush = shimmerBrush,
+                    titleWidth = tokens.fieldHeight * 3.5f,
+                    modifier = Modifier.padding(horizontal = tokens.screenPadding)
+                )
+            }
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(gap))
+        }
+    }
+}
+
+@Composable
+private fun LogisticsKpiSkeletonCard(
+    brush: Brush,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.7f),
+        colors = CardDefaults.cardColors(containerColor = whiteBg),
+        border = BorderStroke(1.dp, sectionBorder)
+    ) {
+        Column(
+            modifier = Modifier.padding(gap),
+            verticalArrangement = Arrangement.spacedBy(gap * 0.5f)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HomeSkeletonBox(
+                    modifier = Modifier
+                        .fillMaxWidth(0.62f)
+                        .height(gap * 0.9f),
+                    brush = brush
+                )
+                HomeSkeletonBox(
+                    modifier = Modifier.size(tokens.iconSize * 1.45f),
+                    brush = brush,
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f)
+                )
+            }
+
+            HomeSkeletonBox(
+                modifier = Modifier
+                    .fillMaxWidth(0.45f)
+                    .height(gap * 1.35f),
+                brush = brush
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HomeSkeletonBox(
+                    modifier = Modifier
+                        .width(tokens.fieldHeight * 1.2f)
+                        .height(gap * 0.85f),
+                    brush = brush
+                )
+                HomeSkeletonBox(
+                    modifier = Modifier
+                        .width(tokens.fieldHeight * 0.9f)
+                        .height(tokens.iconSize * 0.75f),
+                    brush = brush,
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.25f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LogisticsTableSkeletonSection(
+    brush: Brush,
+    titleWidth: Dp,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(gap * 0.5f)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HomeSkeletonBox(
+                modifier = Modifier
+                    .width(titleWidth)
+                    .height(gap * 1.25f),
+                brush = brush
+            )
+            HomeSkeletonBox(
+                modifier = Modifier
+                    .width(tokens.fieldHeight * 1.15f)
+                    .height(gap),
+                brush = brush
+            )
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(grey_border)
+                        .padding(horizontal = gap, vertical = gap * 0.85f),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.95f).height(gap * 0.85f), brush = brush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.15f).height(gap * 0.85f), brush = brush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.1f).height(gap * 0.85f), brush = brush)
+                }
+
+                repeat(3) { index ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = gap, vertical = gap * 0.85f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1.3f),
+                            verticalArrangement = Arrangement.spacedBy(gap * 0.35f)
+                        ) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.8f).height(gap * 0.9f), brush = brush)
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.35f).height(gap * 0.75f), brush = brush)
+                        }
+
+                        Column(
+                            modifier = Modifier.weight(1.4f),
+                            verticalArrangement = Arrangement.spacedBy(gap * 0.35f)
+                        ) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.1f).height(gap * 0.9f), brush = brush)
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.55f).height(gap * 0.75f), brush = brush)
+                        }
+
+                        Box(modifier = Modifier.weight(1.0f)) {
+                            HomeSkeletonBox(
+                                modifier = Modifier
+                                    .width(tokens.fieldHeight * 1.6f)
+                                    .height(tokens.iconSize),
+                                brush = brush,
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                            )
+                        }
+                    }
+
+                    if (index < 2) {
+                        HorizontalDivider(color = grey_border, thickness = 1.dp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun InventoryDashboardSkeleton(
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shimmerBrush = rememberShimmerBrush()
+
+    val warehouseHealthBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, PrimaryBorder)
+        ) {
+            Column(modifier = Modifier.padding(gap)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.25f).height(gap * 1.25f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.8f).height(gap * 1.1f), brush = shimmerBrush)
+                }
+
+                Spacer(Modifier.height(gap))
+
+                repeat(3) {
+                    Column(modifier = Modifier.padding(vertical = gap * 0.35f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.4f).height(gap), brush = shimmerBrush)
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.75f).height(gap), brush = shimmerBrush)
+                        }
+                        Spacer(Modifier.height(gap * 0.5f))
+                        HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(gap * 0.5f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.25f))
+                    }
+                }
+            }
+        }
+    }
+
+    val stockHealthBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        val donutContainerSize = tokens.cardHeight * 1.2f
+        val donutRingSize = tokens.cardHeight * 1.05f
+        val innerHoleSize = (donutRingSize - gap * 2.3f).coerceAtLeast(tokens.fieldHeight)
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, PrimaryBorder)
+        ) {
+            Column(modifier = Modifier.padding(gap)) {
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.6f).height(gap * 1.25f), brush = shimmerBrush)
+
+                Spacer(Modifier.height(gap * 1.15f))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(donutContainerSize),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(modifier = Modifier.size(donutRingSize), contentAlignment = Alignment.Center) {
+                        HomeSkeletonBox(modifier = Modifier.fillMaxSize(), brush = shimmerBrush, shape = CircleShape)
+                        Box(
+                            modifier = Modifier.size(innerHoleSize).clip(CircleShape).background(whiteBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight).height(gap * 1.35f), brush = shimmerBrush)
+                                Spacer(Modifier.height(gap * 0.35f))
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.3f).height(gap * 0.85f), brush = shimmerBrush)
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(gap * 1.15f))
+
+                repeat(3) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = gap * 0.35f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HomeSkeletonBox(modifier = Modifier.size(gap * 0.65f), brush = shimmerBrush, shape = CircleShape)
+                            Spacer(Modifier.width(gap * 0.7f))
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.1f).height(gap), brush = shimmerBrush)
+                        }
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.45f).height(gap), brush = shimmerBrush)
+                    }
+                }
+            }
+        }
+    }
+
+    val categoriesBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, PrimaryBorder)
+        ) {
+            Column(modifier = Modifier.padding(gap)) {
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.75f).height(gap * 1.25f), brush = shimmerBrush)
+
+                Spacer(Modifier.height(gap))
+
+                repeat(3) {
+                    Column(modifier = Modifier.padding(vertical = gap * 0.35f)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.4f).height(gap), brush = shimmerBrush)
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.55f).height(gap), brush = shimmerBrush)
+                        }
+                        Spacer(Modifier.height(gap * 0.5f))
+                        HomeSkeletonBox(modifier = Modifier.fillMaxWidth().height(gap * 0.45f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.25f))
+                    }
+                }
+            }
+        }
+    }
+
+    val fastMovingBlock: @Composable (Modifier) -> Unit = { cardModifier ->
+        Card(
+            modifier = cardModifier.fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            colors = CardDefaults.cardColors(containerColor = whiteBg),
+            border = BorderStroke(1.dp, PrimaryBorder)
+        ) {
+            Column(modifier = Modifier.padding(gap)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 3.6f).height(gap * 1.25f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.2f).height(gap * 1.1f), brush = shimmerBrush)
+                }
+
+                Spacer(Modifier.height(gap * 0.85f))
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.35f).height(gap * 0.9f), brush = shimmerBrush)
+                    HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.85f).height(gap * 0.9f), brush = shimmerBrush)
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = gap * 0.7f), thickness = 0.5.dp, color = grey_border)
+
+                repeat(3) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = gap * 0.5f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HomeSkeletonBox(modifier = Modifier.size(tokens.iconSize * 2f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                            Spacer(Modifier.width(gap * 0.85f))
+                            Column {
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.75f).height(gap), brush = shimmerBrush)
+                                Spacer(Modifier.height(gap * 0.35f))
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.6f).height(gap * 0.85f), brush = shimmerBrush)
+                            }
+                        }
+
+                        Column(horizontalAlignment = Alignment.End) {
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.4f).height(gap), brush = shimmerBrush)
+                            Spacer(Modifier.height(gap * 0.35f))
+                            HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.15f).height(gap * 0.9f), brush = shimmerBrush)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Primary_background)
+            .padding(horizontal = tokens.screenPadding),
+        userScrollEnabled = false,
+        verticalArrangement = Arrangement.spacedBy(gap),
+        contentPadding = PaddingValues(top = gap, bottom = tokens.cardPadding)
+    ) {
+        // 1. Overview Header & Live Sync Badge
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.15f).height(tokens.iconSize), brush = shimmerBrush)
+                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2f).height(gap * 2f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius))
+            }
+        }
+
+        // 2. Adaptive 6-Card Metric Summary Grid (2 cols on mobile, 3 cols on tablet)
+        item {
+            val metricColumns = if (tokens.isTablet) 3 else tokens.gridColumns
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                List(6) { it }.chunked(metricColumns).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        rowItems.forEach { _ ->
+                            Card(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                                border = BorderStroke(1.dp, PrimaryBorder)
+                            ) {
+                                Column(modifier = Modifier.padding(gap)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        HomeSkeletonBox(
+                                            modifier = Modifier.size(tokens.iconSize * 2f),
+                                            brush = shimmerBrush,
+                                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                                        )
+                                        HomeSkeletonBox(
+                                            modifier = Modifier.width(tokens.fieldHeight * 1.25f).height(tokens.iconSize * 1.3f),
+                                            brush = shimmerBrush,
+                                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.25f)
+                                        )
+                                    }
+
+                                    Spacer(Modifier.height(gap * 0.85f))
+
+                                    HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.7f).height(gap), brush = shimmerBrush)
+                                    Spacer(Modifier.height(gap * 0.5f))
+                                    HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.5f).height(tokens.iconSize), brush = shimmerBrush)
+                                    Spacer(Modifier.height(gap * 0.5f))
+                                    HomeSkeletonBox(modifier = Modifier.fillMaxWidth(0.65f).height(gap * 0.85f), brush = shimmerBrush)
+                                }
+                            }
+                        }
+                        repeat(metricColumns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Inventory Value & Stock Chart Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, PrimaryBorder)
+            ) {
+                Column(modifier = Modifier.padding(gap)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4f).height(gap * 1.25f), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 2.2f).height(gap * 2.2f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                    }
+
+                    Spacer(Modifier.height(gap))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(tokens.screenPadding)) {
+                        repeat(3) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                HomeSkeletonBox(modifier = Modifier.size(gap * 0.75f), brush = shimmerBrush, shape = CircleShape)
+                                Spacer(Modifier.width(gap * 0.35f))
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.3f).height(gap * 0.85f), brush = shimmerBrush)
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(gap * 1.4f))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(tokens.cardHeight * 1.7f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        val barHeights = listOf(0.45f, 0.72f, 0.55f, 0.85f, 0.62f, 0.92f)
+                        barHeights.forEach { ratio ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Bottom,
+                                modifier = Modifier.fillMaxHeight()
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(gap * 0.25f),
+                                    verticalAlignment = Alignment.Bottom,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    HomeSkeletonBox(
+                                        modifier = Modifier.width(gap * 0.6f).fillMaxHeight(ratio),
+                                        brush = shimmerBrush,
+                                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.2f)
+                                    )
+                                    HomeSkeletonBox(
+                                        modifier = Modifier.width(gap * 0.6f).fillMaxHeight((ratio * 0.75f).coerceAtLeast(0.25f)),
+                                        brush = shimmerBrush,
+                                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.2f)
+                                    )
+                                }
+                                Spacer(Modifier.height(gap * 0.7f))
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.iconSize * 1.2f).height(gap * 0.85f), brush = shimmerBrush)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4 & 5. Warehouse Health + Stock Health (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    warehouseHealthBlock(Modifier.weight(1f).fillMaxHeight())
+                    stockHealthBlock(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        } else {
+            item { warehouseHealthBlock(Modifier) }
+            item { stockHealthBlock(Modifier) }
+        }
+
+        // 6 & 7. Inventory Categories + Fast Moving Products (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    categoriesBlock(Modifier.weight(1f).fillMaxHeight())
+                    fastMovingBlock(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        } else {
+            item { categoriesBlock(Modifier) }
+            item { fastMovingBlock(Modifier) }
+        }
+
+        // 8. Slow Moving / Dead Stock Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                border = BorderStroke(1.dp, PrimaryBorder)
+            ) {
+                Column(modifier = Modifier.padding(gap)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 4.1f).height(gap * 1.25f), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.2f).height(gap * 1.1f), brush = shimmerBrush)
+                    }
+
+                    Spacer(Modifier.height(gap * 1.15f))
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.3f).height(gap * 0.9f), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.3f).height(gap * 0.9f), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.2f).height(gap * 0.9f), brush = shimmerBrush)
+                        HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.05f).height(gap * 0.9f), brush = shimmerBrush)
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = gap * 0.85f), thickness = 0.5.dp, color = grey_border)
+
+                    repeat(3) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = gap * 0.65f),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(modifier = Modifier.weight(2.3f), verticalAlignment = Alignment.CenterVertically) {
+                                HomeSkeletonBox(modifier = Modifier.size(tokens.iconSize * 2f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                Spacer(Modifier.width(gap * 0.85f))
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.8f).height(gap), brush = shimmerBrush)
+                            }
+                            HomeSkeletonBox(modifier = Modifier.weight(1.1f).padding(end = gap * 0.7f).height(gap), brush = shimmerBrush)
+                            HomeSkeletonBox(modifier = Modifier.weight(1.3f).padding(end = gap * 0.7f).height(gap), brush = shimmerBrush)
+                            Box(modifier = Modifier.weight(1.4f), contentAlignment = Alignment.CenterEnd) {
+                                HomeSkeletonBox(modifier = Modifier.width(tokens.fieldHeight * 1.55f).height(tokens.iconSize * 1.1f), brush = shimmerBrush, shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

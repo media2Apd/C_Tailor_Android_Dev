@@ -1,4 +1,4 @@
-@file:Suppress("unused", "AssignedValueIsNeverRead")
+@file:Suppress("UNUSED_PARAMETER", "AssignedValueIsNeverRead", "VariableNeverRead", "DEPRECATION", "unusedVariable")
 
 package com.cuso.tailor.view.home.security.recovery
 
@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,7 @@ import com.cuso.tailor.model.security.BackupItemDto
 import com.cuso.tailor.model.security.InitiateRecoveryRequest
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.DynamicIslandManager
+import com.cuso.tailor.utils.exportAnyDataToCsvDownloads
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.viewmodel.SecurityViewModel
 
@@ -40,6 +42,8 @@ fun DataRecoveryListScreen(
     onNavigateToRecoveryDetail: (String) -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val pagingState by viewModel.filteredRecoveryBackupsPagingState.collectAsState()
     val errorMessage by viewModel.backupsError.collectAsState()
     val searchQuery by viewModel.recoverySearchQuery.collectAsState()
@@ -61,8 +65,16 @@ fun DataRecoveryListScreen(
             title = "Data Recovery",
             onClose = onNavigateBack,
             trailingContent = {
+                // Export recovery restore points from API data as CSV to Downloads
                 OutlinedButton(
-                    onClick = { /* Export action */ },
+                    onClick = {
+                        exportAnyDataToCsvDownloads(
+                            context = context,
+                            coroutineScope = coroutineScope,
+                            fileNamePrefix = "Data_Recovery",
+                            items = pagingState.items
+                        )
+                    },
                     shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
                     border = ButtonDefaults.outlinedButtonBorder.copy(brush = SolidColor(sectionBorder)),

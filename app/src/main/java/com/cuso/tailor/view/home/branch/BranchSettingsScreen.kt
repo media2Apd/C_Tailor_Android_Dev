@@ -131,7 +131,7 @@ fun BranchSettingsScreen(
                 branchViewModel.resetCreateState()
                 if (state.message.contains("limit", true) || state.message.contains("exceed", true)) {
                     showPlanLimitDialog = true
-                } else {
+                } else if (!state.message.equals("Forbidden", ignoreCase = true) && state.message.isNotBlank()) {
                     DynamicIslandManager.showError(state.message)
                 }
             }
@@ -153,7 +153,9 @@ fun BranchSettingsScreen(
             }
             is UpdateBranchUiState.Error -> {
                 branchViewModel.resetUpdateState()
-                DynamicIslandManager.showError(state.message)
+                if (!state.message.equals("Forbidden", ignoreCase = true) && state.message.isNotBlank()) {
+                    DynamicIslandManager.showError(state.message)
+                }
             }
             else -> Unit
         }
@@ -199,7 +201,6 @@ fun BranchSettingsScreen(
                                 accentColor = BluePrimary
                             )
                         }
-                        HorizontalDivider(color = title_border)
 
                         Box(
                             modifier = Modifier
@@ -207,11 +208,17 @@ fun BranchSettingsScreen(
                                 .weight(1f)
                         ) {
                             if (uiState is BranchUiState.Error) {
+                                val rawMsg = (uiState as BranchUiState.Error).message
+                                val displayMsg = when {
+                                    rawMsg.equals("Forbidden", ignoreCase = true) ->
+                                        "You do not have permission to access branch management."
+                                    rawMsg.isBlank() ->
+                                        "Something went wrong. Please check your connection and try again."
+                                    else -> rawMsg
+                                }
                                 AppErrorState(
                                     title = "Failed to load branches",
-                                    message = (uiState as BranchUiState.Error).message.ifBlank {
-                                        "Something went wrong. Please check your connection and try again."
-                                    },
+                                    message = displayMsg,
                                     onRetry = { branchViewModel.refresh() }
                                 )
                             } else if (!branchesPagingState.isInitialLoading && branchesPagingState.items.isEmpty()) {

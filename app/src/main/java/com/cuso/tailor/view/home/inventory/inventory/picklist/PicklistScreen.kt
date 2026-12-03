@@ -66,8 +66,6 @@ fun PicklistListScreen(
                 onClose = onClose
             )
 
-            Spacer(modifier = Modifier.height(tokens.extraPadding * 0.8f))
-
             SearchFilterBar(
                 query = searchQuery,
                 onQueryChange = {
@@ -77,8 +75,6 @@ fun PicklistListScreen(
                 placeholder = "Search SO number, customer...",
                 onFilterClick = { }
             )
-
-            Spacer(modifier = Modifier.height(tokens.extraPadding * 0.8f))
 
             Box(
                 modifier = Modifier

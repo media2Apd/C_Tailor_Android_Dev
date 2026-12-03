@@ -22,7 +22,7 @@ fun SupportTicketsListScreen(
     onViewTicket: (String) -> Unit,
     viewModel: SecurityViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
+    LocalAppTokens.current
 
     // Trigger initial fetch on screen launch
     LaunchedEffect(Unit) {
@@ -95,8 +95,6 @@ fun SupportTicketsListScreen(
                     filterDrawerState.open()
                 }
             )
-
-            Spacer(Modifier.height(tokens.extraPadding * 0.6f))
 
             Box(modifier = Modifier.fillMaxSize()) {
                 PaginatedDataList(

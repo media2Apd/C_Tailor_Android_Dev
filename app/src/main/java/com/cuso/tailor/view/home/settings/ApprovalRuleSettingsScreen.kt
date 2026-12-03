@@ -158,8 +158,6 @@ fun ApprovalRulesScreen(
                             height = tokens.fieldHeight * 1.15f
                         )
 
-                        HorizontalDivider(color = title_border)
-
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()

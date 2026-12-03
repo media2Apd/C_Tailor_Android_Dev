@@ -75,8 +75,6 @@ fun ApprovalsListScreen(
                 textSecondaryColor = iconMuted
             )
 
-            HorizontalDivider(color = dividerColor, thickness = 1.dp)
-
             when {
                 errorMessage != null && approvalsPagingState.items.isEmpty() && !approvalsPagingState.isInitialLoading -> {
                     AppErrorState(

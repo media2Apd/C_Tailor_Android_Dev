@@ -15,6 +15,8 @@ import com.cuso.tailor.model.permission.PaywallModuleConfig
 import com.cuso.tailor.model.permission.PlanFeatureModuleGroup
 import com.cuso.tailor.model.permission.PlanLimitsData
 import com.cuso.tailor.model.permission.PlanLimitsResponse
+import com.cuso.tailor.repository.AccountSetupRedirectManager
+import com.cuso.tailor.repository.AccountSetupRequiredException
 import com.cuso.tailor.repository.ApiRepository
 import com.cuso.tailor.view.home.paywall.ModuleUpgradeConfig
 import com.cuso.tailor.view.home.paywall.PermissionAction
@@ -30,6 +32,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.cuso.tailor.model.permission.MyPermissionsResponse
+import com.cuso.tailor.model.permission.DisableTwoFactorResponse
+import com.cuso.tailor.model.permission.UserTwoFactorDto
+import com.cuso.tailor.model.permission.ChangeUserPasswordRequest
+import com.cuso.tailor.model.permission.ChangeUserPasswordResponse
+import com.cuso.tailor.model.permission.UpdateUserProfileRequest
+import com.cuso.tailor.model.permission.UpdateUserProfileResponse
+import com.cuso.tailor.model.permission.UserProfileData
+import com.cuso.tailor.model.permission.UserProfileResponse
+
 @HiltViewModel
 class PermissionViewModel @Inject constructor(
     private val apiRepository: ApiRepository,
@@ -60,6 +71,15 @@ class PermissionViewModel @Inject constructor(
 
     private val _planLimitsError = MutableStateFlow<String?>(null)
     val planLimitsError: StateFlow<String?> = _planLimitsError.asStateFlow()
+
+    private val _isDisablingTwoFactor = MutableStateFlow(false)
+    val isDisablingTwoFactor: StateFlow<Boolean> = _isDisablingTwoFactor.asStateFlow()
+
+    private val _isChangingPassword = MutableStateFlow(false)
+    val isChangingPassword: StateFlow<Boolean> = _isChangingPassword.asStateFlow()
+
+    private val _isUpdatingProfile = MutableStateFlow(false)
+    val isUpdatingProfile: StateFlow<Boolean> = _isUpdatingProfile.asStateFlow()
 
     init {
         loadFromCache()
@@ -188,6 +208,12 @@ class PermissionViewModel @Inject constructor(
     }
 
     private fun evaluateWorkspaceLock() {
+        // Never show Workspace Access Locked while mandatory 2FA or password setup is pending
+        if (AccountSetupRedirectManager.isSetupPending.value) {
+            _isWorkspaceLocked.value = false
+            return
+        }
+
         val moduleData = _modulePermissions.value
         val myPermData = _myPermissions.value
 
@@ -742,7 +768,9 @@ class PermissionViewModel @Inject constructor(
                             }
                         },
                         onFailure = { throwable ->
-                            _planLimitsError.value = throwable.message ?: "Failed to load plan limits"
+                            if (throwable !is AccountSetupRequiredException) {
+                                _planLimitsError.value = throwable.message ?: "Failed to load plan limits"
+                            }
                         }
                     )
                 }
@@ -894,7 +922,197 @@ class PermissionViewModel @Inject constructor(
         val isExceeded = maxLimit > 0 && used >= maxLimit
         return PlanLimitCheckResult(used = used, limit = maxLimit, isExceeded = isExceeded)
     }
+
+    private val _profile = MutableStateFlow<UserProfileData?>(null)
+    val profile: StateFlow<UserProfileData?> = _profile.asStateFlow()
+
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    // Fetch current user profile, organization details, and 2FA status
+    fun fetchUserProfile() {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _errorMessage.value = null
+            try {
+                apiRepository.request<UserProfileResponse> {
+                    get("/api/user/settings/profile")
+                }.fold(
+                    onSuccess = { response ->
+                        if (response.success && response.data != null) {
+                            _profile.value = response.data
+                        } else {
+                            _errorMessage.value = response.message ?: "Failed to load profile"
+                        }
+                    },
+                    onFailure = { throwable ->
+                        _errorMessage.value = throwable.message ?: "Failed to load profile"
+                    }
+                )
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Unable to load profile"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    // Update editable profile fields via PUT /api/user/settings/profile
+    fun updateUserProfile(
+        firstName: String,
+        lastName: String,
+        mobile: String,
+        onSuccess: (String) -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _isUpdatingProfile.value = true
+            try {
+                val request = UpdateUserProfileRequest(
+                    firstName = firstName,
+                    lastName = lastName,
+                    mobile = mobile
+                )
+                apiRepository.request<UpdateUserProfileResponse> {
+                    put("/api/user/settings/profile", request)
+                }.fold(
+                    onSuccess = { response ->
+                        if (response.success) {
+                            val updatedData = response.data
+                            val currentProfile = _profile.value
+                            if (updatedData != null) {
+                                _profile.value = currentProfile?.copy(
+                                    firstName = updatedData.firstName,
+                                    lastName = updatedData.lastName,
+                                    email = updatedData.email.ifBlank { currentProfile.email },
+                                    mobile = updatedData.mobile
+                                ) ?: updatedData
+                            } else if (currentProfile != null) {
+                                _profile.value = currentProfile.copy(
+                                    firstName = firstName,
+                                    lastName = lastName,
+                                    mobile = mobile
+                                )
+                            }
+                            onSuccess(
+                                response.message?.takeIf { it.isNotBlank() }
+                                    ?: "Profile updated successfully"
+                            )
+                        } else {
+                            onError(
+                                response.message?.takeIf { it.isNotBlank() }
+                                    ?: "Failed to update profile"
+                            )
+                        }
+                    },
+                    onFailure = { throwable ->
+                        onError(
+                            throwable.message?.takeIf { it.isNotBlank() }
+                                ?: "Failed to update profile"
+                        )
+                    }
+                )
+            } catch (e: Exception) {
+                onError(
+                    e.message?.takeIf { it.isNotBlank() }
+                        ?: "Unable to update profile"
+                )
+            } finally {
+                _isUpdatingProfile.value = false
+            }
+        }
+    }
+
+    // Disable two-factor authentication for the current owner account
+    fun disableTwoFactor(
+        onSuccess: (String) -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _isDisablingTwoFactor.value = true
+            try {
+                apiRepository.request<DisableTwoFactorResponse> {
+                    post("/api/two-factor/disable")
+                }.fold(
+                    onSuccess = { response ->
+                        if (response.success) {
+                            val updatedEnabled = response.data?.enabled ?: false
+                            _profile.value = _profile.value?.copy(
+                                twoFA = UserTwoFactorDto(
+                                    enabled = updatedEnabled,
+                                    method = if (updatedEnabled) _profile.value?.twoFA?.method else null
+                                )
+                            )
+                            fetchUserProfile()
+                            onSuccess(response.message?.takeIf { it.isNotBlank() } ?: "Two-factor authentication disabled")
+                        } else {
+                            onError(response.message?.takeIf { it.isNotBlank() } ?: "Failed to disable two-factor authentication")
+                        }
+                    },
+                    onFailure = { throwable ->
+                        onError(throwable.message?.takeIf { it.isNotBlank() } ?: "Failed to disable two-factor authentication")
+                    }
+                )
+            } catch (e: Exception) {
+                onError(e.message?.takeIf { it.isNotBlank() } ?: "Unable to disable two-factor authentication")
+            } finally {
+                _isDisablingTwoFactor.value = false
+            }
+        }
+    }
+
+    // Update user password from Security settings and notify caller to log out
+    fun changeUserPassword(
+        currentPassword: String,
+        newPassword: String,
+        onSuccess: (String) -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _isChangingPassword.value = true
+            try {
+                val request = ChangeUserPasswordRequest(
+                    currentPassword = currentPassword,
+                    newPassword = newPassword
+                )
+                apiRepository.request<ChangeUserPasswordResponse> {
+                    post("/api/user/settings/change-password", request)
+                }.fold(
+                    onSuccess = { response ->
+                        if (response.success) {
+                            onSuccess(
+                                response.message?.takeIf { it.isNotBlank() }
+                                    ?: "Password changed successfully"
+                            )
+                        } else {
+                            onError(
+                                response.message?.takeIf { it.isNotBlank() }
+                                    ?: "Failed to change password"
+                            )
+                        }
+                    },
+                    onFailure = { throwable ->
+                        onError(
+                            throwable.message?.takeIf { it.isNotBlank() }
+                                ?: "Failed to change password"
+                        )
+                    }
+                )
+            } catch (e: Exception) {
+                onError(
+                    e.message?.takeIf { it.isNotBlank() }
+                        ?: "Unable to change password"
+                )
+            } finally {
+                _isChangingPassword.value = false
+            }
+        }
+    }
 }
+
 
 data class PlanLimitCheckResult(
     val used: Int,

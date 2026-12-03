@@ -33,7 +33,7 @@ import com.cuso.tailor.model.hr.OrgMemberDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.view.composable.FormDropdown
 import com.cuso.tailor.view.composable.FormLabel
-import com.cuso.tailor.view.composable.PageLoader
+import com.cuso.tailor.view.composable.OrganizationStructureSkeleton
 import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.HrViewModel
 
@@ -78,11 +78,8 @@ fun OrganizationStructureScreen(
         }
     ) { paddingValues ->
         if (isLoading) {
-            PageLoader(
-                modifier = Modifier.padding(paddingValues),
-                label = "Loading Organization Structure",
-                messages = listOf("Fetching members", "Checking Teams", "Almost done"),
-                fullScreen = true
+            OrganizationStructureSkeleton(
+                modifier = Modifier.padding(paddingValues)
             )
         } else {
             LazyColumn(

@@ -124,8 +124,6 @@ fun OpportunitiesListScreen(
                             onFilterClick = { filterDrawerState.open() }
                         )
 
-
-
                         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                             when (val state = uiState) {
                                 is OpportunitiesUiState.Loading -> {

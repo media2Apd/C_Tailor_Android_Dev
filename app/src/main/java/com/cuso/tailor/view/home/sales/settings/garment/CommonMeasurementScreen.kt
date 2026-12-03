@@ -1,4 +1,4 @@
-@file:Suppress("UNUSED_PARAMETER", "AssignedValueIsNeverRead", "DEPRECATION", "unusedVariable")
+@file:Suppress("UNUSED_PARAMETER", "AssignedValueIsNeverRead", "VariableNeverRead", "DEPRECATION", "unusedVariable")
 
 package com.cuso.tailor.view.home.sales.settings.garment
 
@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -247,7 +248,7 @@ fun CommonMeasurementsScreen(
                                 ) { _, fieldEntry ->
                                     val fieldDetail = fieldEntry.fieldDetail
                                     val fieldName = fieldDetail?.displayName ?: fieldDetail?.name ?: "Field ${fieldEntry.displayOrder}"
-                                    val inputType = fieldDetail?.inputType ?: "Number"
+                                    val inputType = fieldDetail?.inputType ?: ""
                                     val unitText = if (!fieldDetail?.unit.isNullOrBlank()) " · ${fieldDetail.unit}" else ""
 
                                     Column {
@@ -276,21 +277,35 @@ fun CommonMeasurementsScreen(
 
                                             // Field Info Column
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
                                                     Text(
                                                         text = fieldName,
-                                                        fontSize = 14.sp,
+                                                        fontSize = tokens.bodyMedium,
                                                         fontWeight = FontWeight.Medium,
-                                                        color = title_color
+                                                        color = title_color,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f, fill = false)
                                                     )
-                                                    Spacer(Modifier.width(8.dp))
+
                                                     if (fieldEntry.isRequired) {
                                                         Box(
                                                             modifier = Modifier
-                                                                .background(Color(0xFFFFEBEB), RoundedCornerShape(4.dp))
+                                                                .background(redBg, RoundedCornerShape(4.dp))
                                                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                                                         ) {
-                                                            Text("REQUIRED", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = redText)
+                                                            Text(
+                                                                text = "Required",
+                                                                fontSize = tokens.label,
+                                                                fontWeight = FontWeight.Medium,
+                                                                color = redText,
+                                                                maxLines = 1,
+                                                                softWrap = false
+                                                            )
                                                         }
                                                     } else {
                                                         Box(
@@ -298,17 +313,28 @@ fun CommonMeasurementsScreen(
                                                                 .background(grey_border, RoundedCornerShape(4.dp))
                                                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                                                         ) {
-                                                            Text("OPTIONAL", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = headerGrey)
+                                                            Text(
+                                                                text = "Optional",
+                                                                fontSize = tokens.label,
+                                                                fontWeight = FontWeight.Medium,
+                                                                color = headerGrey,
+                                                                maxLines = 1,
+                                                                softWrap = false
+                                                            )
                                                         }
                                                     }
                                                 }
                                                 Spacer(Modifier.height(2.dp))
                                                 Text(
                                                     text = "$inputType$unitText",
-                                                    fontSize = 12.sp,
-                                                    color = iconMuted
+                                                    fontSize = tokens.bodySmall,
+                                                    color = iconMuted,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
+
+                                            Spacer(Modifier.width(8.dp))
 
                                             // Active Badge
                                             Box(
@@ -316,7 +342,7 @@ fun CommonMeasurementsScreen(
                                                     .background(Color(0xFFE6F7ED), RoundedCornerShape(4.dp))
                                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                                             ) {
-                                                Text("ACTIVE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
+                                                Text("Active", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
                                             }
 
                                             // More Options Menu
@@ -399,9 +425,12 @@ fun CommonMeasurementsScreen(
 
             // Delete Confirmation Dialog
             fieldToDelete?.let { field ->
-                DeleteMeasurementFieldDialog(
+                val fieldDisplayName = field.fieldDetail?.displayName ?: field.fieldDetail?.name ?: "this measurement field"
+                DeleteModel(
+                    title = "Delete Measurement Field",
+                    message = "You're going to delete \"$fieldDisplayName\".\nAre you sure?",
                     onDismiss = { fieldToDelete = null },
-                    onConfirmDelete = {
+                    onDelete = {
                         activeMeasurementFields.removeAll {
                             it.id == field.id || (it.fieldDetail?.id != null && it.fieldDetail.id == field.fieldDetail?.id)
                         }

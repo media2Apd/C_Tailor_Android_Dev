@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.it.AssetMetricsDto
@@ -241,40 +242,77 @@ fun ItAssetListScreen(
                             )
                         ),
                         content = {
-                            Row(
+                            // Stack Assigned To, Lifecycle, and Registered On rows vertically
+                            Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(tokens.screenPadding / 3)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                // Assigned To row
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
                                         text = "ASSIGNED TO :",
                                         fontSize = tokens.caption,
                                         fontWeight = FontWeight.Medium,
                                         color = mutedText
                                     )
-                                    Spacer(Modifier.width(tokens.screenPadding / 4))
+                                    Spacer(Modifier.width(tokens.screenPadding / 2))
                                     Text(
                                         text = asset.assignedTo ?: "Unassigned",
                                         fontSize = tokens.caption,
                                         fontWeight = FontWeight.Normal,
-                                        color = TextPrimary
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
 
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                // Lifecycle row
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
                                         text = "LIFECYCLE :",
                                         fontSize = tokens.caption,
                                         fontWeight = FontWeight.Medium,
                                         color = mutedText
                                     )
-                                    Spacer(Modifier.width(tokens.screenPadding / 4))
+                                    Spacer(Modifier.width(tokens.screenPadding / 2))
                                     Text(
                                         text = asset.lifecycle ?: "--",
                                         fontSize = tokens.caption,
                                         fontWeight = FontWeight.Normal,
-                                        color = TextSecondary
+                                        color = TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                // Registered On row (update property name if DTO uses createdAt / registeredDate)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "REGISTERED ON :",
+                                        fontSize = tokens.caption,
+                                        fontWeight = FontWeight.Medium,
+                                        color = mutedText
+                                    )
+                                    Spacer(Modifier.width(tokens.screenPadding / 2))
+                                    Text(
+                                        text = asset.registeredOn ?: asset.createdAt ?: "--",
+                                        fontSize = tokens.caption,
+                                        fontWeight = FontWeight.Normal,
+                                        color = TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }

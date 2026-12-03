@@ -84,12 +84,14 @@ data class LeadOverdueFollowupItemDto(
     @SerializedName("leadCode") val leadCode: String = "",
     @SerializedName("fullName") val fullName: String = "",
     @SerializedName("mobileNumber") val mobileNumber: String = "",
-    @SerializedName("leadStatus") val leadStatus: String = "",
-    @SerializedName("priorityLevel") val priorityLevel: String = "",
     @SerializedName("leadSource") val leadSource: String = "",
     @SerializedName("enquiryType") val enquiryType: String = "",
+    @SerializedName("priorityLevel") val priorityLevel: String = "",
+    @SerializedName("leadStatus") val leadStatus: String = "",
     @SerializedName("nextFollowUpDate") val nextFollowUpDate: String? = null,
+    @SerializedName("nextFollowUpTime") val nextFollowUpTime: String? = null,
     @SerializedName("daysOverdue") val daysOverdue: Int = 0,
+    @SerializedName("preferredContactMethod") val preferredContactMethod: String = "",
     @SerializedName("salesperson") val salesperson: String = "",
     @SerializedName("branch") val branch: String = ""
 )
@@ -109,14 +111,19 @@ data class LeadFollowupActivityResponse(
 
 data class LeadFollowupActivityItemDto(
     @SerializedName("_id") val id: String = "",
+    @SerializedName("leadId") val leadId: String = "",
     @SerializedName("leadCode") val leadCode: String = "",
     @SerializedName("fullName") val fullName: String = "",
-    @SerializedName("activityType") val activityType: String = "",
-    @SerializedName("channel") val channel: String = "",
-    @SerializedName("outcome") val outcome: String = "",
-    @SerializedName("notes") val notes: String = "",
-    @SerializedName("leadStatus") val leadStatus: String = "",
-    @SerializedName("salesperson") val salesperson: String = "",
+    @SerializedName("mobileNumber") val mobileNumber: String = "",
+    @SerializedName("leadSource") val leadSource: String = "",
+    @SerializedName("followUpType") val followUpType: String = "",
+    @SerializedName("status") val status: String = "",
+    @SerializedName("remarks") val remarks: String = "",
+    @SerializedName("followUpDate") val followUpDate: String? = null,
+    @SerializedName("followUpTime") val followUpTime: String? = null,
+    @SerializedName("nextFollowUpDate") val nextFollowUpDate: String? = null,
+    @SerializedName("nextFollowUpTime") val nextFollowUpTime: String? = null,
+    @SerializedName("loggedBy") val loggedBy: String = "",
     @SerializedName("createdAt") val createdAt: String? = null
 )
 
@@ -337,10 +344,11 @@ data class CustomerDormantWinbackItemDto(
     @SerializedName("fullName") val fullName: String = "",
     @SerializedName("mobileNumber") val mobileNumber: String = "",
     @SerializedName("customerLevel") val customerLevel: String = "",
-    @SerializedName("lastOrderDate") val lastOrderDate: String? = null,
-    @SerializedName("daysInactive") val daysInactive: Int = 0,
+    @SerializedName("preferredContactMethod") val preferredContactMethod: String = "",
+    @SerializedName("lifetimeOrdersCount") val lifetimeOrdersCount: Int = 0,
     @SerializedName("lifetimeSpend") val lifetimeSpend: Double = 0.0,
-    @SerializedName("totalOrdersCount") val totalOrdersCount: Int = 0
+    @SerializedName("lastOrderDate") val lastOrderDate: String? = null,
+    @SerializedName("daysInactive") val daysInactive: String = ""
 )
 
 data class CustomerDormantWinbackSummaryDto(
@@ -396,9 +404,8 @@ data class MeasurementStaleAuditItemDto(
     @SerializedName("mobileNumber") val mobileNumber: String = "",
     @SerializedName("garmentName") val garmentName: String = "",
     @SerializedName("categoryName") val categoryName: String = "",
-    @SerializedName("measuredAt") val measuredAt: String? = null,
-    @SerializedName("monthsSinceMeasured") val monthsSinceMeasured: Int = 0,
-    @SerializedName("status") val status: String = ""
+    @SerializedName("lastMeasuredAt") val lastMeasuredAt: String? = null,
+    @SerializedName("monthsElapsed") val monthsElapsed: Int = 0
 )
 
 data class MeasurementStaleAuditSummaryDto(
@@ -577,14 +584,16 @@ data class QuotationDiscountLeakageResponse(
 data class QuotationDiscountLeakageItemDto(
     @SerializedName("_id") val id: String = "",
     @SerializedName("quotationCode") val quotationCode: String = "",
+    @SerializedName("quotationDate") val quotationDate: String? = null,
     @SerializedName("clientName") val clientName: String = "",
     @SerializedName("subtotal") val subtotal: Double = 0.0,
     @SerializedName("totalDiscount") val totalDiscount: Double = 0.0,
-    @SerializedName("grandTotal") val grandTotal: Double = 0.0,
     @SerializedName("discountPercentage") val discountPercentage: String = "0%",
+    @SerializedName("grandTotal") val grandTotal: Double = 0.0,
+    @SerializedName("currency") val currency: String = "INR",
     @SerializedName("approvalStatus") val approvalStatus: String = "",
-    @SerializedName("salesperson") val salesperson: String = "",
-    @SerializedName("quotationDate") val quotationDate: String? = null
+    @SerializedName("status") val status: String = "",
+    @SerializedName("salesperson") val salesperson: String = ""
 )
 
 data class QuotationDiscountLeakageSummaryDto(
@@ -606,11 +615,13 @@ data class QuotationExpiringAuditResponse(
 data class QuotationExpiringAuditItemDto(
     @SerializedName("_id") val id: String = "",
     @SerializedName("quotationCode") val quotationCode: String = "",
+    @SerializedName("quotationDate") val quotationDate: String? = null,
+    @SerializedName("expiryDate") val expiryDate: String? = null,
+    @SerializedName("daysRemaining") val daysRemaining: String = "",
     @SerializedName("clientName") val clientName: String = "",
     @SerializedName("clientPhone") val clientPhone: String = "",
     @SerializedName("grandTotal") val grandTotal: Double = 0.0,
-    @SerializedName("expiryDate") val expiryDate: String? = null,
-    @SerializedName("daysRemaining") val daysRemaining: Int = 0,
+    @SerializedName("currency") val currency: String = "INR",
     @SerializedName("status") val status: String = "",
     @SerializedName("salesperson") val salesperson: String = ""
 )

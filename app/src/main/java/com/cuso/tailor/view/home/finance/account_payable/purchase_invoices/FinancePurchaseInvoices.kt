@@ -36,7 +36,6 @@ import com.cuso.tailor.R
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.blackTitle
 import com.cuso.tailor.ui.theme.redText
-import com.cuso.tailor.ui.theme.title_border
 
 import com.cuso.tailor.utils.formatCurrency
 
@@ -141,8 +140,6 @@ fun PurchaseInvoiceScreen(
            TitleBar(title = "All Invoices", onClose = onClose)
         }
 
-        // Breadcrumb
-
         SearchFilterBar(
             query = searchQuery,
             onQueryChange = { searchQuery = it },
@@ -152,7 +149,6 @@ fun PurchaseInvoiceScreen(
             textSecondaryColor = TextSecondary,
             onFilterClick = { /* filter drawer not wired in static version */ }
         )
-        HorizontalDivider(color = title_border)
 
         // Body — static list, no loading/error states needed
         Box(modifier = Modifier.fillMaxSize()) {

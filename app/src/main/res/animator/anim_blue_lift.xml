@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
-    android:duration="260"
-    android:interpolator="@android:anim/accelerate_decelerate_interpolator"
-    android:propertyName="translateY"
+    android:duration="2800"
     android:repeatCount="infinite"
-    android:repeatMode="reverse"
-    android:valueFrom="130"
-    android:valueTo="116"
-    android:valueType="floatType" />
+    android:repeatMode="restart">
+    <propertyValuesHolder
+        android:propertyName="translateY"
+        android:valueType="floatType">
+        <keyframe android:fraction="0.0" android:value="130" />
+        <keyframe android:fraction="0.18" android:value="130" />
+        <keyframe android:fraction="0.27" android:value="123" android:interpolator="@anim/ease_lift_up_1" />
+        <keyframe android:fraction="0.33" android:value="123" />
+        <keyframe android:fraction="0.46" android:value="113" android:interpolator="@anim/ease_lift_up_2" />
+        <keyframe android:fraction="0.76" android:value="113" />
+        <keyframe android:fraction="0.98" android:value="130" android:interpolator="@anim/ease_lift_down" />
+        <keyframe android:fraction="1.0" android:value="130" />
+    </propertyValuesHolder>
+</objectAnimator>

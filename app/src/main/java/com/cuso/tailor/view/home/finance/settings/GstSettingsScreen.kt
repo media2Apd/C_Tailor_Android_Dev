@@ -177,6 +177,12 @@ fun GstSettingsOverviewScreen(
                             onFilterClick = {}
                         )
                     }
+                    // Initial Loading Indicator
+                    if (isLoading && taxRegistrations.isEmpty()) {
+                        item {
+                            ListSkeleton()
+                        }
+                    }
 
                     // Metric Cards
                     item {
@@ -233,12 +239,7 @@ fun GstSettingsOverviewScreen(
                         }
                     }
 
-                    // Initial Loading Indicator
-                    if (isLoading && taxRegistrations.isEmpty()) {
-                        item {
-                            ListSkeleton()
-                        }
-                    }
+
 
                     // Error Message Card
                     if (errorMessage != null && taxRegistrations.isEmpty()) {

@@ -134,8 +134,6 @@ fun OpportunityPipelineScreen(
                             onFilterClick = { filterDrawerState.open() }
                         )
 
-                        Spacer(Modifier.height(tokens.extraPadding * 0.6f))
-
                         when (uiState) {
                             is OpportunitiesUiState.Loading -> {
                                 ListSkeleton()

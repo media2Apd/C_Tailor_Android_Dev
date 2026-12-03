@@ -155,14 +155,18 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.core.net.toUri
-import com.cuso.tailor.BuildConfig
 import com.cuso.tailor.ui.theme.TextPrimary
 import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
 import com.cuso.tailor.ui.theme.redBg
+import com.cuso.tailor.repository.AccountSetupRedirectManager
 import com.cuso.tailor.utils.CusoFirebaseMessagingService
+import android.content.Context
 import com.cuso.tailor.view.composable.DataCardProgressBar
+import com.cuso.tailor.view.home.subscriptions.TrialExpiredBlockScreen
+import com.cuso.tailor.view.home.subscriptions.formatTrialEndDate
+import kotlinx.coroutines.delay
 import com.cuso.tailor.view.home.search.GlobalSearchScreen
 import com.cuso.tailor.view.home.topBarEvents.BusinessAgendaScreen
 import com.cuso.tailor.view.home.topBarEvents.NotificationsScreen
@@ -178,6 +182,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.launch
+import androidx.core.content.edit
+
 // EntryPoint to access Room AppDatabase
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -1054,6 +1060,8 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "reports_sec_api_integrations",
             "reports_it_assets",
             "reports_it_service_desk",
+            "reports_it_integration_sync",
+            "reports_it_system_backup",
             "reports_it",
             "reports_security",
             "reports_legal",
@@ -1245,28 +1253,36 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
         }
     }
 
-    LaunchedEffect(token, userEntity) {
-        if (token.isNotEmpty()) {
-            // Fetch live subscription limits and trial status from /api/plans/limits
-            permissionViewModel.fetchPlanLimitsAndModules()
-            profileViewModel.loadOrganization(token)
-            topbarEventViewModel.fetchNotifications()
-            topbarEventViewModel.fetchBusinessAgenda()
+    val isAccountSetupPending by AccountSetupRedirectManager.isSetupPending.collectAsStateWithLifecycle()
 
-            // Connect real-time Socket using BuildConfig.BASE_URL (trimmed to avoid double slashes)
-            topbarEventViewModel.startRealtimeSync(
-                baseUrl = BuildConfig.BASE_URL.trimEnd('/'),
-                accessToken = token,
-                memberId = userEntity?.memberId.orEmpty(),
-                organizationId = userEntity?.organizationId.orEmpty()
-            )
+    // Commented out extra initial startup APIs so only HomeDashboardScreen data loads on launch
+    // LaunchedEffect(isAccountSetupPending) {
+    //     if (!isAccountSetupPending) {
+    //         permissionViewModel.fetchPlanLimitsAndModules(forceRefreshModules = false)
+    //     }
+    // }
 
-//            // Fetch Firebase device token and register it with backend for background/offline push notifications
-//            FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmToken ->
-//                topbarEventViewModel.syncFcmTokenToServer(fcmToken)
-//            }
-        }
-    }
+    // LaunchedEffect(token, userEntity, isAccountSetupPending) {
+    //     // Trigger post-login APIs only after a complete authenticated user session is persisted
+    //     if (token.isNotEmpty() && userEntity != null && !isAccountSetupPending) {
+    //         profileViewModel.loadOrganization(token)
+    //         topbarEventViewModel.fetchNotifications()
+    //         topbarEventViewModel.fetchBusinessAgenda()
+    //
+    //         // Connect real-time Socket using BuildConfig.BASE_URL (trimmed to avoid double slashes)
+    //         topbarEventViewModel.startRealtimeSync(
+    //             baseUrl = BuildConfig.BASE_URL.trimEnd('/'),
+    //             accessToken = token,
+    //             memberId = userEntity?.memberId.orEmpty(),
+    //             organizationId = userEntity?.organizationId.orEmpty()
+    //         )
+    //
+    //         // Fetch Firebase device token and register it with backend for background/offline push notifications
+    //         FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmToken ->
+    //             topbarEventViewModel.syncFcmTokenToServer(fcmToken)
+    //         }
+    //     }
+    // }
 
     LaunchedEffect(editOverviewState) {
         if (editOrderId == null) return@LaunchedEffect
@@ -1490,10 +1506,196 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
 //            }
 //        )
 //    }
+
+    // Persist subscription lock state locally so reopening the app enforces access immediately
+    val trialPrefs = remember(context) {
+        context.getSharedPreferences("cuso_trial_cache", Context.MODE_PRIVATE)
+    }
+    val currentUserId = userEntity?.userId.orEmpty()
+
+    // Determine whether the signed-in user has Owner/Admin privileges to manage billing
+    val isOwnerOrAdmin = remember(userEntity?.role) {
+        val roleName = userEntity?.role?.trim()?.lowercase().orEmpty()
+        roleName == "owner" || roleName == "admin" || roleName == "organization admin"
+    }
+
+    // Clear cached subscription state on logout so the next login starts clean
+    LaunchedEffect(isLoggedOut) {
+        if (isLoggedOut) {
+            trialPrefs.edit {clear()}
+        }
+    }
+
+    // Track exact endDate timestamp so active trial sessions lock immediately when expired
+    val trialEndEpochMs = remember(planLimits) {
+        parseIsoToEpochMillis(planLimits?.subscription?.endDate)
+    }
+    var hasEndDateElapsed by remember(trialEndEpochMs, planLimits) {
+        val subStatus = planLimits?.subscription?.status.orEmpty().lowercase()
+        mutableStateOf(
+            trialEndEpochMs != null &&
+                    System.currentTimeMillis() >= trialEndEpochMs &&
+                    subStatus != "active"
+        )
+    }
+
+    // Schedule exact wakeup at trial endDate while the app remains open
+    LaunchedEffect(trialEndEpochMs, planLimits) {
+        val sub = planLimits?.subscription ?: return@LaunchedEffect
+        if (sub.status.equals("active", ignoreCase = true)) {
+            hasEndDateElapsed = false
+            return@LaunchedEffect
+        }
+        if (trialEndEpochMs != null) {
+            val remainingMs = trialEndEpochMs - System.currentTimeMillis()
+            if (remainingMs > 0L) {
+                delay(remainingMs)
+            }
+            hasEndDateElapsed = true
+            permissionViewModel.fetchPlanLimitsAndModules(forceRefreshModules = true)
+        }
+    }
+
+//    // Periodic silent check in case subscription status changes on the backend while app is open
+//    LaunchedEffect(token, isAccountSetupPending) {
+//        if (token.isNotEmpty() && !isAccountSetupPending) {
+//            while (true) {
+//                delay(30_000L)
+//                permissionViewModel.fetchPlanLimitsAndModules(forceRefreshModules = false)
+//            }
+//        }
+//    }
+
+    // Keep local cache synced with the latest subscription status from API
+    LaunchedEffect(planLimits, currentUserId, hasEndDateElapsed) {
+        val sub = planLimits?.subscription ?: return@LaunchedEffect
+        val subStatus = sub.status.orEmpty().lowercase()
+        val trial = sub.trial
+        val isTrialTimeExpired = hasEndDateElapsed || (trial?.isExpired == true) || subStatus == "expired"
+        val isPlanActive = subStatus == "active" || (subStatus == "trialing" && !isTrialTimeExpired)
+        val isLockedNow = !isPlanActive
+        val cachedEndLabel = trial?.trialEndsFormatted?.takeIf { it.isNotBlank() }
+            ?: formatTrialEndDate(sub.endDate)
+
+        trialPrefs.edit {
+            putString("userId", currentUserId)
+                .putBoolean("isExpired", isLockedNow)
+                .putString("endLabel", cachedEndLabel)
+                .putLong("endEpochMs", trialEndEpochMs ?: -1L)
+                .putBoolean("isPaidActive", isPlanActive)
+        }
+    }
+
+    // Instant cached check while network call is in flight
+    val cachedExpiredBlock = remember(planLimits, currentUserId) {
+        if (planLimits != null) {
+            false
+        } else {
+            val cachedUser = trialPrefs.getString("userId", "").orEmpty()
+            val matchesUser = currentUserId.isBlank() || cachedUser == currentUserId
+            val isPlanActive = trialPrefs.getBoolean("isPaidActive", false)
+            val cachedLocked = trialPrefs.getBoolean("isExpired", false)
+            val cachedEndEpoch = trialPrefs.getLong("endEpochMs", -1L)
+            val elapsedFromCache = !isPlanActive && cachedEndEpoch > 0L && System.currentTimeMillis() >= cachedEndEpoch
+            matchesUser && !isPlanActive && (cachedLocked || elapsedFromCache)
+        }
+    }
+
+    // Evaluate SubscriptionGuard conditions: show guard only when subscription is inactive or trial expired
+    val shouldShowSubscriptionGuard = remember(
+        planLimits,
+        isAccountSetupPending,
+        isLoggedOut,
+        token,
+        hasEndDateElapsed,
+        cachedExpiredBlock
+    ) {
+        if (isAccountSetupPending || isLoggedOut || token.isEmpty()) return@remember false
+        val sub = planLimits?.subscription
+        if (sub == null) {
+            cachedExpiredBlock
+        } else {
+            val subStatus = sub.status.orEmpty().lowercase()
+            val trial = sub.trial
+            val isTrialTimeExpired = hasEndDateElapsed || (trial?.isExpired == true) || subStatus == "expired"
+            val isPlanActive = subStatus == "active" || (subStatus == "trialing" && !isTrialTimeExpired)
+            !isPlanActive
+        }
+    }
+
+//    // Refresh subscription status whenever app returns to foreground (e.g. after browser payment)
+//    val lifecycleOwner = LocalLifecycleOwner.current
+//    DisposableEffect(lifecycleOwner, token, isAccountSetupPending) {
+//        val observer = LifecycleEventObserver { _, event ->
+//            if (event == Lifecycle.Event.ON_RESUME && token.isNotEmpty() && !isAccountSetupPending) {
+//                permissionViewModel.fetchPlanLimitsAndModules(forceRefreshModules = false)
+//            }
+//        }
+//        lifecycleOwner.lifecycle.addObserver(observer)
+//        onDispose {
+//            lifecycleOwner.lifecycle.removeObserver(observer)
+//        }
+//    }
+
+    if (shouldShowSubscriptionGuard) {
+        val sub = planLimits?.subscription
+        val subStatus = sub?.status.orEmpty().lowercase()
+        val trial = sub?.trial
+
+        // Check manual offline/bank payment pending verification state
+        val isManualPending = sub?.gatewayUsed.equals("manual", ignoreCase = true) &&
+                (subStatus == "pending" || subStatus == "unpaid")
+
+        // Check whether the lock is specifically due to an ended free trial
+        val isTrialExpiredState = !isManualPending && (
+                hasEndDateElapsed ||
+                        (trial != null && (trial.isExpired || (trial.isTrial && subStatus != "trialing"))) ||
+                        subStatus == "expired"
+                )
+
+        // Check whether auto-pay failed at the end of the trial
+        val isAutoPayFailed = isTrialExpiredState && (subStatus == "halted" || subStatus == "past_due")
+
+        val trialEndLabel = trial?.trialEndsFormatted
+            ?.takeIf { it.isNotBlank() }
+            ?: sub?.endDate?.let { formatTrialEndDate(it) }
+            ?: trialPrefs.getString("endLabel", "").orEmpty()
+
+        CompositionLocalProvider(LocalAppTokens provides tokens) {
+            TrialExpiredBlockScreen(
+                trialEndedDate = trialEndLabel,
+                isOwnerOrAdmin = isOwnerOrAdmin,
+                isTrialExpired = isTrialExpiredState,
+                isManualPending = isManualPending,
+                isAutoPayFailed = isAutoPayFailed,
+                onChoosePlanClick = {
+                    val targetPortal = portalName.trim()
+                    val pricingUrl = if (targetPortal.isNotEmpty()) {
+                        "http://tailor.cuso.in/$targetPortal/home/settings/pricing"
+                    } else {
+                        "http://tailor.cuso.in/home/settings/pricing"
+                    }
+                    val browserIntent = Intent(Intent.ACTION_VIEW, pricingUrl.toUri()).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(browserIntent)
+                },
+                onLogoutClick = {
+                    authViewModel.logout {
+                        navController.navigate("login") {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    }
+                }
+            )
+        }
+        return
+    }
+
     // ═════════════════════════════════════════════════════════════════════════
     // ── TOTAL WORKSPACE LOCK ENFORCEMENT ──
     // ═════════════════════════════════════════════════════════════════════════
-    if (isWorkspaceLocked) {
+    if (isWorkspaceLocked && !isAccountSetupPending) {
         // Blocks hardware back-press navigation
         BackHandler(enabled = true) { /* Locked */ }
 
@@ -1533,6 +1735,14 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                         TopBar(
                             hasNotification = unreadNotificationCount > 0,
                             trialInfo = trialInfo,
+                            // Navigate back to HomeDashboardScreen when clicking the TopBar logo
+                            onLogoClick = {
+                                isSalesSettingsMode = false
+                                isDrawerOpen = false
+                                if (currentScreen != "home") {
+                                    resetToHome()
+                                }
+                            },
                             onTrialClick = { showTrialDialog = true },
                             onSearchClick = { navigateTo("global_search") },
                             onCalendarClick = { navigateTo("business_agenda") },
@@ -1731,23 +1941,30 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                                     )
                                 }
 
-                                "notifications" -> {
-                                    NotificationsScreen(
-                                        viewModel = topbarEventViewModel,
-                                        onNotificationNavigate = { notification ->
-                                            // Route user to the corresponding module screen based on entityType
-                                            when (notification.entityType?.lowercase()) {
-                                                "bin" -> safeNavigate("inventory_bin_overview")
-                                                "order", "salesorder" -> safeNavigate("sales_sales_orders")
-                                                "invoice" -> safeNavigate("finance_sales_invoices")
-                                                "purchasebill", "bill" -> safeNavigate("finance_bills_list")
-                                                "leaverequest" -> safeNavigate("hr_leave_approval")
-                                                else -> goBack()
-                                            }
-                                        },
-                                        onBack = { goBack() }
-                                    )
-                                }
+                                    "notifications" -> {
+                                        NotificationsScreen(
+                                            viewModel = topbarEventViewModel,
+                                            onNotificationNavigate = { notification ->
+                                                val entity = notification.entityType?.lowercase().orEmpty()
+                                                val isLowStockNotification =
+                                                    entity in setOf("lowstock", "low_stock", "low-stock", "low stock", "stockalert", "stock_alert") ||
+                                                            notification.title.contains("low stock", ignoreCase = true) ||
+                                                            notification.message.contains("reorder level", ignoreCase = true)
+
+                                                // Route user to the corresponding module screen based on entityType or low-stock alert content
+                                                when {
+                                                    isLowStockNotification -> safeNavigate("inventory_low_stock_alerts")
+                                                    entity == "bin" -> safeNavigate("inventory_bin_overview")
+                                                    entity == "order" || entity == "salesorder" -> safeNavigate("sales_sales_orders")
+                                                    entity == "invoice" -> safeNavigate("finance_sales_invoices")
+                                                    entity == "purchasebill" || entity == "bill" -> safeNavigate("finance_bills_list")
+                                                    entity == "leaverequest" -> safeNavigate("hr_leave_approval")
+                                                    else -> goBack()
+                                                }
+                                            },
+                                            onBack = { goBack() }
+                                        )
+                                    }
 
                                 "business_agenda" -> {
                                     BusinessAgendaScreen(
@@ -2279,6 +2496,7 @@ fun TopBar(
     isPanelMode: Boolean = false,
     hasNotification: Boolean = false,
     trialInfo: TrialUiState? = null,
+    onLogoClick: () -> Unit = {}, // Callback to navigate back to HomeDashboardScreen
     onTrialClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
     onCalendarClick: () -> Unit = {}, // Callback for Business Agenda page
@@ -2362,7 +2580,12 @@ fun TopBar(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.height(tokens.buttonHeight * 1.25f)
+                modifier = Modifier
+                    .height(tokens.buttonHeight * 1.25f)
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { onLogoClick() }
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.cuso_tailor_logo),
@@ -3497,9 +3720,23 @@ fun TrialStatusDialog(
                                 contentDescription = null,
                                 modifier = Modifier.size(tokens.iconSize * 0.9f)
                             )
+                        }
                     }
                 }
             }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+private fun parseIsoToEpochMillis(isoString: String?): Long? {
+    if (isoString.isNullOrBlank()) return null
+    return try {
+        java.time.Instant.parse(isoString.trim()).toEpochMilli()
+    } catch (_: Exception) {
+        try {
+            java.time.OffsetDateTime.parse(isoString.trim()).toInstant().toEpochMilli()
+        } catch (_: Exception) {
+            null
         }
     }
 }

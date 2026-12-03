@@ -8,11 +8,12 @@ import com.cuso.tailor.repository.SalesRepository
 import com.cuso.tailor.utils.PagingUiState
 import com.cuso.tailor.utils.launchBusy
 import dagger.hilt.android.lifecycle.HiltViewModel
-//import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
+import org.json.JSONObject
+import retrofit2.HttpException
 
 // ── List state (getBranches) ──
 sealed class BranchUiState {
@@ -114,7 +115,7 @@ class BranchViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _uiState.value = BranchUiState.Error(e.message ?: "Something went wrong")
+                    _uiState.value = BranchUiState.Error(extractErrorMessage(e, "Something went wrong"))
                     _branchesPagingState.value = PagingUiState(isInitialLoading = false)
                 }
             )
@@ -137,7 +138,7 @@ class BranchViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _uiState.value = BranchUiState.Error(e.message ?: "Something went wrong")
+                    _uiState.value = BranchUiState.Error(extractErrorMessage(e, "Something went wrong"))
                     _branchesPagingState.value = PagingUiState(isInitialLoading = false)
                 }
             )
@@ -161,7 +162,7 @@ class BranchViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _updateState.value = UpdateBranchUiState.Error(e.message ?: "Update failed")
+                    _updateState.value = UpdateBranchUiState.Error(extractErrorMessage(e, "Update failed"))
                 }
             )
         }
@@ -198,11 +199,48 @@ class BranchViewModel @Inject constructor(
                 },
                 onFailure = { e ->
                     _createState.value = CreateBranchUiState.Error(
-                        e.message ?: "Something went wrong"
+                        extractErrorMessage(e, "Something went wrong")
                     )
                 }
             )
         }
+    }
+
+    private fun extractErrorMessage(throwable: Throwable, fallback: String): String {
+        if (throwable is HttpException) {
+            try {
+                val rawBody = throwable.response()?.errorBody()?.string()
+                if (!rawBody.isNullOrBlank()) {
+                    val json = JSONObject(rawBody)
+                    val apiMsg = json.optString("message").ifBlank { json.optString("error") }
+                    if (apiMsg.isNotBlank()) return apiMsg
+                }
+            } catch (_: Exception) {
+                // Ignore parse error and continue to fallback handling
+            }
+        }
+
+        val rawMessage = throwable.message?.trim().orEmpty()
+        if (rawMessage.isBlank()) return fallback
+
+        if (rawMessage.startsWith("{")) {
+            try {
+                val json = JSONObject(rawMessage)
+                val apiMsg = json.optString("message").ifBlank { json.optString("error") }
+                if (apiMsg.isNotBlank()) return apiMsg
+            } catch (_: Exception) {
+                // Ignore parse error
+            }
+        }
+
+        if (rawMessage.equals("Forbidden", ignoreCase = true) ||
+            rawMessage.equals("HTTP 403 Forbidden", ignoreCase = true) ||
+            rawMessage == "403"
+        ) {
+            return "You do not have permission to perform this action."
+        }
+
+        return rawMessage
     }
 
     fun resetCreateState() {

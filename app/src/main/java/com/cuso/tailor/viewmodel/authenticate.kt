@@ -29,6 +29,8 @@ import com.cuso.tailor.model.login_forgotPassword_resetPassword.OrganizationDeta
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.RegisterVerifyOtpResponse
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.ChangeTemporaryPasswordRequest
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.ChangeTemporaryPasswordResponse
+import com.cuso.tailor.model.login_forgotPassword_resetPassword.TwoFactorStatusData
+import com.cuso.tailor.model.login_forgotPassword_resetPassword.TwoFactorStatusResponse
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.VerifyTwoFARequest
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.VerifyTwoFAResponse
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.organizationSetUpRequest
@@ -59,9 +61,10 @@ import javax.inject.Inject
 
 // Authentication Endpoints
 private const val VERIFY_2FA_URL = "/api/auth/login/verify-2fa"
-private const val CHANGE_TEMP_PASSWORD_URL = "/api/auth/change-password"
+private const val CHANGE_TEMP_PASSWORD_URL = "/api/account-setup/change-password"
 private const val PERMISSIONS_ME_URL = "/api/permissions/me"
 private const val PLAN_MODULES_URL = "/api/common/plan-setups/customer/my-plan-modules"
+private const val TWO_FA_STATUS_URL = "/api/two-factor/status"
 
 sealed class UiState {
     object Idle : UiState()
@@ -76,6 +79,10 @@ sealed class UiState {
     data class MustChangePassword(
         val challengeToken: String?,
         val message: String
+    ) : UiState()
+    data class TwoFactorSetupRequired(
+        val message: String = "",
+        val status: TwoFactorStatusData? = null
     ) : UiState()
     data class WorkspaceLocked(val message: String) : UiState()
     data class LoginSuccess(
@@ -120,6 +127,9 @@ class Authenticate @Inject constructor(
 
     // Login Data State
     private val _loginData = MutableStateFlow<LoginData?>(null)
+
+    // In-memory holder for pending setup session data until password change and 2FA setup finish
+    private var pendingSetupLoginData: LoginData? = null
 
     // User State
     val user: StateFlow<UserEntity?> = loginRepository.getUserFlow()
@@ -263,12 +273,10 @@ class Authenticate @Inject constructor(
                                 }
                             )
                         }
-                        response.mustChangePassword -> {
-                            // Persist temporary session tokens only if needed for the change-password API call
-                            response.data?.let { loginData ->
-                                loginRepository.saveLoginData(loginData)
-                                loadTokens()
-                            }
+                        response.mustChangePassword || (response.data?.setup?.mustChangePassword == true) -> {
+                            // Save pending tokens for authenticated setup endpoints without calling loadTokens() or post-login APIs
+                            pendingSetupLoginData = response.data
+                            response.data?.let { loginRepository.saveLoginData(it) }
                             _accountState.value = UiState.MustChangePassword(
                                 challengeToken = response.challengeToken ?: response.data?.tokens?.sessionLoginToken,
                                 message = response.message.ifBlank {
@@ -277,7 +285,7 @@ class Authenticate @Inject constructor(
                             )
                         }
                         response.data != null -> {
-                            completeLoginSession(response.data)
+                            handlePostAuthSetupOrComplete(response.data)
                         }
                         else -> {
                             _accountState.value = UiState.Error(
@@ -306,11 +314,12 @@ class Authenticate @Inject constructor(
         _accountState.value = UiState.Loading
 
         launchBusy {
+            // Ensure pending session tokens are available for /api/account-setup/change-password
+            pendingSetupLoginData?.let { loginRepository.saveLoginData(it) }
+
             val request = ChangeTemporaryPasswordRequest(
-                temporaryPassword = temporaryPassword,
-                newPassword = newPassword,
-                confirmPassword = confirmPassword,
-                challengeToken = challengeToken
+                currentPassword = temporaryPassword,
+                newPassword = newPassword
             )
 
             val result = apiRepo.request<ChangeTemporaryPasswordResponse> {
@@ -319,9 +328,10 @@ class Authenticate @Inject constructor(
 
             result.fold(
                 onSuccess = { res ->
-                    val loginData = res.data
                     when {
                         res.workspaceLocked -> {
+                            loginRepository.clearAll()
+                            pendingSetupLoginData = null
                             _accountState.value = UiState.WorkspaceLocked(
                                 res.message.ifBlank {
                                     "Your workspace is currently locked. Please contact your administrator."
@@ -337,12 +347,38 @@ class Authenticate @Inject constructor(
                                 }
                             )
                         }
-                        res.success && loginData != null -> {
-                            completeLoginSession(loginData)
-                        }
                         res.success -> {
-                            _accountState.value = UiState.Success(
-                                res.message.ifBlank { "Password updated successfully. Please sign in." }
+                            val responseData = res.data
+                            val hasValidUser = (responseData?.user as Any?) != null
+                            val hasValidTokens = (responseData?.tokens as Any?) != null
+
+                            // Preserve existing pending user/org data when change-password omits them
+                            val mergedData = when {
+                                responseData != null -> responseData
+                                pendingSetupLoginData != null -> pendingSetupLoginData!!.copy(
+                                    tokens = pendingSetupLoginData!!.tokens,
+                                    setup = responseData?.setup ?: pendingSetupLoginData!!.setup
+                                )
+                                else -> null
+                            }
+
+                            if (mergedData != null) {
+                                pendingSetupLoginData = mergedData
+                                loginRepository.saveLoginData(mergedData)
+                            }
+
+                            val require2FAFlag =
+                                responseData?.setup?.require2FASetup
+                                    ?: pendingSetupLoginData?.setup?.require2FASetup
+                                    ?: true
+
+                            // Always call GET /api/two-factor/status right after password update succeeds
+                            checkTwoFactorStatusAndProceed(
+                                loginData = mergedData,
+                                require2FASetup = require2FAFlag,
+                                fallbackSuccessMessage = res.message.ifBlank {
+                                    "Password updated successfully. Please sign in."
+                                }
                             )
                         }
                         else -> {
@@ -398,12 +434,10 @@ class Authenticate @Inject constructor(
                                 }
                             )
                         }
-                        res.mustChangePassword -> {
-                            // Transition to Set New Password screen right after 2FA verification
-                            res.data?.let { data ->
-                                loginRepository.saveLoginData(data)
-                                loadTokens()
-                            }
+                        res.mustChangePassword || (res.data?.setup?.mustChangePassword == true) -> {
+                            // Save pending tokens for change-password API without triggering post-login APIs
+                            pendingSetupLoginData = res.data
+                            res.data?.let { loginRepository.saveLoginData(it) }
                             _accountState.value = UiState.MustChangePassword(
                                 challengeToken = res.challengeToken ?: res.data?.tokens?.sessionLoginToken,
                                 message = res.message.ifBlank {
@@ -412,7 +446,7 @@ class Authenticate @Inject constructor(
                             )
                         }
                         res.success && loginData != null -> {
-                            completeLoginSession(loginData)
+                            handlePostAuthSetupOrComplete(loginData)
                         }
                         else -> {
                             _accountState.value = UiState.Error(
@@ -427,6 +461,71 @@ class Authenticate @Inject constructor(
                     )
                 }
             )
+        }
+    }
+
+    // Hits GET /api/two-factor/status on every login or 2FA challenge before completing the session
+    private suspend fun handlePostAuthSetupOrComplete(loginData: LoginData) {
+        pendingSetupLoginData = loginData
+        loginRepository.saveLoginData(loginData)
+
+        checkTwoFactorStatusAndProceed(
+            loginData = loginData,
+            require2FASetup = loginData.setup?.require2FASetup == true,
+            fallbackSuccessMessage = "Please sign in to continue."
+        )
+    }
+
+    // Calls GET /api/two-factor/status and routes either to 2FA setup or post-login APIs
+    private suspend fun checkTwoFactorStatusAndProceed(
+        loginData: LoginData?,
+        require2FASetup: Boolean,
+        fallbackSuccessMessage: String
+    ) {
+        val statusResult = apiRepo.request<TwoFactorStatusResponse> {
+            get(TWO_FA_STATUS_URL)
+        }
+        val statusData = statusResult.getOrNull()?.data
+        val isTwoFactorEnabled = statusData?.enabled == true
+
+        if (require2FASetup && !isTwoFactorEnabled) {
+            // Show Authenticator / Email 2FA setup page and defer post-login APIs until Finish Setup
+            _accountState.value = UiState.TwoFactorSetupRequired(status = statusData)
+            return
+        }
+
+        if (loginData != null) {
+            pendingSetupLoginData = null
+            completeLoginSession(loginData)
+        } else if (tokensDao.getTokens() != null) {
+            // Tokens already exist in Room from login; proceed directly without clearing session
+            loadTokens()
+            _accountState.value = UiState.Success(fallbackSuccessMessage)
+        } else {
+            loginRepository.clearAll()
+            loadTokens()
+            _accountState.value = UiState.Success(fallbackSuccessMessage)
+        }
+    }
+
+    // Called when 2FA setup finishes (or is already enabled) to run post-login APIs and enter Home
+    fun finishAccountSetup() {
+        val data = pendingSetupLoginData
+        if (data == null) {
+            launchBusy {
+                loginRepository.clearAll()
+                loadTokens()
+                _accountState.value = UiState.Success(
+                    "Setup completed successfully. Please sign in."
+                )
+            }
+            return
+        }
+
+        _accountState.value = UiState.Loading
+        launchBusy {
+            pendingSetupLoginData = null
+            completeLoginSession(data)
         }
     }
 
@@ -741,6 +840,7 @@ class Authenticate @Inject constructor(
 
     fun logout(onLoggedOut: () -> Unit) {
         launchBusy {
+            pendingSetupLoginData = null
             loginRepository.clearAll()
             permissionDao.clearAllPermissions()
             _organization.value = null
@@ -751,6 +851,16 @@ class Authenticate @Inject constructor(
             _modulePermissions.value = null
             _accountState.value = UiState.Idle
             onLoggedOut()
+        }
+    }
+
+    // Clear any incomplete 2FA or temporary password session when returning to sign in
+    fun clearPendingAuthSession() {
+        launchBusy {
+            pendingSetupLoginData = null
+            loginRepository.clearAll()
+            _tokens.value = null
+            _accountState.value = UiState.Idle
         }
     }
 

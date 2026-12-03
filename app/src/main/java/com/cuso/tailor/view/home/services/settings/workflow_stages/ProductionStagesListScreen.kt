@@ -53,10 +53,6 @@ fun ProductionStagesListScreen(
                 onClose = onClose
             )
 
-            HorizontalDivider(color = sectionBorder, thickness = 1.dp)
-
-            Spacer(Modifier.height(8.dp))
-
             // Standard Reusable Search Bar
             SearchFilterBar(
                 query = searchQuery,
@@ -67,8 +63,6 @@ fun ProductionStagesListScreen(
                 placeholder = "Search stage name, code or work type...",
                 isSearchBarAlone = false
             )
-
-            Spacer(Modifier.height(6.dp))
 
             // Content Area
             Box(

@@ -149,13 +149,15 @@ data class MaterialConsumptionItemDto(
     val id: String = "",
     val itemName: String = "",
     val sku: String = "",
+    val materialType: String = "",
+    val typeBadge: String = "",
+    val quantity: Double = 0.0,
     val unit: String = "",
-    val consumedQuantity: Double = 0.0,
-    val valuation: Double = 0.0,
-    val materialClassification: String = "",
+    val costPrice: Double = 0.0,
+    val consumptionValue: Double = 0.0,
     val warehouse: String = "",
+    val reason: String = "",
     val handledBy: String = "",
-    val usageStream: String = "",
     val createdAt: String? = null
 )
 

@@ -88,8 +88,6 @@ fun PackagesScreen(
                 onClose = onNavigateBack
             )
 
-            Spacer(modifier = Modifier.height(tokens.extraPadding * 0.8f))
-
             SearchFilterBar(
                 query = searchQuery,
                 onQueryChange = {
@@ -104,8 +102,6 @@ fun PackagesScreen(
                 showFilterIcon = true,
                 onFilterClick = { filterDrawerState.open() }
             )
-
-            Spacer(modifier = Modifier.height(tokens.extraPadding * 0.8f))
 
             Box(
                 modifier = Modifier

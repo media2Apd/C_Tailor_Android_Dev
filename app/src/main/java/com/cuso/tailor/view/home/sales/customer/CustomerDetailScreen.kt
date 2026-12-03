@@ -6,20 +6,20 @@
     "unused_variable",
     "unused_parameter",
     "VariableNeverRead",
-    "UnusedMaterial3ScaffoldPaddingParameter", "SameParameterValue"
+    "UnusedMaterial3ScaffoldPaddingParameter",
+    "SameParameterValue"
 )
+
 package com.cuso.tailor.view.home.sales.customer
 
-import android.annotation.SuppressLint
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -34,32 +34,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.cuso.tailor.R
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
+import com.cuso.tailor.model.sales.CustomerMeasurementRecordDto
+import com.cuso.tailor.model.sales.CustomerOrderItemDto
+import com.cuso.tailor.model.sales.CustomerProfileDetailDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.*
+import com.cuso.tailor.view.home.formatIndianNumber
 import com.cuso.tailor.view.home.toIsoDate
 import com.cuso.tailor.viewmodel.CustomerCreateState
 import com.cuso.tailor.viewmodel.CustomerDetailUiState
+import com.cuso.tailor.viewmodel.CustomerFormState
 import com.cuso.tailor.viewmodel.CustomerUpdateState
 import com.cuso.tailor.viewmodel.CustomerViewModel
+import com.cuso.tailor.viewmodel.SalesViewModel
 import kotlinx.coroutines.delay
-
-private val stepLabels = listOf(
-    "Personal \nInformation",
-    "Measurements",
-    "Order & Payment",
-    "Preferences",
-    "Notes & Tags"
-)
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 private val customerSectionFieldMap = mapOf(
     "identity" to listOf("name", "gender", "dob", "type"),
@@ -73,6 +73,7 @@ fun CustomerDetailScreen(
     customerId: String = "",
     isCreateMode: Boolean = false,
     viewModel: CustomerViewModel = hiltViewModel(),
+    salesViewModel: SalesViewModel = hiltViewModel(),
     startInEditMode: Boolean = false,
     onClose: () -> Unit = { navController.popBackStack() },
     onUpdateSuccess: () -> Unit = onClose,
@@ -85,53 +86,71 @@ fun CustomerDetailScreen(
     val updateState by viewModel.updateState.collectAsState()
     val createState by viewModel.createState.collectAsState()
 
-    var currentStep by remember { mutableIntStateOf(0) }
-    var isEditMode by remember(startInEditMode) { mutableStateOf(startInEditMode || isCreateMode) }
+    // Dynamic API states from SalesViewModel
+    val customerProfile by salesViewModel.customerProfileDetail.collectAsState()
+    val isLoadingProfile by salesViewModel.isLoadingCustomerProfile.collectAsState()
+    val profileError by salesViewModel.customerProfileError.collectAsState()
+
+    val measurementsList by salesViewModel.customerMeasurements.collectAsState()
+    val isLoadingMeasurements by salesViewModel.isLoadingCustomerMeasurements.collectAsState()
+    val measurementsError by salesViewModel.customerMeasurementsError.collectAsState()
+
+    val ordersList by salesViewModel.customerOrders.collectAsState()
+    val isLoadingOrders by salesViewModel.isLoadingCustomerOrders.collectAsState()
+    val ordersError by salesViewModel.customerOrdersError.collectAsState()
+
+    val profileTabs = remember { listOf("Profile & Details", "Measurements", "Orders") }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var isEditMode by remember(startInEditMode, isCreateMode) {
+        mutableStateOf(startInEditMode || isCreateMode)
+    }
 
     var apiErrorMessage by remember { mutableStateOf<String?>(null) }
     var apiSuccessMessage by remember { mutableStateOf<String?>(null) }
     var errorField by remember { mutableStateOf<String?>(null) }
-    var errorSection by remember { mutableStateOf<String?>(null) }
 
-    val isInteractionDisabled = updateState is CustomerUpdateState.Loading ||
-            createState is CustomerCreateState.Loading ||
-            apiSuccessMessage != null
+    val isSubmitting = updateState is CustomerUpdateState.Loading ||
+            createState is CustomerCreateState.Loading
+    val isInteractionDisabled = isSubmitting || apiSuccessMessage != null
     val isFieldEditable = (isEditMode || isCreateMode) && !isInteractionDisabled
 
-    fun validateStep(step: Int): Boolean {
+    fun validateForm(): Boolean {
         if (!isFieldEditable) return true
-        return when (step) {
-            0 -> {
-                var valid = true
-                when {
-                    formState.name.isBlank() -> {
-                        errorField = "name"; apiErrorMessage = "Full Name is required"; valid = false
-                    }
-                    formState.email.isNotBlank() && !formState.email.matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) -> {
-                        errorField = "email"; apiErrorMessage = "Enter a valid email address"; valid = false
-                    }
-                    formState.mobile.isBlank() -> {
-                        errorField = "mobile"; apiErrorMessage = "Mobile Number is required"; valid = false
-                    }
-                }
-                if (!valid) {
-                    errorSection = customerSectionFieldMap.entries
-                        .firstOrNull { (_, fields) -> errorField in fields }?.key
-                } else {
-                    errorField = null
-                    errorSection = null
-                }
-                valid
+        var valid = true
+        when {
+            formState.name.isBlank() -> {
+                errorField = "name"
+                apiErrorMessage = "Full Name is required"
+                valid = false
             }
-            else -> true
+            formState.mobile.isBlank() -> {
+                errorField = "mobile"
+                apiErrorMessage = "Mobile Number is required"
+                valid = false
+            }
+            formState.email.isNotBlank() &&
+                    !formState.email.matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) -> {
+                errorField = "email"
+                apiErrorMessage = "Enter a valid email address"
+                valid = false
+            }
+            else -> {
+                errorField = null
+                apiErrorMessage = null
+            }
         }
+        return valid
     }
 
     LaunchedEffect(customerId, isCreateMode) {
         if (!isCreateMode && customerId.isNotBlank()) {
             viewModel.loadCustomerDetail(customerId)
+            salesViewModel.fetchCustomerProfileDetail(customerId)
+            salesViewModel.fetchCustomerMeasurements(customerId)
+            salesViewModel.fetchCustomerOrders(customerId)
         } else if (isCreateMode) {
             viewModel.resetFormForNewCustomer()
+            salesViewModel.clearCustomerDetailData()
         }
     }
 
@@ -139,9 +158,12 @@ fun CustomerDetailScreen(
         when (val state = updateState) {
             is CustomerUpdateState.Success -> {
                 apiSuccessMessage = "Customer updated successfully"
+                apiErrorMessage = null
                 isEditMode = false
                 errorField = null
-                errorSection = null
+                if (customerId.isNotBlank()) {
+                    salesViewModel.fetchCustomerProfileDetail(customerId)
+                }
                 delay(1200)
                 viewModel.resetUpdateState()
                 onUpdateSuccess()
@@ -150,9 +172,7 @@ fun CustomerDetailScreen(
                 viewModel.resetUpdateState()
                 apiErrorMessage = ErrorMapper.map(state.message)
                 errorField = ErrorMapper.fieldFor(state.message)
-                errorSection = customerSectionFieldMap.entries
-                    .firstOrNull { (_, fields) -> errorField in fields }?.key
-                currentStep = 0
+                selectedTab = 0
             }
             else -> {}
         }
@@ -162,6 +182,7 @@ fun CustomerDetailScreen(
         when (val state = createState) {
             is CustomerCreateState.Success -> {
                 apiSuccessMessage = "Customer created successfully"
+                apiErrorMessage = null
                 delay(1200)
                 viewModel.resetCreateState()
                 onUpdateSuccess()
@@ -169,371 +190,1565 @@ fun CustomerDetailScreen(
             is CustomerCreateState.Error -> {
                 viewModel.resetCreateState()
                 apiErrorMessage = ErrorMapper.map(state.message)
-                currentStep = 0
+                selectedTab = 0
             }
             else -> {}
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val title = when {
-                        isCreateMode -> "Create Customer"
-                        isEditMode -> "Edit Customer"
-                        else -> "View Customer"
-                    }
-                    TitleBar(title = title, onClose = onClose)
-                }
-            }
-        ) { padding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .background(Color.Transparent)
-            ) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = tokens.screenPadding)
-                ) {
-                    Spacer(Modifier.padding(top = 10.dp))
-                    OrderStatusStepper(
-                        stepLabels = stepLabels,
-                        currentStep = currentStep
+    val screenTitle = when {
+        isCreateMode -> "Create Customer"
+        isEditMode -> "Edit Customer"
+        else -> "Customer Profile"
+    }
+
+    Scaffold(
+        containerColor = Primary_background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            Column(modifier = Modifier.fillMaxWidth().background(whiteBg)) {
+                TitleBar(
+                    title = screenTitle,
+                    onClose = onClose
+                )
+
+                // Show top segmented tabs only in View / Edit mode (hidden in Create mode)
+                if (!isCreateMode) {
+                    CustomerProfileSegmentedTabs(
+                        tabs = profileTabs,
+                        selectedIndex = selectedTab,
+                        onTabSelected = { selectedTab = it }
                     )
                 }
 
-                HorizontalDivider(
-                    color = title_border,
-                    modifier = Modifier.padding(top = 10.dp)
-                )
+                HorizontalDivider(color = grey_border, thickness = 1.dp)
+            }
+        },
+        bottomBar = {
+            CustomerBottomActionBar(
+                isCreateMode = isCreateMode,
+                isEditMode = isEditMode,
+                isSubmitting = isSubmitting,
+                enabled = !isInteractionDisabled,
+                onEditClick = {
+                    isEditMode = true
+                    selectedTab = 0
+                    onRequestEdit()
+                },
+                onCancelClick = {
+                    if (isCreateMode) {
+                        onClose()
+                    } else {
+                        isEditMode = false
+                        errorField = null
+                        apiErrorMessage = null
+                    }
+                },
+                onSaveClick = {
+                    if (validateForm()) {
+                        if (isCreateMode) {
+                            viewModel.createCustomer()
+                        } else {
+                            viewModel.updateCustomer(customerId)
+                        }
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(Primary_background)
+        ) {
+            val showProfileLoading = !isCreateMode &&
+                    (detailState is CustomerDetailUiState.Loading || (isLoadingProfile && customerProfile == null))
+            val showProfileError = !isCreateMode &&
+                    detailState is CustomerDetailUiState.Error &&
+                    customerProfile == null
 
-                // Body Content
+            if (showProfileLoading) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CirculerProgressIndicatorReuse()
+                }
+            } else if (showProfileError) {
+                AppErrorState(
+                    title = "Failed to load customer profile",
+                    message = profileError ?: (detailState as CustomerDetailUiState.Error).message,
+                    onRetry = {
+                        viewModel.loadCustomerDetail(customerId)
+                        salesViewModel.fetchCustomerProfileDetail(customerId)
+                    }
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
+                    verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 1.2f)
+                ) {
+                    apiErrorMessage?.let { err ->
+                        FeedbackBanner(
+                            message = err,
+                            bgColor = redBg,
+                            textColor = redText
+                        )
+                    }
+
+                    apiSuccessMessage?.let { success ->
+                        FeedbackBanner(
+                            message = success,
+                            bgColor = greenBg,
+                            textColor = greentext
+                        )
+                    }
+
+                    if (isCreateMode || selectedTab == 0) {
+                        ProfileAndDetailsTabContent(
+                            customerProfile = if (isCreateMode) null else customerProfile,
+                            formState = formState,
+                            viewModel = viewModel,
+                            isEditable = isFieldEditable,
+                            errorField = errorField
+                        )
+                    } else if (selectedTab == 1) {
+                        CustomerMeasurementsTabContent(
+                            customerProfile = customerProfile,
+                            formState = formState,
+                            measurements = measurementsList,
+                            isLoading = isLoadingMeasurements,
+                            errorMessage = measurementsError,
+                            onRetry = { salesViewModel.fetchCustomerMeasurements(customerId) }
+                        )
+                    } else {
+                        CustomerOrdersTabContent(
+                            customerProfile = customerProfile,
+                            formState = formState,
+                            orders = ordersList,
+                            isLoading = isLoadingOrders,
+                            errorMessage = ordersError,
+                            onRetry = { salesViewModel.fetchCustomerOrders(customerId) }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(tokens.extraPadding))
+                }
+            }
+        }
+    }
+}
+
+// =========================================================================
+// TOP SEGMENTED TAB BAR (VIEW / EDIT MODE ONLY)
+// =========================================================================
+
+@Composable
+private fun CustomerProfileSegmentedTabs(
+    tabs: List<String>,
+    selectedIndex: Int,
+    onTabSelected: (Int) -> Unit
+) {
+    val tokens = LocalAppTokens.current
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding * 0.75f),
+        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
+        color = Primary_background,
+        border = BorderStroke(1.dp, sectionBorder)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEachIndexed { index, title ->
+                val isSelected = selectedIndex == index
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth()
-                        .background(Color.Transparent)
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = tokens.screenPadding)
-                        .padding(bottom = 90.dp)
+                        .height(tokens.buttonHeight * 0.88f)
+                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.55f))
+                        .background(if (isSelected) Primary else Color.Transparent)
+                        .clickable { onTabSelected(index) },
+                    contentAlignment = Alignment.Center
                 ) {
-                    when (currentStep) {
-                        0 -> PersonalInformationStep(
-                            customerId = customerId,
-                            isCreateMode = isCreateMode,
-                            detailState = detailState,
-                            formState = formState,
-                            viewModel = viewModel,
-                            isEditMode = isFieldEditable,
-                            errorField = errorField,
-                            errorSection = errorSection
-                        )
-                        1 -> MeasurementsStep(isEditMode = isFieldEditable)
-                        2 -> OrderPaymentStep()
-                        3 -> PreferencesStep()
-                        4 -> NotesTagsStep(isEditMode = isFieldEditable)
-                    }
+                    Text(
+                        text = title,
+                        fontSize = tokens.caption,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSelected) whiteBg else TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
+        }
+    }
+}
 
-            StepNavigationFab(
-                showBack = currentStep > 0 && !isInteractionDisabled,
-                onBack = { if (!isInteractionDisabled) currentStep-- },
-                backEnabled = !isInteractionDisabled,
-                trailingAction = when {
-                    isInteractionDisabled -> TrailingFabAction.Update(
-                        label = if (isCreateMode) "Create" else "Update",
-                        onClick = {},
-                        isLoading = updateState is CustomerUpdateState.Loading || createState is CustomerCreateState.Loading,
-                        enabled = false
-                    )
-                    currentStep < stepLabels.lastIndex -> TrailingFabAction.Next {
-                        if (validateStep(currentStep)) {
-                            currentStep++
-                        }
-                    }
-                    !isEditMode && !isCreateMode -> TrailingFabAction.Edit {
-                        isEditMode = true
-                        currentStep = 0
-                        onRequestEdit()
-                    }
-                    else -> TrailingFabAction.Update(
-                        label = if (isCreateMode) "Create" else "Update",
-                        onClick = {
-                            if (validateStep(0)) {
-                                if (isCreateMode) {
-                                    viewModel.createCustomer()
-                                } else {
-                                    viewModel.updateCustomer(customerId)
-                                }
-                            }
-                        },
-                        isLoading = false,
-                        enabled = true
-                    )
-                }
+// =========================================================================
+// TAB 1: PROFILE & DETAILS CONTENT (DYNAMIC FROM VIEW-ONE API)
+// =========================================================================
+
+@Composable
+private fun ProfileAndDetailsTabContent(
+    customerProfile: CustomerProfileDetailDto?,
+    formState: CustomerFormState,
+    viewModel: CustomerViewModel,
+    isEditable: Boolean,
+    errorField: String?
+) {
+    val tokens = LocalAppTokens.current
+
+    if (tokens.isTablet) {
+        Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 1.2f)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+            ) {
+                BasicCustomerInfoCard(
+                    customerProfile = customerProfile,
+                    formState = formState,
+                    viewModel = viewModel,
+                    isEditable = isEditable,
+                    errorField = errorField,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+                B2bCreditAndTaxCard(
+                    customerProfile = customerProfile,
+                    formState = formState,
+                    viewModel = viewModel,
+                    isEditable = isEditable,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+            ) {
+                BillingAddressCard(
+                    customerProfile = customerProfile,
+                    formState = formState,
+                    viewModel = viewModel,
+                    isEditable = isEditable,
+                    errorField = errorField,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+                InternalNotesCard(
+                    customerProfile = customerProfile,
+                    isEditable = isEditable,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 1.2f)) {
+            BasicCustomerInfoCard(
+                customerProfile = customerProfile,
+                formState = formState,
+                viewModel = viewModel,
+                isEditable = isEditable,
+                errorField = errorField
+            )
+            B2bCreditAndTaxCard(
+                customerProfile = customerProfile,
+                formState = formState,
+                viewModel = viewModel,
+                isEditable = isEditable
+            )
+            BillingAddressCard(
+                customerProfile = customerProfile,
+                formState = formState,
+                viewModel = viewModel,
+                isEditable = isEditable,
+                errorField = errorField
+            )
+            InternalNotesCard(
+                customerProfile = customerProfile,
+                isEditable = isEditable
             )
         }
     }
 }
 
 @Composable
-private fun PersonalInformationStep(
-    customerId: String,
-    isCreateMode: Boolean,
-    detailState: CustomerDetailUiState,
-    formState: com.cuso.tailor.viewmodel.CustomerFormState,
+private fun BasicCustomerInfoCard(
+    customerProfile: CustomerProfileDetailDto?,
+    formState: CustomerFormState,
     viewModel: CustomerViewModel,
-    isEditMode: Boolean,
-    errorField: String? = null,
-    errorSection: String? = null
+    isEditable: Boolean,
+    errorField: String?,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
 
-    if (!isCreateMode && detailState is CustomerDetailUiState.Loading) {
-        Box(Modifier.fillMaxWidth().padding(vertical = 60.dp), contentAlignment = Alignment.Center) {
-            CirculerProgressIndicatorReuse()
-        }
-        return
-    }
-
-    if (!isCreateMode && detailState is CustomerDetailUiState.Error) {
-        AppErrorState(
-            title = "Failed to load customer profile",
-            message = detailState.message,
-            onRetry = { viewModel.loadCustomerDetail(customerId) }
-        )
-        return
-    }
-
-    var expandedSection by remember { mutableStateOf("identity") }
-    LaunchedEffect(errorSection) {
-        if (errorSection != null) expandedSection = errorSection
-    }
-
     var typeExpanded by remember { mutableStateOf(false) }
     var genderExpanded by remember { mutableStateOf(false) }
-    var statusExpanded by remember { mutableStateOf(false) }
     var contactExpanded by remember { mutableStateOf(false) }
+    var branchExpanded by remember { mutableStateOf(false) }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Transparent)
-    ) {
+    var language by remember(customerProfile) {
+        mutableStateOf(customerProfile?.preferredLanguage.orEmpty())
+    }
+    var assignedBranch by remember(customerProfile) {
+        mutableStateOf(customerProfile?.branchId?.name.orEmpty())
+    }
+
+    val effectiveName = if (!isEditable && !customerProfile?.fullName.isNullOrBlank()) {
+        customerProfile.fullName
+    } else {
+        formState.name
+    }
+    val effectiveMobile = if (!isEditable && !customerProfile?.mobileNumber.isNullOrBlank()) {
+        customerProfile.mobileNumber
+    } else {
+        formState.mobile
+    }
+    val effectiveEmail = if (!isEditable && customerProfile != null) {
+        customerProfile.email.orEmpty()
+    } else {
+        formState.email
+    }
+    val effectiveType = if (!isEditable && !customerProfile?.customerType.isNullOrBlank()) {
+        customerProfile.customerType
+    } else {
+        formState.type
+    }
+    val effectiveGender = if (!isEditable && customerProfile != null) {
+        customerProfile.gender.orEmpty()
+    } else {
+        formState.gender
+    }
+    val effectiveDob = if (!isEditable && customerProfile != null) {
+        customerProfile.dateOfBirth.orEmpty()
+    } else {
+        formState.dob
+    }
+    val effectiveContactRaw = if (!isEditable && !customerProfile?.preferredContactMethod.isNullOrBlank()) {
+        customerProfile.preferredContactMethod
+    } else {
+        formState.contactMethod
+    }
+
+    val contactMethodOptions = remember {
+        listOf(
+            "Whatsapp" to "WhatsApp",
+            "Call" to "Phone Call",
+            "Email" to "Email",
+            "SMS" to "SMS"
+        )
+    }
+    val selectedContactLabel = contactMethodOptions
+        .firstOrNull { it.first.equals(effectiveContactRaw, ignoreCase = true) }
+        ?.second ?: effectiveContactRaw
+
+    CustomerSectionCard(modifier = modifier) {
+        FormLabel("Full Name", isRequired = true)
+        FormTextField(
+            value = effectiveName,
+            onValueChange = viewModel::onNameChange,
+            placeholder = "Enter full name",
+            enabled = isEditable,
+            isError = errorField == "name",
+            errorMessage = if (errorField == "name") "Full Name is required" else null
+        )
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        FormLabel("Mobile Number", isRequired = true)
+        PhoneInputField(
+            phoneValue = effectiveMobile,
+            onPhoneChange = viewModel::onMobileChange,
+            onCountryChange = {},
+            enabled = isEditable,
+            isError = errorField == "mobile"
+        )
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        FormLabel("Email Address")
+        FormTextField(
+            value = effectiveEmail,
+            onValueChange = viewModel::onEmailChange,
+            keyboardType = KeyboardType.Email,
+            placeholder = "Enter email address",
+            enabled = isEditable,
+            isError = errorField == "email",
+            errorMessage = if (errorField == "email") "Enter a valid email address" else null
+        )
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        // Customer Type and Gender Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                FormLabel("Customer Type", isRequired = true)
+                FormDropdown(
+                    value = effectiveType.replaceFirstChar { it.uppercase() }.ifEmpty { "Select an option" },
+                    expanded = typeExpanded && isEditable,
+                    onExpandChange = { if (isEditable) typeExpanded = it },
+                    options = listOf("Individual", "Corporate"),
+                    onOptionSelected = viewModel::onTypeChange,
+                    enabled = isEditable
+                )
+            }
+
+            if (effectiveType.equals("Individual", ignoreCase = true)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    FormLabel("Gender")
+                    FormDropdown(
+                        value = effectiveGender.ifEmpty { "Select an option" },
+                        expanded = genderExpanded && isEditable,
+                        onExpandChange = { if (isEditable) genderExpanded = it },
+                        options = listOf("Male", "Female", "Other"),
+                        onOptionSelected = viewModel::onGenderChange,
+                        enabled = isEditable
+                    )
+                }
+            }
+        }
+
+        if (effectiveType.equals("Individual", ignoreCase = true)) {
+            Spacer(Modifier.height(tokens.extraPadding))
+
+            FormLabel("Date of Birth")
+            val dobDisplay = effectiveDob.toDisplayDate()
+            DatePickerField(
+                value = if (dobDisplay != "—") dobDisplay else "Select Date",
+                onDateSelected = { selected ->
+                    if (isEditable) viewModel.onDobChange(selected.toIsoDate())
+                },
+                enabled = isEditable
+            )
+        }
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        // Contact Method and Language Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                FormLabel("Contact Method")
+                FormDropdown(
+                    value = selectedContactLabel.ifEmpty { "Select an option" },
+                    expanded = contactExpanded && isEditable,
+                    onExpandChange = { if (isEditable) contactExpanded = it },
+                    options = contactMethodOptions.map { it.second },
+                    onOptionSelected = { chosenLabel ->
+                        val chosenId = contactMethodOptions
+                            .firstOrNull { it.second == chosenLabel }
+                            ?.first ?: chosenLabel
+                        viewModel.onContactMethodChange(chosenId)
+                    },
+                    enabled = isEditable
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                FormLabel("Language")
+                FormTextField(
+                    value = language,
+                    onValueChange = { language = it },
+                    placeholder = "Enter language",
+                    enabled = isEditable
+                )
+            }
+        }
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        FormLabel("Assigned Branch")
+        FormDropdown(
+            value = assignedBranch.ifEmpty { "Select branch" },
+            expanded = branchExpanded && isEditable,
+            onExpandChange = { if (isEditable) branchExpanded = it },
+            options = listOfNotNull(customerProfile?.branchId?.name?.takeIf { it.isNotBlank() }).distinct(),
+            onOptionSelected = { assignedBranch = it },
+            enabled = isEditable
+        )
+    }
+}
+
+@Composable
+private fun B2bCreditAndTaxCard(
+    customerProfile: CustomerProfileDetailDto?,
+    formState: CustomerFormState,
+    viewModel: CustomerViewModel,
+    isEditable: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+
+    var levelExpanded by remember { mutableStateOf(false) }
+    var taxTypeExpanded by remember { mutableStateOf(false) }
+    var statusExpanded by remember { mutableStateOf(false) }
+
+    var customerLevel by remember(customerProfile) {
+        mutableStateOf(customerProfile?.customerLevel.orEmpty())
+    }
+    var creditLimit by remember(customerProfile) {
+        mutableStateOf(
+            customerProfile?.let { formatWholeOrDecimal(it.creditLimit) }.orEmpty()
+        )
+    }
+    var creditPeriod by remember(customerProfile) {
+        mutableStateOf(
+            customerProfile?.creditPeriodDays?.toString().orEmpty()
+        )
+    }
+    var taxIdType by remember(customerProfile) {
+        mutableStateOf(customerProfile?.taxIdType.orEmpty())
+    }
+    var taxNumber by remember(customerProfile) {
+        mutableStateOf(customerProfile?.taxId.orEmpty())
+    }
+
+    val effectiveStatus = if (!isEditable && !customerProfile?.status.isNullOrBlank()) {
+        customerProfile.status
+    } else {
+        formState.status
+    }
+
+    CustomerSectionCard(modifier = modifier) {
+        SectionCardHeader(
+            icon = Icons.Default.Tune,
+            title = "B2B CREDIT & TAX CONFIGURATION"
+        )
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        FormLabel("Customer Level")
+        FormDropdown(
+            value = customerLevel.ifEmpty { "Select level" },
+            expanded = levelExpanded && isEditable,
+            onExpandChange = { if (isEditable) levelExpanded = it },
+            options = listOf("Regular", "VIP", "Wholesale", "Corporate"),
+            onOptionSelected = { customerLevel = it },
+            enabled = isEditable
+        )
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                FormLabel("Credit Limit (${formatCurrency()})")
+                FormTextField(
+                    value = creditLimit,
+                    onValueChange = { creditLimit = it },
+                    keyboardType = KeyboardType.Number,
+                    placeholder = "0",
+                    enabled = isEditable
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                FormLabel("Credit Period (Days)")
+                FormTextField(
+                    value = creditPeriod,
+                    onValueChange = { creditPeriod = it },
+                    keyboardType = KeyboardType.Number,
+                    placeholder = "0",
+                    enabled = isEditable
+                )
+            }
+        }
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                FormLabel("Tax ID Type")
+                FormDropdown(
+                    value = taxIdType.ifEmpty { "Select type" },
+                    expanded = taxTypeExpanded && isEditable,
+                    onExpandChange = { if (isEditable) taxTypeExpanded = it },
+                    options = listOf("GSTIN", "PAN", "VAT", "None"),
+                    onOptionSelected = { taxIdType = it },
+                    enabled = isEditable
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                FormLabel("Tax / Reg. Number")
+                FormTextField(
+                    value = taxNumber,
+                    onValueChange = { taxNumber = it },
+                    placeholder = "Enter tax number",
+                    enabled = isEditable
+                )
+            }
+        }
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        FormLabel("Account Status")
+        FormDropdown(
+            value = effectiveStatus.replaceFirstChar { it.uppercase() }.ifEmpty { "Select status" },
+            expanded = statusExpanded && isEditable,
+            onExpandChange = { if (isEditable) statusExpanded = it },
+            options = listOf("Active", "Inactive"),
+            onOptionSelected = viewModel::onStatusChange,
+            enabled = isEditable
+        )
+    }
+}
+
+@Composable
+private fun BillingAddressCard(
+    customerProfile: CustomerProfileDetailDto?,
+    formState: CustomerFormState,
+    viewModel: CustomerViewModel,
+    isEditable: Boolean,
+    errorField: String?,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    val billing = customerProfile?.billingAddress
+
+    var flatNo by remember(customerProfile) { mutableStateOf(billing?.flatNo.orEmpty()) }
+    var countryExpanded by remember { mutableStateOf(false) }
+    var stateExpanded by remember { mutableStateOf(false) }
+    var selectedCountry by remember(customerProfile) {
+        mutableStateOf(billing?.countryName.orEmpty())
+    }
+    var selectedState by remember(customerProfile) {
+        val stateName = billing?.subdivisionName.orEmpty()
+        val stateCode = billing?.subdivisionCode.orEmpty()
+        val formatted = when {
+            stateName.isNotBlank() && stateCode.isNotBlank() -> "$stateName ($stateCode)"
+            stateName.isNotBlank() -> stateName
+            else -> ""
+        }
+        mutableStateOf(formatted)
+    }
+    var shippingMatchesBilling by remember(customerProfile) {
+        mutableStateOf(customerProfile?.sameAsBillingAddress ?: true)
+    }
+
+    val effectiveStreet = if (!isEditable && billing != null) billing.street.orEmpty() else formState.addressLine
+    val effectiveArea = if (!isEditable && billing != null) billing.areaZone.orEmpty() else formState.area
+    val effectiveCity = if (!isEditable && billing != null) billing.city.orEmpty() else formState.city
+    val effectivePincode = if (!isEditable && billing != null) billing.pincode.orEmpty() else formState.pincode
+
+    CustomerSectionCard(modifier = modifier) {
+        SectionCardHeader(
+            icon = Icons.Default.LocationOn,
+            title = "BILLING ADDRESS"
+        )
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                FormLabel("Flat / Door No")
+                FormTextField(
+                    value = flatNo,
+                    onValueChange = { flatNo = it },
+                    placeholder = "Enter flat / door no",
+                    enabled = isEditable
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                FormLabel("Area / Zone")
+                FormTextField(
+                    value = effectiveArea,
+                    onValueChange = viewModel::onAreaChange,
+                    placeholder = "Enter area / zone",
+                    enabled = isEditable,
+                    isError = errorField == "areaZone"
+                )
+            }
+        }
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        FormLabel("Street Address")
+        FormTextField(
+            value = effectiveStreet,
+            onValueChange = viewModel::onAddressLineChange,
+            placeholder = "Enter street address",
+            enabled = isEditable,
+            isError = errorField == "address"
+        )
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                FormLabel("City", isRequired = true)
+                FormTextField(
+                    value = effectiveCity,
+                    onValueChange = viewModel::onCityChange,
+                    placeholder = "Enter city",
+                    enabled = isEditable,
+                    isError = errorField == "city"
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                FormLabel("Pincode")
+                FormTextField(
+                    value = effectivePincode,
+                    onValueChange = viewModel::onPincodeChange,
+                    keyboardType = KeyboardType.Number,
+                    placeholder = "Enter pincode",
+                    enabled = isEditable
+                )
+            }
+        }
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        FormLabel("Country / Region")
+        FormDropdown(
+            value = selectedCountry.ifEmpty { "Select country" },
+            expanded = countryExpanded && isEditable,
+            onExpandChange = { if (isEditable) countryExpanded = it },
+            options = listOf("India", "United Arab Emirates", "United States", "United Kingdom"),
+            onOptionSelected = { selectedCountry = it },
+            enabled = isEditable
+        )
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        FormLabel("State / Province")
+        FormDropdown(
+            value = selectedState.ifEmpty { "Select state" },
+            expanded = stateExpanded && isEditable,
+            onExpandChange = { if (isEditable) stateExpanded = it },
+            options = listOfNotNull(selectedState.takeIf { it.isNotBlank() }).ifEmpty {
+                listOf("Tamil Nadu (TN)", "Karnataka (KA)", "Kerala (KL)", "Maharashtra (MH)", "Delhi (DL)")
+            },
+            onOptionSelected = { selectedState = it },
+            enabled = isEditable
+        )
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = tokens.screenPadding * 0.6f)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(light_blue_border, RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
-                    .padding(horizontal = tokens.screenPadding * 0.6f, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Default.Info,
-                    contentDescription = null,
-                    tint = BluePrimary,
-                    modifier = Modifier.size(tokens.iconSize)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = when {
-                        isCreateMode -> "Create mode — enter new customer information."
-                        isEditMode -> "Edit mode — modify customer details below."
-                        else -> "Viewing customer profile (Read-only). Tap Edit to make changes."
-                    },
-                    fontSize = tokens.bodySmall,
-                    color = BluePrimary,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        AccordionSection(
-            iconPainter = painterResource(R.drawable.ic_person),
-            title = "Customer Identity",
-            subtitle = "Basic customer information",
-            expanded = expandedSection == "identity",
-            onHeaderClick = { expandedSection = if (expandedSection == "identity") "" else "identity" }
-        ) {
-            Spacer(Modifier.height(16.dp))
-            FormLabel("Customer Type", isRequired = true)
-            FormDropdown(
-                value = formState.type.replaceFirstChar { it.uppercase() }.ifEmpty { "Select an option" },
-                expanded = typeExpanded && isEditMode,
-                onExpandChange = { if (isEditMode) typeExpanded = it },
-                options = listOf("Individual", "Corporate"),
-                onOptionSelected = { label -> viewModel.onTypeChange(label) },
-                isRequired = true,
-                enabled = isEditMode
-            )
-            Spacer(Modifier.height(12.dp))
-            FormLabel("Full Name", isRequired = true)
-            FormTextField(
-                value = formState.name,
-                onValueChange = viewModel::onNameChange,
-                placeholder = "Enter Your Name",
-                enabled = isEditMode,
-                isError = errorField == "name",
-                errorMessage = if (errorField == "name") "Please check the name" else null
-            )
-
-            // Render Gender and Date of Birth strictly for Individual customers
-            if (formState.type.equals("Individual", ignoreCase = true)) {
-                Spacer(Modifier.height(12.dp))
-                FormLabel("Gender")
-                FormDropdown(
-                    value = formState.gender.ifEmpty { "Select an option" },
-                    expanded = genderExpanded && isEditMode,
-                    onExpandChange = { if (isEditMode) genderExpanded = it },
-                    options = listOf("Male", "Female", "Other"),
-                    onOptionSelected = viewModel::onGenderChange,
-                    enabled = isEditMode
-                )
-
-                Spacer(Modifier.height(12.dp))
-                FormLabel("Date of Birth")
-                val dobDisplay = formState.dob.toDisplayDate()
-                DatePickerField(
-                    value = if (dobDisplay != "—") dobDisplay else "Select date",
-                    onDateSelected = { selected -> if (isEditMode) viewModel.onDobChange(selected.toIsoDate()) },
-                    enabled = isEditMode
-                )
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        AccordionSection(
-            iconPainter = painterResource(R.drawable.ic_date_of_birth),
-            title = "Customer Details",
-            subtitle = "Communication Preferences",
-            expanded = expandedSection == "details",
-            onHeaderClick = { expandedSection = if (expandedSection == "details") "" else "details" }
-        ) {
-            Spacer(Modifier.height(16.dp))
-
-            FormLabel("Mobile No", isRequired = true)
-            PhoneInputField(
-                phoneValue = formState.mobile,
-                onPhoneChange = viewModel::onMobileChange,
-                onCountryChange = { },
-                enabled = isEditMode,
-                isError = errorField == "mobile"
-            )
-            Spacer(Modifier.height(12.dp))
-
-            FormLabel("Email")
-            FormTextField(
-                value = formState.email,
-                onValueChange = viewModel::onEmailChange,
-                placeholder = "Enter Your email",
-                enabled = isEditMode,
-                isError = errorField == "email",
-                errorMessage = if (errorField == "email") "Please enter a valid email" else null
-            )
-            Spacer(Modifier.height(12.dp))
-            FormLabel("Status")
-            FormDropdown(
-                value = formState.status.ifEmpty { "Active" },
-                expanded = statusExpanded && isEditMode,
-                onExpandChange = { if (isEditMode) statusExpanded = it },
-                options = listOf("Active", "Inactive"),
-                onOptionSelected = viewModel::onStatusChange,
-                enabled = isEditMode
-            )
-            Spacer(Modifier.height(12.dp))
-            val contactMethodOptions = remember {
-                listOf(
-                    "Whatsapp" to "WhatsApp",
-                    "Call" to "Phone Call",
-                    "Email" to "Email",
-                    "SMS" to "SMS"
-                )
-            }
-            val selectedContactLabel = contactMethodOptions
-                .firstOrNull { it.first.equals(formState.contactMethod, ignoreCase = true) }
-                ?.second ?: formState.contactMethod
-
-            FormLabel("Preferred Contact Method")
-            FormDropdown(
-                value = selectedContactLabel.ifEmpty { "Select an option" },
-                expanded = contactExpanded && isEditMode,
-                onExpandChange = { if (isEditMode) contactExpanded = it },
-                options = contactMethodOptions.map { it.second },
-                onOptionSelected = { selectedLabel ->
-                    val selectedId = contactMethodOptions
-                        .firstOrNull { it.second == selectedLabel }
-                        ?.first ?: selectedLabel
-                    viewModel.onContactMethodChange(selectedId)
+                .clickable(enabled = isEditable) {
+                    shippingMatchesBilling = !shippingMatchesBilling
                 },
-                enabled = isEditMode
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        AccordionSection(
-            iconPainter = painterResource(R.drawable.ic_location),
-            title = "Location & Communication",
-            subtitle = "Contact details",
-            expanded = expandedSection == "location",
-            onHeaderClick = { expandedSection = if (expandedSection == "location") "" else "location" }
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Spacer(Modifier.height(16.dp))
-            FormLabel("Address")
-            FormTextField(
-                value = formState.addressLine,
-                onValueChange = viewModel::onAddressLineChange,
-                placeholder = "Enter Your address",
-                enabled = isEditMode
+            Checkbox(
+                checked = shippingMatchesBilling,
+                onCheckedChange = { if (isEditable) shippingMatchesBilling = it },
+                enabled = isEditable,
+                colors = CheckboxDefaults.colors(
+                    checkedColor = Primary,
+                    uncheckedColor = mutedText,
+                    checkmarkColor = whiteBg
+                )
             )
-            Spacer(Modifier.height(12.dp))
-
-            FormLabel("Area / Zone")
-            FormTextField(
-                value = formState.area,
-                onValueChange = viewModel::onAreaChange,
-                placeholder = "Enter Area/Zone",
-                enabled = isEditMode
-            )
-            Spacer(Modifier.height(12.dp))
-
-            FormLabel("City")
-            FormTextField(
-                value = formState.city,
-                onValueChange = viewModel::onCityChange,
-                placeholder = "Enter Your City",
-                enabled = isEditMode
-            )
-            Spacer(Modifier.height(12.dp))
-
-            FormLabel("Pincode")
-            FormTextField(
-                value = formState.pincode,
-                onValueChange = viewModel::onPincodeChange,
-                placeholder = "Enter Pincode",
-                enabled = isEditMode
+            Text(
+                text = "Shipping Address matches Billing Address",
+                fontSize = tokens.bodySmall,
+                color = TextPrimary
             )
         }
     }
 }
+
+@Composable
+private fun InternalNotesCard(
+    customerProfile: CustomerProfileDetailDto?,
+    isEditable: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    var publicNotes by remember(customerProfile) {
+        mutableStateOf(customerProfile?.customFields?.notes.orEmpty())
+    }
+    var internalNotes by remember(customerProfile) {
+        mutableStateOf(customerProfile?.customFields?.internalNotes.orEmpty())
+    }
+
+    CustomerSectionCard(modifier = modifier) {
+        SectionCardHeader(
+            icon = Icons.Default.Description,
+            title = "INTERNAL NOTES & LEDGER REMARKS"
+        )
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        FormLabel("Customer Public Notes / Terms")
+        FormTextArea(
+            value = publicNotes,
+            onValueChange = { publicNotes = it },
+            placeholder = "Enter customer terms or public notes...",
+            enabled = isEditable,
+            minLines = 3,
+            maxLines = 5
+        )
+
+        Spacer(Modifier.height(tokens.extraPadding))
+
+        FormLabel("Internal Private Notes (Office Staff Only)")
+        FormTextArea(
+            value = internalNotes,
+            onValueChange = { internalNotes = it },
+            placeholder = "Private internal communication, credit ratings, remarks...",
+            enabled = isEditable,
+            minLines = 3,
+            maxLines = 5
+        )
+    }
+}
+
+// =========================================================================
+// TAB 2: MEASUREMENTS CONTENT (DYNAMIC FROM API)
+// =========================================================================
+
+@Composable
+private fun CustomerMeasurementsTabContent(
+    customerProfile: CustomerProfileDetailDto?,
+    formState: CustomerFormState,
+    measurements: List<CustomerMeasurementRecordDto>,
+    isLoading: Boolean,
+    errorMessage: String?,
+    onRetry: () -> Unit
+) {
+    val tokens = LocalAppTokens.current
+
+    Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 1.2f)) {
+        CustomerOverviewHeaderCard(
+            customerProfile = customerProfile,
+            formState = formState
+        )
+
+        Text(
+            text = "Customer Measurement Cards",
+            fontSize = tokens.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = title_color
+        )
+
+        when {
+            isLoading && measurements.isEmpty() -> {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = tokens.cardPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CirculerProgressIndicatorReuse()
+                }
+            }
+
+            errorMessage != null && measurements.isEmpty() -> {
+                AppErrorState(
+                    title = "Failed to load measurements",
+                    message = errorMessage,
+                    onRetry = onRetry
+                )
+            }
+
+            measurements.isEmpty() -> {
+                CustomerSectionCard {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = tokens.extraPadding * 1.5f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No measurement records found for this customer.",
+                            fontSize = tokens.bodySmall,
+                            color = mutedText
+                        )
+                    }
+                }
+            }
+
+            else -> {
+                measurements.forEach { record ->
+                    CustomerMeasurementRecordCard(record = record)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerMeasurementRecordCard(record: CustomerMeasurementRecordDto) {
+    val tokens = LocalAppTokens.current
+
+    val title = record.garmentCategoryId?.displayName
+        ?: record.garmentCategoryId?.name
+        ?: record.garmentId?.displayName
+        ?: record.garmentId?.name
+        ?: "Measurement"
+
+    val segmentLabel = record.segmentId?.name.orEmpty()
+    val garmentLabel = record.garmentId?.displayName ?: record.garmentId?.name.orEmpty()
+    val subtitle = listOf(segmentLabel, garmentLabel)
+        .filter { it.isNotBlank() }
+        .joinToString(" - ")
+
+    val isActive = record.status.equals("Active", ignoreCase = true)
+
+    CustomerSectionCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = tokens.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = title_color
+                )
+                if (subtitle.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = subtitle,
+                        fontSize = tokens.caption,
+                        color = TextSecondary
+                    )
+                }
+            }
+
+            if (record.status.isNotBlank()) {
+                Spacer(Modifier.width(8.dp))
+                StatusBadge(
+                    text = record.status,
+                    bgColor = if (isActive) greenBg else light_grey,
+                    textColor = if (isActive) greentext else TextSecondary
+                )
+            }
+        }
+
+        if (record.measurements.isNotEmpty()) {
+            Spacer(Modifier.height(tokens.extraPadding))
+
+            // Adaptive grid for measurement fields (2 columns on phone, 3-4 on tablet)
+            record.measurements.chunked(tokens.gridColumns).forEachIndexed { idx, rowMetrics ->
+                if (idx > 0) Spacer(Modifier.height(tokens.extraPadding * 0.85f))
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.85f)
+                ) {
+                    rowMetrics.forEach { metric ->
+                        val entry = metric.entries.firstOrNull()
+                        val fieldLabel = metric.fieldName.ifBlank {
+                            metric.fieldId?.displayName ?: metric.fieldId?.name.orEmpty()
+                        }
+                        val valueText = entry?.value?.let { formatWholeOrDecimal(it) } ?: "-"
+                        val unitText = entry?.subLabel ?: metric.fieldId?.unit.orEmpty()
+
+                        Surface(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f),
+                            color = Primary_background,
+                            border = BorderStroke(1.dp, grey_border)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(tokens.extraPadding),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = fieldLabel,
+                                    fontSize = tokens.caption,
+                                    color = TextSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = valueText,
+                                        fontSize = tokens.bodyLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Primary
+                                    )
+                                    if (unitText.isNotBlank()) {
+                                        Text(
+                                            text = unitText,
+                                            fontSize = tokens.caption,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    repeat(tokens.gridColumns - rowMetrics.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =========================================================================
+// TAB 3: ORDERS CONTENT (DYNAMIC FROM API)
+// =========================================================================
+
+@Composable
+private fun CustomerOrdersTabContent(
+    customerProfile: CustomerProfileDetailDto?,
+    formState: CustomerFormState,
+    orders: List<CustomerOrderItemDto>,
+    isLoading: Boolean,
+    errorMessage: String?,
+    onRetry: () -> Unit
+) {
+    val tokens = LocalAppTokens.current
+
+    Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 1.2f)) {
+        CustomerOverviewHeaderCard(
+            customerProfile = customerProfile,
+            formState = formState
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Sales Orders History",
+                fontSize = tokens.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = title_color
+            )
+            Text(
+                text = "Orders placed by this customer",
+                fontSize = tokens.caption,
+                color = TextSecondary
+            )
+        }
+
+        when {
+            isLoading && orders.isEmpty() -> {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = tokens.cardPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CirculerProgressIndicatorReuse()
+                }
+            }
+
+            errorMessage != null && orders.isEmpty() -> {
+                AppErrorState(
+                    title = "Failed to load orders",
+                    message = errorMessage,
+                    onRetry = onRetry
+                )
+            }
+
+            orders.isEmpty() -> {
+                CustomerSectionCard {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = tokens.extraPadding * 1.5f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No sales orders found for this customer.",
+                            fontSize = tokens.bodySmall,
+                            color = mutedText
+                        )
+                    }
+                }
+            }
+
+            else -> {
+                orders.forEach { order ->
+                    CustomerOrderHistoryCard(order = order)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerOrderHistoryCard(order: CustomerOrderItemDto) {
+    val tokens = LocalAppTokens.current
+    val formattedStatus = order.status.replace("_", " ").ifBlank { "-" }
+    val (statusBg, statusFg) = orderStatusStyle(formattedStatus)
+
+    CustomerSectionCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = order.orderCode.ifBlank { "-" },
+                fontSize = tokens.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Primary
+            )
+
+            StatusBadge(
+                text = formattedStatus,
+                bgColor = statusBg,
+                textColor = statusFg
+            )
+
+            Icon(
+                imageVector = Icons.Default.Visibility,
+                contentDescription = "View Order",
+                tint = TextSecondary,
+                modifier = Modifier.size(tokens.iconSize)
+            )
+        }
+
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = tokens.extraPadding),
+            color = grey_border
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.85f)
+        ) {
+            OrderFieldTile(
+                label = "ORDER DATE",
+                value = formatIsoToDisplaySlash(order.orderDate),
+                valueColor = TextPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            OrderFieldTile(
+                label = "DUE DATE",
+                value = formatIsoToDisplaySlash(order.dueDate),
+                valueColor = TextPrimary,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(Modifier.height(tokens.extraPadding * 0.85f))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.85f)
+        ) {
+            OrderFieldTile(
+                label = "TOTAL",
+                value = "${formatCurrency()}${formatIndianNumber(order.grandTotal.toLong())}",
+                valueColor = TextPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            OrderFieldTile(
+                label = "PAID",
+                value = "${formatCurrency()}${formatIndianNumber(order.advanceAmountPaid.toLong())}",
+                valueColor = greentext,
+                modifier = Modifier.weight(1f)
+            )
+            OrderFieldTile(
+                label = "BALANCE",
+                value = "${formatCurrency()}${formatIndianNumber(order.balanceAmount.toLong())}",
+                valueColor = if (order.balanceAmount > 0.0) redText else greentext,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun OrderFieldTile(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f),
+        color = Primary_background,
+        border = BorderStroke(1.dp, grey_border)
+    ) {
+        Column(
+            modifier = Modifier.padding(tokens.extraPadding),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = label,
+                fontSize = tokens.label,
+                color = headerGrey,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = value,
+                fontSize = tokens.bodySmall,
+                color = valueColor,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+// =========================================================================
+// SHARED HEADER, SECTION CARD, AND BOTTOM BAR
+// =========================================================================
+
+@Composable
+private fun CustomerOverviewHeaderCard(
+    customerProfile: CustomerProfileDetailDto?,
+    formState: CustomerFormState
+) {
+    val tokens = LocalAppTokens.current
+    val displayName = customerProfile?.fullName?.takeIf { it.isNotBlank() }
+        ?: formState.name.ifBlank { "-" }
+    val initial = displayName.trim().take(1).uppercase().ifBlank { "-" }
+    val statusText = customerProfile?.status?.takeIf { it.isNotBlank() } ?: formState.status
+    val isActive = statusText.equals("Active", ignoreCase = true)
+    val customerLevel = customerProfile?.customerLevel.orEmpty()
+    val mobileText = customerProfile?.mobileNumber?.takeIf { it.isNotBlank() } ?: formState.mobile
+    val emailText = customerProfile?.email?.takeIf { it.isNotBlank() } ?: formState.email
+    val typeText = customerProfile?.customerType?.takeIf { it.isNotBlank() } ?: formState.type
+
+    CustomerSectionCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(tokens.imageDp * 0.9f)
+                    .clip(CircleShape)
+                    .background(Primary_background)
+                    .border(1.dp, sectionBorder, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = initial,
+                    fontSize = tokens.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Primary
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = displayName,
+                        fontSize = tokens.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = title_color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (customerLevel.isNotBlank()) {
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Primary_background,
+                            border = BorderStroke(1.dp, sectionBorder)
+                        ) {
+                            Text(
+                                text = customerLevel,
+                                fontSize = tokens.label,
+                                fontWeight = FontWeight.Medium,
+                                color = TextSecondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (statusText.isNotBlank()) {
+                    StatusBadge(
+                        text = statusText,
+                        bgColor = if (isActive) greenBg else redBg,
+                        textColor = if (isActive) greentext else redText
+                    )
+                }
+
+                if (mobileText.isNotBlank()) {
+                    OverviewMetaRow(icon = Icons.Default.Phone, text = mobileText)
+                }
+                if (emailText.isNotBlank()) {
+                    OverviewMetaRow(icon = Icons.Default.Email, text = emailText)
+                }
+                if (typeText.isNotBlank()) {
+                    OverviewMetaRow(
+                        icon = Icons.Default.PersonOutline,
+                        text = typeText.replaceFirstChar { it.uppercase() }
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun formatWholeOrDecimal(value: Double): String {
+    return if (value % 1.0 == 0.0) {
+        value.toLong().toString()
+    } else {
+        String.format(Locale.US, "%.2f", value)
+    }
+}
+
+private fun formatIsoToDisplaySlash(isoDate: String?): String {
+    if (isoDate.isNullOrBlank()) return "-"
+    return try {
+        val datePart = isoDate.take(10)
+        val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val parsed = parser.parse(datePart) ?: return datePart
+        SimpleDateFormat("dd/MM/yyyy", Locale.US).format(parsed)
+    } catch (_: Exception) {
+        isoDate.take(10)
+    }
+}
+
+private fun orderStatusStyle(status: String): Pair<Color, Color> {
+    val clean = status.lowercase()
+    return when {
+        clean.contains("delivered") || clean.contains("completed") -> greenBg to greentext
+        clean.contains("cancelled") || clean.contains("rejected") -> redBg to redText
+        clean.contains("progress") || clean.contains("production") -> primary_light to Primary
+        clean.contains("pending") -> light_grey to TextSecondary
+        else -> yellowBg to yellowText
+    }
+}
+
+@Composable
+private fun OverviewMetaRow(icon: ImageVector, text: String) {
+    val tokens = LocalAppTokens.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = headerGrey,
+            modifier = Modifier.size(tokens.iconSize * 0.8f)
+        )
+        Text(
+            text = text,
+            fontSize = tokens.caption,
+            color = TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun CustomerSectionCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val tokens = LocalAppTokens.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(tokens.cardCornerRadius),
+        color = whiteBg,
+        border = BorderStroke(1.dp, sectionBorder)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(tokens.screenPadding),
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun SectionCardHeader(
+    icon: ImageVector,
+    title: String
+) {
+    val tokens = LocalAppTokens.current
+    Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Primary,
+                modifier = Modifier.size(tokens.iconSize * 0.9f)
+            )
+            Text(
+                text = title,
+                fontSize = tokens.caption,
+                fontWeight = FontWeight.SemiBold,
+                color = title_color
+            )
+        }
+        HorizontalDivider(color = grey_border, thickness = 1.dp)
+    }
+}
+
+@Composable
+private fun FeedbackBanner(
+    message: String,
+    bgColor: Color,
+    textColor: Color
+) {
+    val tokens = LocalAppTokens.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f),
+        color = bgColor
+    ) {
+        Text(
+            text = message,
+            fontSize = tokens.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = textColor,
+            modifier = Modifier.padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding)
+        )
+    }
+}
+
+@Composable
+private fun CustomerBottomActionBar(
+    isCreateMode: Boolean,
+    isEditMode: Boolean,
+    isSubmitting: Boolean,
+    enabled: Boolean,
+    onEditClick: () -> Unit,
+    onCancelClick: () -> Unit,
+    onSaveClick: () -> Unit
+) {
+    val tokens = LocalAppTokens.current
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = whiteBg,
+        shadowElevation = 4.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+            HorizontalDivider(color = grey_border, thickness = 1.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding)
+            ) {
+                if (!isCreateMode && !isEditMode) {
+                    Button(
+                        onClick = onEditClick,
+                        enabled = enabled,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(tokens.buttonHeight),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Primary)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            tint = whiteBg,
+                            modifier = Modifier.size(tokens.iconSize * 0.9f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Edit Customer",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = whiteBg
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                    ) {
+                        OutlinedButton(
+                            onClick = onCancelClick,
+                            enabled = enabled,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(tokens.buttonHeight),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f),
+                            border = BorderStroke(1.dp, sectionBorder)
+                        ) {
+                            Text(
+                                text = "Cancel",
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = TextSecondary
+                            )
+                        }
+
+                        Button(
+                            onClick = onSaveClick,
+                            enabled = enabled,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(tokens.buttonHeight),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Primary)
+                        ) {
+                            if (isSubmitting) {
+                                CircularProgressIndicator(
+                                    color = whiteBg,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(tokens.iconSize)
+                                )
+                            } else {
+                                Text(
+                                    text = if (isCreateMode) "Create Customer" else "Update Customer",
+                                    fontSize = tokens.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = whiteBg
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =========================================================================
+// RETAINED PUBLIC STEPPER FOR COMPATIBILITY WITH OTHER SCREENS
+// =========================================================================
 
 @Composable
 fun OrderStatusStepper(
@@ -686,501 +1901,6 @@ fun OrderStatusStepper(
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun MeasurementsStep(isEditMode: Boolean) {
-    val tokens = LocalAppTokens.current
-    var expandedSection by remember { mutableStateOf("profile") }
-
-    Column {
-        AccordionSection(
-            title = "Measurement Profile",
-            subtitle = "Linked measurement records (read-only)",
-            expanded = expandedSection == "profile",
-            onHeaderClick = { expandedSection = if (expandedSection == "profile") "" else "profile" }
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatBox(modifier = Modifier.weight(1f), value = "3", label = "ACTIVE ORDERS", highlight = true)
-                StatBox(modifier = Modifier.weight(1f), value = "4 Types", label = "GARMENT TYPES")
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, PrimaryBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
-                    .padding(horizontal = tokens.screenPadding * 0.6f, vertical = 10.dp)
-            ) {
-                Text("LAST UPDATED", fontSize = tokens.bodySmall, color = mutedText)
-                Text("15/12/2026", fontSize = tokens.bodyMedium, fontWeight = FontWeight.SemiBold, color = blackTitle)
-            }
-            Spacer(Modifier.height(14.dp))
-            Text("GARMENT TYPES COVERED", fontSize = tokens.caption, color = blackTitle)
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Shirt", "Pant", "Suit", "Kurta").forEach { Chip(it) }
-            }
-
-            if (isEditMode) {
-                Spacer(Modifier.height(14.dp))
-                OutlinedButton(
-                    onClick = {},
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Primary)
-                ) {
-                    Icon(Icons.Default.Add, null, tint = Primary, modifier = Modifier.size(tokens.iconSize))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Add New Measurement", color = Primary, fontSize = tokens.bodyMedium)
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-            OutlinedIconActionButton(
-                text = "View Measurements",
-                icon = Icons.Default.Visibility,
-                onClick = {},
-                enabled = true
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        AccordionSection(
-            title = "Measurement Insights",
-            expanded = expandedSection == "insights",
-            onHeaderClick = { expandedSection = if (expandedSection == "insights") "" else "insights" }
-        ) {
-            InsightRow(label = "Total Alterations", value = "12")
-            Spacer(Modifier.height(12.dp))
-            InsightRow(label = "Frequency") {
-                Box(
-                    modifier = Modifier
-                        .background(yellowBg, RoundedCornerShape(20.dp))
-                        .padding(horizontal = tokens.screenPadding * 0.75f, vertical = 4.dp)
-                ) {
-                    Text("MEDIUM", fontSize = tokens.caption, fontWeight = FontWeight.Bold, color = yellowText)
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            InsightRow(label = "Rework Flag") {
-                Box(
-                    modifier = Modifier
-                        .background(greenBg, RoundedCornerShape(20.dp))
-                        .padding(horizontal = tokens.screenPadding * 0.75f, vertical = 4.dp)
-                ) {
-                    Text("NO", fontSize = tokens.caption, fontWeight = FontWeight.Bold, color = darkGreenBg)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OrderPaymentStep() {
-    val tokens = LocalAppTokens.current
-    var expandedSection by remember { mutableStateOf("payment") }
-
-    Column {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = tokens.screenPadding),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OrderStatBox(modifier = Modifier.weight(1f), label = "Total Orders", value = "28")
-                OrderStatBox(modifier = Modifier.weight(1f), label = "First Order", value = "Mar 2022")
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OrderStatBox(modifier = Modifier.weight(1f), label = "Last orders", value = "Jan 2026")
-                OrderStatBox(modifier = Modifier.weight(1f), label = "Avg. order value", value = "${formatCurrency()}15.6K", highlight = true)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-
-        AccordionSection(
-            title = "Payment Overview",
-            expanded = expandedSection == "payment",
-            onHeaderClick = { expandedSection = if (expandedSection == "payment") "" else "payment" }
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(greenBg, RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
-                    .padding(horizontal = tokens.screenPadding * 0.85f, vertical = 14.dp)
-            ) {
-                Column {
-                    Text("Total Spend", fontSize = tokens.bodySmall, color = greentext)
-                    Spacer(Modifier.height(4.dp))
-                    Text("${formatCurrency()}4,36,800", fontSize = tokens.h2, fontWeight = FontWeight.Bold, color = greentext)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(redBg, RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
-                    .padding(horizontal = tokens.screenPadding * 0.85f, vertical = 14.dp)
-            ) {
-                Column {
-                    Text("Pending Payment", fontSize = tokens.bodySmall, color = redText)
-                    Spacer(Modifier.height(4.dp))
-                    Text("${formatCurrency()}8,500", fontSize = tokens.h2, fontWeight = FontWeight.Bold, color = redText)
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        AccordionSection(
-            title = "Order History",
-            subtitle = "Complete order timeline",
-            expanded = expandedSection == "history",
-            onHeaderClick = { expandedSection = if (expandedSection == "history") "" else "history" }
-        ) {
-            Text("Frequently Ordered Garments", fontSize = tokens.bodyMedium, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Formal Shirt", "Trousers", "Suit").forEach { Chip(it) }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            OrderHistoryTable(
-                orders = listOf(
-                    OrderHistoryRow("ORD-01", "Jan 6, 2026", "Wedding Sherwani", "${formatCurrency()}3,500", "Completed"),
-                    OrderHistoryRow("ORD-02", "Jan 6, 2026", "Designer Blouse", "${formatCurrency()}3,500", "Pending"),
-                    OrderHistoryRow("ORD-03", "Jan 6, 2026", "Custom Suit", "${formatCurrency()}3,500", "In Progress")
-                )
-            )
-        }
-    }
-}
-
-private data class OrderHistoryRow(
-    val orderId: String,
-    val date: String,
-    val garment: String,
-    val amount: String,
-    val status: String
-)
-
-@SuppressLint("UnusedBoxWithConstraintsScope")
-@Composable
-private fun OrderHistoryTable(orders: List<OrderHistoryRow>) {
-    val tokens = LocalAppTokens.current
-    val scrollState = rememberScrollState()
-
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState)) {
-            Row(
-                modifier = Modifier
-                    .background(light_grey, RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
-                    .padding(horizontal = tokens.screenPadding * 0.75f, vertical = 14.dp)
-            ) {
-                Text("Order ID", fontSize = tokens.bodyMedium, color = TextSecondary, modifier = Modifier.width(90.dp))
-                Text("Date", fontSize = tokens.bodyMedium, color = TextSecondary, modifier = Modifier.width(100.dp))
-                Text("Garment", fontSize = tokens.bodyMedium, color = TextSecondary, modifier = Modifier.width(130.dp))
-                Text("Amount", fontSize = tokens.bodyMedium, color = TextSecondary, modifier = Modifier.width(90.dp))
-                Text("Status", fontSize = tokens.bodyMedium, color = TextSecondary, modifier = Modifier.width(100.dp))
-            }
-
-            orders.forEachIndexed { index, row ->
-                Row(
-                    modifier = Modifier.padding(vertical = 12.dp, horizontal = tokens.screenPadding * 0.75f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(row.orderId, fontSize = tokens.bodyMedium, color = TextPrimary, modifier = Modifier.width(90.dp))
-                    Text(row.date, fontSize = tokens.bodySmall, color = TextPrimary, modifier = Modifier.width(100.dp))
-                    Text(row.garment, fontSize = tokens.bodyMedium, color = TextPrimary, modifier = Modifier.width(130.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(row.amount, fontSize = tokens.bodyMedium, color = TextPrimary, modifier = Modifier.width(90.dp))
-                    Box(modifier = Modifier.width(100.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .background(primary_light, RoundedCornerShape(50))
-                                .padding(horizontal = tokens.screenPadding * 0.6f, vertical = 4.dp)
-                        ) {
-                            Text(row.status, fontSize = tokens.caption, color = Primary, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                }
-                if (index != orders.lastIndex) {
-                    HorizontalDivider(color = title_border)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PreferencesStep() {
-    val tokens = LocalAppTokens.current
-    var expandedSection by remember { mutableStateOf("fabric") }
-
-    Column {
-        AccordionSection(
-            title = "Fabric Preferences",
-            subtitle = "Customer's preferred fabric types",
-            expanded = expandedSection == "fabric",
-            onHeaderClick = { expandedSection = if (expandedSection == "fabric") "" else "fabric" }
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Cotton", "Linen", "Silk", "Wool").forEach { Chip(it) }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Blends")
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        AccordionSection(
-            title = "Style Preferences",
-            subtitle = "Customer's preferred styles",
-            expanded = expandedSection == "style",
-            onHeaderClick = { expandedSection = if (expandedSection == "style") "" else "style" }
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Slim Fit", "Regular Fit", "Mandarin Collar").forEach { Chip(it) }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("French Cuffs")
-            }
-        }
-    }
-}
-
-@Composable
-private fun NotesTagsStep(isEditMode: Boolean) {
-    val tokens = LocalAppTokens.current
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = tokens.screenPadding)
-    ) {
-        SectionHeader("Internal Notes", "Staff-only notes (not visible to customer)")
-        Spacer(Modifier.height(10.dp))
-        NoteCard(
-            text = "High Value Customer. Prefers evening appointments.",
-            bgColor = yellowBg,
-            borderColor = yellowBg,
-            textColor = title_color
-        )
-        if (isEditMode) {
-            Spacer(Modifier.height(10.dp))
-            DashedAddButton(text = "Add Internal Notes", onClick = {}, enabled = true)
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        SectionHeader("Customer Notes", "Customer's own preferences and notes")
-        Spacer(Modifier.height(10.dp))
-        NoteCard(
-            text = "Prefers delivery on weekends only.",
-            bgColor = primary_light,
-            borderColor = light_blue_border,
-            textColor = TextPrimary
-        )
-        if (isEditMode) {
-            Spacer(Modifier.height(10.dp))
-            DashedAddButton(text = "Add Customer Notes", onClick = {}, enabled = true)
-        }
-    }
-}
-
-@Composable
-private fun SectionHeader(title: String, subtitle: String) {
-    val tokens = LocalAppTokens.current
-    Column {
-        Text(title, fontWeight = FontWeight.Bold, fontSize = tokens.h2, color = TextPrimary)
-        Spacer(Modifier.height(2.dp))
-        Text(subtitle, fontSize = tokens.bodySmall, color = mutedText)
-    }
-}
-
-@Composable
-private fun NoteCard(text: String, bgColor: Color, borderColor: Color, textColor: Color) {
-    val tokens = LocalAppTokens.current
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(bgColor, RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
-            .border(1.dp, borderColor, RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
-            .padding(horizontal = tokens.screenPadding * 0.9f, vertical = 14.dp)
-    ) {
-        Text(text, fontSize = tokens.bodyMedium, color = textColor)
-    }
-}
-
-@Composable
-private fun DashedAddButton(text: String, onClick: () -> Unit, enabled: Boolean) {
-    val tokens = LocalAppTokens.current
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier
-            .fillMaxWidth()
-            .dashedBorder(color = BorderGray, cornerRadius = tokens.cardCornerRadius * 0.8f),
-        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary),
-        border = null,
-        contentPadding = PaddingValues(horizontal = tokens.screenPadding, vertical = 14.dp)
-    ) {
-        Icon(Icons.Default.Add, null, modifier = Modifier.size(tokens.iconSize), tint = TextSecondary)
-        Spacer(Modifier.width(6.dp))
-        Text(text, fontSize = tokens.bodyMedium, color = TextSecondary)
-    }
-}
-
-@Composable
-private fun StatBox(
-    modifier: Modifier = Modifier,
-    value: String,
-    label: String,
-    highlight: Boolean = false
-) {
-    val tokens = LocalAppTokens.current
-    Column(
-        modifier = modifier
-            .background(
-                if (highlight) primary_light else PanelBg,
-                RoundedCornerShape(tokens.cardCornerRadius)
-            )
-            .border(1.dp, if (highlight) Primary else BorderGray, RoundedCornerShape(tokens.cardCornerRadius))
-            .padding(vertical = 18.dp, horizontal = tokens.screenPadding * 0.6f),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            value,
-            fontSize = tokens.h2,
-            fontWeight = FontWeight.Bold,
-            color = if (highlight) Primary else TextPrimary
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            label,
-            fontSize = tokens.caption,
-            fontWeight = FontWeight.SemiBold,
-            color = if (highlight) Primary else mutedText
-        )
-    }
-}
-
-@Composable
-private fun OrderStatBox(
-    modifier: Modifier = Modifier,
-    label: String,
-    value: String,
-    highlight: Boolean = false
-) {
-    val tokens = LocalAppTokens.current
-    Column(
-        modifier = modifier
-            .background(
-                if (highlight) greenBg else lightGray,
-                RoundedCornerShape(tokens.cardCornerRadius)
-            )
-            .padding(vertical = 16.dp, horizontal = tokens.screenPadding * 0.85f)
-    ) {
-        Text(label, fontSize = tokens.bodySmall, color = TextSecondary)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            value,
-            fontSize = tokens.h2,
-            fontWeight = FontWeight.Bold,
-            color = if (highlight) greentext else mutedText
-        )
-    }
-}
-
-@Composable
-private fun Chip(text: String) {
-    val tokens = LocalAppTokens.current
-    Box(
-        modifier = Modifier
-            .background(primary_light, RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
-            .padding(horizontal = tokens.screenPadding * 0.9f, vertical = 8.dp)
-    ) {
-        Text(text, fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = Primary)
-    }
-}
-
-@Composable
-private fun InsightRow(label: String, value: String) {
-    val tokens = LocalAppTokens.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, fontSize = tokens.bodySmall, color = TextSecondary)
-        Text(value, fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-    }
-}
-
-@Composable
-private fun InsightRow(label: String, trailing: @Composable () -> Unit) {
-    val tokens = LocalAppTokens.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, fontSize = tokens.bodySmall, color = TextSecondary)
-        trailing()
-    }
-}
-
-@Composable
-private fun OutlinedIconActionButton(
-    modifier: Modifier = Modifier,
-    text: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-    enabled: Boolean = true
-) {
-    val tokens = LocalAppTokens.current
-    val interactionSource = remember { MutableInteractionSource() }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .dashedBorder(
-                color = if (enabled) Primary else mutedText,
-                cornerRadius = tokens.cardCornerRadius * 0.8f
-            )
-            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick
-            )
-            .padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(tokens.iconSize),
-                tint = if (enabled) Primary else mutedText
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = text,
-                fontSize = tokens.bodyMedium,
-                color = if (enabled) TextPrimary else mutedText,
-                fontWeight = FontWeight.Medium
-            )
         }
     }
 }

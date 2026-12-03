@@ -1,4 +1,4 @@
-//package com.cuso.mobile.view.composable
+package com.cuso.tailor.view.composable
 //
 //import android.app.Activity
 //import androidx.compose.foundation.layout.Column

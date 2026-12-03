@@ -77,8 +77,6 @@ fun DocumentCategoryListScreen(
                 Icon(Icons.Default.ChevronRight, contentDescription = null, tint = close_color, modifier = Modifier.size(14.dp))
             }
 
-            Spacer(Modifier.height(4.dp))
-
             // Search Filter Bar
             SearchFilterBar(
                 query = searchQuery,
@@ -89,8 +87,6 @@ fun DocumentCategoryListScreen(
                 placeholder = "Search Programs, employee...",
                 onFilterClick = {}
             )
-
-            Spacer(Modifier.height(12.dp))
 
             // Category Items List using PaginatedDataList
             PaginatedDataList(

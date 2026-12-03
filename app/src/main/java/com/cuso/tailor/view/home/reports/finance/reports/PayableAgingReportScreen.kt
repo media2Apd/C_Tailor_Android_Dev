@@ -184,15 +184,28 @@ fun PayablesAgingReportScreen(
         val d31To60 = item.buckets?.days31To60 ?: item.days31To60
         val d61To90 = item.buckets?.days61To90 ?: item.days61To90
         val dOver90 = item.buckets?.daysOver90 ?: item.daysOver90
-        val badgeLabel = item.status.ifBlank { "Active" }
+        val agingLabel = item.agingStatus.ifBlank {
+            item.status.ifBlank {
+                when {
+                    dOver90 > 0.0 || d61To90 > 0.0 -> "Critical"
+                    d31To60 > 0.0 || d1To30 > 0.0 -> "Follow-up"
+                    else -> "Active"
+                }
+            }
+        }
+        val (badgeTextColor, badgeBgColor) = when (agingLabel.lowercase()) {
+            "critical" -> redText to redBg
+            "follow-up" -> yellowText to yellowBg
+            else -> greentext to greenBg
+        }
 
         DataCard(
             item = item,
             title = item.supplierName.ifBlank { "--" },
             subtitle = "Code: ${item.supplierCode.ifBlank { "--" }}",
-            topBadgeText = badgeLabel,
-            topBadgeTextColor = greentext,
-            topBadgeBgColor = greenBg,
+            topBadgeText = agingLabel,
+            topBadgeTextColor = badgeTextColor,
+            topBadgeBgColor = badgeBgColor,
             topBadgeInline = true,
             actions = listOf(
                 MenuAction(
@@ -230,7 +243,7 @@ fun PayablesAgingReportScreen(
 
                     ReportInlineMetricRow(label = "Status") {
                         Text(
-                            text = item.agingStatus.ifBlank { badgeLabel },
+                            text = agingLabel,
                             fontSize = tokens.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = TextPrimary

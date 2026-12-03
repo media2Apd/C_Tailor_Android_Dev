@@ -114,8 +114,6 @@ fun ServiceTemplateListScreen(
                 onClose = onClose
             )
 
-            HorizontalDivider(color = title_border)
-
             Row(modifier = Modifier.fillMaxWidth()) {
                 SearchFilterBar(
                     query = uiState.searchQuery,

@@ -1,4 +1,4 @@
-@file:Suppress("unused", "AssignedValueIsNeverRead")
+@file:Suppress("unused", "UNUSED_PARAMETER","DEPRECATION", "AssignedValueIsNeverRead")
 
 // ─────────────────────────────────────────────────────────────
 // FinanceInvoiceScreen — Adaptive Invoice List & Detail Screens
@@ -164,7 +164,6 @@ fun FinanceInvoiceScreen(
                 textSecondaryColor = TextSecondary,
                 onFilterClick = { }
             )
-            HorizontalDivider(color = title_border)
 
             // ── Screen Body Content ──
             Box(modifier = Modifier.fillMaxSize()) {

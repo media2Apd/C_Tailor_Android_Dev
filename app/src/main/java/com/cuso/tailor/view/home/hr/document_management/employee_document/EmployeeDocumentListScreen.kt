@@ -8,7 +8,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.hr.EmployeeDocumentDto
@@ -63,8 +62,6 @@ fun EmployeeDocumentListScreen(
                 onClose = onClose
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
-
             // 2. Search & Filter Bar
             SearchFilterBar(
                 query = searchQuery,
@@ -75,8 +72,6 @@ fun EmployeeDocumentListScreen(
                 placeholder = "Search Programs, employee...",
                 onFilterClick = { /* Handle filter sheet */ }
             )
-
-            Spacer(modifier = Modifier.height(10.dp))
 
             // 3. Document List using reusable PaginatedDataList and DataCard
             PaginatedDataList(

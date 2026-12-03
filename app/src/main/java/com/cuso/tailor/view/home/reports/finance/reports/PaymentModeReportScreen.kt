@@ -135,7 +135,7 @@ fun PaymentModeReportScreen(
         metrics = metrics,
         pagingState = pagingState,
         filteredItems = filteredList,
-        itemKey = { it.paymentId },
+        itemKey = { it.paymentId.ifBlank { it.paymentNumber } },
         filterSections = filterSections,
         activeFilterCount = activeFilterCount,
         onApplyFilters = { updated ->
@@ -156,9 +156,13 @@ fun PaymentModeReportScreen(
         onClose = onClose,
         emptyMessage = "No payment mode transactions found."
     ) { item ->
+        val customerName = item.customer?.customerName.orEmpty().ifBlank { "Walk-in Customer" }
+        val customerPhone = item.customer?.mobileNumber.orEmpty().ifBlank { "--" }
+        val customerCode = item.customer?.customerCode.orEmpty().ifBlank { "--" }
+
         DataCard(
             item = item,
-            title = item.customer.customerName.ifBlank { "--" },
+            title = customerName,
             subtitle = item.paymentNumber.ifBlank { "--" },
             topBadgeText = item.paymentMode.ifBlank { "Cash" },
             topBadgeTextColor = Primary,
@@ -176,7 +180,7 @@ fun PaymentModeReportScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
                     ReportInlineMetricRow(label = "Contact number") {
                         Text(
-                            text = item.customer.mobileNumber.ifBlank { "--" },
+                            text = customerPhone,
                             fontSize = tokens.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = TextPrimary
@@ -198,7 +202,7 @@ fun PaymentModeReportScreen(
                     )
 
                     Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Customer code: ${item.customer.customerCode.ifBlank { "--" }}")
+                    ReportCardFooterCaption(text = "Customer code: $customerCode")
                 }
             }
         )

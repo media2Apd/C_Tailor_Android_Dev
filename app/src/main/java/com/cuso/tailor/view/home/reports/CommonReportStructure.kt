@@ -7,9 +7,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,8 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
-import com.cuso.tailor.view.home.paywall.LocalScreenPermissions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -69,8 +69,10 @@ import com.cuso.tailor.view.composable.FilterDrawer
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.ListSkeleton
 import com.cuso.tailor.view.composable.SearchFilterBar
+import com.cuso.tailor.view.composable.ThreeDotLoading
 import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.view.composable.rememberFilterDrawerState
+import com.cuso.tailor.view.home.paywall.LocalScreenPermissions
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 data class ReportMetricSpec(
@@ -138,7 +140,9 @@ fun ReportMetricGrid(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
-    val rows = remember(metrics) { metrics.chunked(2) }
+    // Adaptive columns: 2 on mobile, 3 on medium tablet, 4 on expanded tablet
+    val columnCount = tokens.gridColumns.coerceAtLeast(1)
+    val rows = remember(metrics, columnCount) { metrics.chunked(columnCount) }
 
     Column(
         modifier = modifier
@@ -148,16 +152,20 @@ fun ReportMetricGrid(
     ) {
         rows.forEach { rowMetrics ->
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
             ) {
                 rowMetrics.forEach { metric ->
                     ReportMetricCard(
                         spec = metric,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     )
                 }
-                if (rowMetrics.size == 1) {
+                repeat(columnCount - rowMetrics.size) {
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
@@ -182,9 +190,9 @@ fun ReportMetricCard(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(tokens.extraPadding * 1.2f),
-            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f)
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -217,23 +225,27 @@ fun ReportMetricCard(
                 }
             }
 
-            Text(
-                text = spec.value,
-                fontSize = tokens.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = spec.valueColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Spacer(Modifier.height(tokens.extraPadding * 0.6f))
 
-            Text(
-                text = spec.subtitle,
-                fontSize = tokens.caption,
-                fontWeight = FontWeight.Normal,
-                color = spec.subtitleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.4f)) {
+                Text(
+                    text = spec.value,
+                    fontSize = tokens.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = spec.valueColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Text(
+                    text = spec.subtitle,
+                    fontSize = tokens.caption,
+                    fontWeight = FontWeight.Normal,
+                    color = spec.subtitleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -458,82 +470,83 @@ fun <T> ReportInfinitelyPaginatedScaffold(
         ) {
             TitleBar(
                 title = title,
+                subtitle = subtitle,
                 onClose = onClose
             )
 
-            // Render only the action buttons allowed by LocalScreenPermissions
-            ReportActionButtonsRow(
-                onShareClick = {
-                    if (onShareClick != null && !autoExportCsv) {
-                        onShareClick()
-                    } else {
-                        shareAnyDataAsCsv(
-                            context = context,
-                            coroutineScope = coroutineScope,
-                            fileNamePrefix = title,
-                            items = filteredItems
-                        )
-                    }
-                },
-                onExportClick = {
-                    if (onExportClick != null && !autoExportCsv) {
-                        onExportClick()
-                    } else {
-                        exportAnyDataToCsvDownloads(
-                            context = context,
-                            coroutineScope = coroutineScope,
-                            fileNamePrefix = title,
-                            items = filteredItems
-                        )
-                    }
-                },
-                onPrintClick = onPrintClick
-            )
-
-            HorizontalDivider(color = dividerColor)
-
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(vertical = tokens.extraPadding * 1.2f)
-            ) {
-                item(key = "search_filter_bar") {
-                    SearchFilterBar(
-                        query = searchQuery,
-                        onQueryChange = onSearchQueryChange,
-                        placeholder = searchPlaceholder,
-                        filterCount = activeFilterCount,
-                        onFilterClick = { filterDrawerState.open() },
-                        accentColor = Primary,
-                        height = tokens.fieldHeight
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.6f))
-                }
-                item(key = "metrics_grid") {
-                    ReportMetricGrid(metrics = metrics)
-                    Spacer(Modifier.height(tokens.extraPadding * 1.5f))
-                }
-                item(key = "section_header") {
-                    Text(
-                        text = sectionTitle,
-                        fontSize = tokens.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = title_color,
-                        modifier = Modifier.padding(
-                            horizontal = tokens.screenPadding,
-                            vertical = tokens.extraPadding * 0.4f
-                        )
-                    )
-                }
-
-                when {
-                    pagingState.isInitialLoading && filteredItems.isEmpty() -> {
-                        item(key = "initial_loading") {
-                            ListSkeleton()
+            if (pagingState.isInitialLoading && filteredItems.isEmpty()) {
+                HorizontalDivider(color = dividerColor)
+                ListSkeleton(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+            } else {
+                // Render only the action buttons allowed by LocalScreenPermissions
+                ReportActionButtonsRow(
+                    onShareClick = {
+                        if (onShareClick != null && !autoExportCsv) {
+                            onShareClick()
+                        } else {
+                            shareAnyDataAsCsv(
+                                context = context,
+                                coroutineScope = coroutineScope,
+                                fileNamePrefix = title,
+                                items = filteredItems
+                            )
                         }
+                    },
+                    onExportClick = {
+                        if (onExportClick != null && !autoExportCsv) {
+                            onExportClick()
+                        } else {
+                            exportAnyDataToCsvDownloads(
+                                context = context,
+                                coroutineScope = coroutineScope,
+                                fileNamePrefix = title,
+                                items = filteredItems
+                            )
+                        }
+                    },
+                    onPrintClick = onPrintClick
+                )
+
+                HorizontalDivider(color = dividerColor)
+
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = tokens.extraPadding * 1.2f)
+                ) {
+                    item(key = "search_filter_bar") {
+                        SearchFilterBar(
+                            query = searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            placeholder = searchPlaceholder,
+                            filterCount = activeFilterCount,
+                            onFilterClick = { filterDrawerState.open() },
+                            accentColor = Primary,
+                            height = tokens.fieldHeight
+                        )
+                    }
+                    item(key = "metrics_grid") {
+                        ReportMetricGrid(metrics = metrics)
+                        Spacer(Modifier.height(tokens.extraPadding * 1.5f))
+                    }
+                    item(key = "section_header") {
+                        Text(
+                            text = sectionTitle,
+                            fontSize = tokens.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = title_color,
+                            modifier = Modifier.padding(
+                                horizontal = tokens.screenPadding,
+                                vertical = tokens.extraPadding * 0.4f
+                            )
+                        )
                     }
 
-                    filteredItems.isEmpty() -> {
+                    if (filteredItems.isEmpty()) {
                         item(key = "empty_state") {
                             Box(
                                 modifier = Modifier
@@ -549,9 +562,42 @@ fun <T> ReportInfinitelyPaginatedScaffold(
                                 )
                             }
                         }
-                    }
-
-                    else -> {
+                    } else if (tokens.isTablet) {
+                        // Two-column card grid on tablet screens
+                        val chunkedRows = filteredItems.chunked(2)
+                        itemsIndexed(
+                            items = chunkedRows,
+                            key = { rowIndex, rowRecords ->
+                                val firstKey = try {
+                                    itemKey(rowRecords.first())
+                                } catch (_: Exception) {
+                                    ""
+                                }.trim().ifBlank { "item" }
+                                "tablet_row_${firstKey}_$rowIndex"
+                            }
+                        ) { _, rowRecords ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max)
+                                    .padding(horizontal = tokens.screenPadding),
+                                horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                            ) {
+                                rowRecords.forEach { record ->
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                    ) {
+                                        itemContent(record)
+                                    }
+                                }
+                                if (rowRecords.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    } else {
                         itemsIndexed(
                             items = filteredItems,
                             key = { index, record ->
@@ -562,21 +608,11 @@ fun <T> ReportInfinitelyPaginatedScaffold(
                         ) { _, record ->
                             itemContent(record)
                         }
+                    }
 
-                        if (pagingState.isLoadingMore) {
-                            item(key = "loading_more_footer") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = tokens.extraPadding),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = Primary,
-                                        modifier = Modifier.size(tokens.iconSize * 1.2f)
-                                    )
-                                }
-                            }
+                    if (filteredItems.isNotEmpty() && pagingState.isLoadingMore) {
+                        item(key = "loading_more_footer") {
+                            ThreeDotLoading()
                         }
                     }
                 }

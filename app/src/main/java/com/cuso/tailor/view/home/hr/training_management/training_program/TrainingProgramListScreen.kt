@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
@@ -93,8 +91,6 @@ fun TrainingProgramListScreen(
                     onClose = onClose
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
-
                 // Search & Filter Bar
                 SearchFilterBar(
                     query = searchQuery,
@@ -106,8 +102,6 @@ fun TrainingProgramListScreen(
                     showFilterIcon = true,
                     onFilterClick = { }
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
 
                 // Content Section using reusable PaginatedDataList
                 Box(

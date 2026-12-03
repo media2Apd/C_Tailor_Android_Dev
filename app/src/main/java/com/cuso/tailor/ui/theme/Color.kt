@@ -40,6 +40,7 @@
     val title_color = Color(0xFF1E293B)
     val blackTitle = Color.Black
     val mutedText = Color(0xFF9CA3AF)
+    val disabledbox = Color(0xFFDBDBDB)
     val dataCardField = Color(0xFF9CA3AF)
     val close_color = headerGrey
     val textSubdued = Color(0xFF334155)

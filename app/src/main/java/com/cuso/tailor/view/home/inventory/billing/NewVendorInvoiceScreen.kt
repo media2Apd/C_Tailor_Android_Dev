@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -280,7 +279,6 @@ fun NewVendorInvoiceScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(tokens.extraPadding))
 
                 // Filter rows based on search query
                 val displayedInvoiceRows = remember(invoiceRows, itemSearchQuery) {

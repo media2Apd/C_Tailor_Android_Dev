@@ -5,6 +5,8 @@ package com.cuso.tailor.view.home.reports.marketing.reports
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.CurrencyRupee
@@ -21,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
@@ -33,7 +36,6 @@ import com.cuso.tailor.ui.theme.greentext
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
-import com.cuso.tailor.ui.theme.redBg
 import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
@@ -41,6 +43,7 @@ import com.cuso.tailor.utils.DynamicIslandManager
 import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
+import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
 import com.cuso.tailor.view.home.reports.ReportDetailGridBox
 import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
@@ -163,31 +166,23 @@ fun CampaignPerformanceReportScreen(
         onClose = onClose,
         emptyMessage = "No campaign performance records found."
     ) { item ->
-        val isActive = item.status.equals("active", ignoreCase = true)
-        val isNegativeRoi = item.roiValue < 0 || item.roiPercent.startsWith("-")
+        val isActive = item.statusBadge.equals("active", ignoreCase = true)
+        val isNegativeRoi = item.netProfit < 0 || item.roiPercent.startsWith("-")
 
         DataCard(
             item = item,
             title = item.campaignName.ifBlank { "--" },
             subtitle = item.campaignCode.ifBlank { "--" },
-            topBadgeText = viewModel.formatStatusLabel(item.status),
+            topBadgeText = viewModel.formatStatusLabel(item.statusBadge),
             topBadgeTextColor = if (isActive) greentext else Primary,
             topBadgeBgColor = if (isActive) greenBg else primary_light,
             topBadgeInline = true,
             onClick = onViewDetail,
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Platform:") {
+                    ReportInlineMetricRow(label = "Platform & Channel:") {
                         Text(
-                            text = item.platform.ifBlank { "--" },
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                    ReportInlineMetricRow(label = "Channel:") {
-                        Text(
-                            text = item.channel.ifBlank { "--" },
+                            text = "${item.platform.ifBlank { "--" }}  •  ${item.channelType.ifBlank { "--" }}",
                             fontSize = tokens.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = TextPrimary
@@ -197,8 +192,8 @@ fun CampaignPerformanceReportScreen(
                         rows = listOf(
                             listOf(
                                 ReportGridCell("Budget (\u20B9)", viewModel.formatCurrency(item.budget)),
-                                ReportGridCell("Spend (\u20B9)", viewModel.formatCurrency(item.actualSpend)),
-                                ReportGridCell("Revenue (\u20B9)", viewModel.formatCurrency(item.attributedRevenue))
+                                ReportGridCell("Spend (\u20B9)", viewModel.formatCurrency(item.spend)),
+                                ReportGridCell("Revenue (\u20B9)", viewModel.formatCurrency(item.revenue))
                             ),
                             listOf(
                                 ReportGridCell("ROAS", item.roas.ifBlank { "0x" }),
@@ -207,9 +202,22 @@ fun CampaignPerformanceReportScreen(
                                     value = item.roiPercent.ifBlank { "0%" },
                                     valueColor = if (isNegativeRoi) redText else greentext
                                 ),
-                                ReportGridCell("Orders / Clicks", "${item.conversionsCount} / ${item.clicksCount}")
+                                ReportGridCell(
+                                    label = "Net Profit",
+                                    value = viewModel.formatCurrency(item.netProfit),
+                                    valueColor = if (item.netProfit < 0) redText else greentext
+                                )
+                            ),
+                            listOf(
+                                ReportGridCell("Clicks", item.clicks.toString()),
+                                ReportGridCell("Conversions", item.conversions.toString()),
+                                ReportGridCell("Start Date", viewModel.formatDate(item.startDate))
                             )
                         )
+                    )
+                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
+                    ReportCardFooterCaption(
+                        text = "Period: ${viewModel.formatDate(item.startDate)} to ${viewModel.formatDate(item.endDate)}"
                     )
                 }
             }
@@ -237,10 +245,12 @@ fun ChannelPerformanceReportScreen(
         mutableStateOf(
             listOf(
                 FilterSection(
-                    title = "Status",
+                    title = "Platform",
                     options = listOf(
-                        FilterOption("Active", "Active"),
-                        FilterOption("Inactive", "Inactive")
+                        FilterOption("Meta", "Meta"),
+                        FilterOption("Google", "Google"),
+                        FilterOption("Instagram", "Instagram"),
+                        FilterOption("Multichannel", "Multichannel")
                     ),
                     isMultiSelect = true
                 )
@@ -300,17 +310,17 @@ fun ChannelPerformanceReportScreen(
         sectionTitle = "Channel Attribution Ledger",
         searchQuery = searchQuery,
         onSearchQueryChange = viewModel::onChannelPerfSearchChange,
-        searchPlaceholder = "Search by channel name, code or type...",
+        searchPlaceholder = "Search by channel name or platform...",
         metrics = metrics,
         pagingState = pagingState,
         filteredItems = filteredList,
-        itemKey = { it.id.ifBlank { it.channelCode.ifBlank { it.channelName } } },
+        itemKey = { it.id.ifBlank { "${it.channelName}_${it.platform}" } },
         filterSections = filterSections,
         activeFilterCount = activeFilterCount,
         onApplyFilters = { updated ->
             filterSections = updated
-            val statuses = updated.find { it.title == "Status" }?.options?.filter { it.isSelected }?.map { it.id }?.toSet() ?: emptySet()
-            viewModel.applyChannelPerfFilters(statuses)
+            val platforms = updated.find { it.title == "Platform" }?.options?.filter { it.isSelected }?.map { it.id }?.toSet() ?: emptySet()
+            viewModel.applyChannelPerfFilters(platforms)
         },
         onClearAllFilters = {
             filterSections = filterSections.map { sec -> sec.copy(options = sec.options.map { it.copy(isSelected = false) }) }
@@ -322,22 +332,20 @@ fun ChannelPerformanceReportScreen(
         onClose = onClose,
         emptyMessage = "No channel performance records found."
     ) { item ->
-        val isActive = item.status.equals("active", ignoreCase = true)
-
         DataCard(
             item = item,
             title = item.channelName.ifBlank { "--" },
-            subtitle = "${item.channelCode.ifBlank { "--" }}  \u2022  ${item.channelType.ifBlank { "--" }}",
-            topBadgeText = viewModel.formatStatusLabel(item.status),
-            topBadgeTextColor = if (isActive) greentext else redText,
-            topBadgeBgColor = if (isActive) greenBg else redBg,
+            subtitle = item.platform.ifBlank { "--" },
+            topBadgeText = "${item.totalOrders} Orders",
+            topBadgeTextColor = Primary,
+            topBadgeBgColor = primary_light,
             topBadgeInline = true,
             onClick = onViewDetail,
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
                     ReportInlineMetricRow(label = "Channel Revenue") {
                         Text(
-                            text = viewModel.formatCurrency(item.channelRevenue),
+                            text = viewModel.formatCurrency(item.revenue),
                             fontSize = tokens.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             color = greentext
@@ -348,11 +356,11 @@ fun ChannelPerformanceReportScreen(
                             listOf(
                                 ReportGridCell("Customers", item.acquiredCustomers.toString()),
                                 ReportGridCell("Orders", item.totalOrders.toString()),
-                                ReportGridCell("Conv. Rate", item.conversionRate.ifBlank { "0%" })
+                                ReportGridCell("Platform", item.platform.ifBlank { "--" })
                             ),
                             listOf(
-                                ReportGridCell("Avg Order Value", viewModel.formatCurrency(item.averageOrderValue)),
-                                ReportGridCell("Revenue Share", item.revenueSharePercent.ifBlank { "0%" })
+                                ReportGridCell("Avg Order Value", viewModel.formatCurrency(item.avgOrderValue)),
+                                ReportGridCell("Avg CLV", viewModel.formatCurrency(item.avgClv))
                             )
                         )
                     )

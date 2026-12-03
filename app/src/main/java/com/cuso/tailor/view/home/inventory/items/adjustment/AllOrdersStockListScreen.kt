@@ -85,7 +85,7 @@ import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.FilterSectionType
 import com.cuso.tailor.view.composable.FormDropdown
-import com.cuso.tailor.view.composable.PageLoader
+import com.cuso.tailor.view.composable.ListSkeleton
 import com.cuso.tailor.view.composable.PaginatedDataList
 import com.cuso.tailor.view.composable.SearchFilterBar
 import com.cuso.tailor.view.composable.SheetValue
@@ -207,14 +207,8 @@ fun AllOrdersStockListScreen(
                     onFilterClick = { filterDrawerState.open() },
                     height = tokens.fieldHeight * 1.1f
                 )
-            if (displayPagingState.isInitialLoading) {
-                // Show full-screen PageLoader while stock adjustments are loading
-                PageLoader(
-                    modifier = Modifier.padding(padding),
-                    label = "Loading ",
-                    messages = listOf("Fetching stock levels", "Loading warehouses", "Almost done"),
-                    fullScreen = true
-                )
+                if (displayPagingState.isInitialLoading) {
+                    ListSkeleton()
                 } else {
                     HorizontalDivider(color = grey_border)
 

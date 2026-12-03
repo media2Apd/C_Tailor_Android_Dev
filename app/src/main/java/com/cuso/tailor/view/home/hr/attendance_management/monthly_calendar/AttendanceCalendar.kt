@@ -26,6 +26,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -33,6 +34,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.hr.extractShift
 import com.cuso.tailor.ui.theme.*
+import com.cuso.tailor.utils.escapeCsvCell
+import com.cuso.tailor.utils.exportRawCsvToDownloads
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.viewmodel.HrViewModel
 import java.time.DayOfWeek
@@ -385,12 +388,17 @@ fun AttendanceCalendarScreen(
         }
     ) { paddingValues ->
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
-            contentPadding = PaddingValues(bottom = tokens.screenPadding)
-        ) {
+        if (isLoadingAttendance || isLoadingMembers) {
+            AttendanceCalendarSkeleton(
+                modifier = Modifier.padding(paddingValues)
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                contentPadding = PaddingValues(bottom = tokens.screenPadding)
+            ) {
             item {
                 Column(
                     modifier = Modifier.padding(
@@ -463,22 +471,113 @@ fun AttendanceCalendarScreen(
                 }
             }
 
-            // Export Report Button
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding * 0.4f)
-                ) {
-                    OutlinedButton(
-                        onClick = { },
-                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
-                        border = BorderStroke(1.dp, Primary),
+                // Export Report Button
+                item {
+                    val context = LocalContext.current
+                    val coroutineScope = rememberCoroutineScope()
+
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(tokens.buttonHeight),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = whiteBg)
+                            .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding * 0.4f)
                     ) {
+                        OutlinedButton(
+                            onClick = {
+                                val currentMember = members.find { it._id == selectedEmployeeId }
+                                val employeeFullName = "${currentMember?.firstName.orEmpty()} ${currentMember?.lastName.orEmpty()}"
+                                    .trim()
+                                    .ifBlank { selectedEmployeeName.ifBlank { "Employee" } }
+                                val employeeCode = currentMember?.memberId?.takeIf { it.isNotBlank() } ?: "--"
+                                val monthYearLabel = currentMonth.format(DateTimeFormatter.ofPattern("MMM-yy", Locale.ENGLISH))
+                                val presencePercent = String.format(Locale.ENGLISH, "%.0f%%", presenceRate * 100f)
+
+                                val apiByDate = apiAttendanceList.mapNotNull { record ->
+                                    val parsedDate = parseIsoToLocalDate(record.date) ?: return@mapNotNull null
+                                    parsedDate to record
+                                }.toMap()
+
+                                val dateCellFmt = DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.ENGLISH)
+                                val sb = StringBuilder()
+
+                                sb.append("Monthly Attendance Report\r\n")
+                                sb.append("Employee Name,${escapeCsvCell(employeeFullName)}\r\n")
+                                sb.append("Employee ID,${escapeCsvCell(employeeCode)}\r\n")
+                                sb.append("Month / Year,${escapeCsvCell(monthYearLabel)}\r\n")
+                                sb.append("Total Present,$present\r\n")
+                                sb.append("Total Absent,$absent\r\n")
+                                sb.append("Total Leave,$leave\r\n")
+                                sb.append("Late Count,$late\r\n")
+                                sb.append("Presence Rate,$presencePercent\r\n")
+                                sb.append("\r\n")
+                                sb.append("Date,Day,Status,Clock In,Clock Out,Late Status\r\n")
+
+                                for (day in 1..currentMonth.lengthOfMonth()) {
+                                    val date = currentMonth.atDay(day)
+                                    val record = apiByDate[date]
+                                    val dateStr = date.format(dateCellFmt)
+                                    val dayStr = date.dayOfWeek.getDisplayName(
+                                        java.time.format.TextStyle.SHORT,
+                                        Locale.ENGLISH
+                                    )
+                                    val isWeekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
+
+                                    val statusStr: String
+                                    val clockInStr: String
+                                    val clockOutStr: String
+                                    val lateStatusStr: String
+
+                                    if (record != null) {
+                                        val normalized = record.status?.trim()?.lowercase()
+                                        statusStr = when (normalized) {
+                                            "on_leave", "half_day_leave", "leave" -> "LEAVE"
+                                            "absent" -> "ABSENT"
+                                            "present" -> if (record.isLate) "LATE" else "PRESENT"
+                                            "late" -> "LATE"
+                                            else -> record.status?.trim()?.uppercase()?.ifBlank { "No Record" } ?: "No Record"
+                                        }
+
+                                        val inPunch = record.punches.firstOrNull { it.type.equals("in", ignoreCase = true) }?.time
+                                            ?: record.firstIn
+                                        val outPunch = record.punches.lastOrNull { it.type.equals("out", ignoreCase = true) }?.time
+                                            ?: record.lastOut
+
+                                        clockInStr = parseTimeToHourMinute(inPunch) ?: "—"
+                                        clockOutStr = parseTimeToHourMinute(outPunch) ?: "—"
+                                        lateStatusStr = if (record.isLate) "Yes" else "No"
+                                    } else {
+                                        statusStr = if (isWeekend) "Weekend" else "No Record"
+                                        clockInStr = "—"
+                                        clockOutStr = "—"
+                                        lateStatusStr = "No"
+                                    }
+
+                                    sb.append(
+                                        listOf(
+                                            escapeCsvCell(dateStr),
+                                            escapeCsvCell(dayStr),
+                                            escapeCsvCell(statusStr),
+                                            escapeCsvCell(clockInStr),
+                                            escapeCsvCell(clockOutStr),
+                                            escapeCsvCell(lateStatusStr)
+                                        ).joinToString(",")
+                                    )
+                                    sb.append("\r\n")
+                                }
+
+                                exportRawCsvToDownloads(
+                                    context = context,
+                                    coroutineScope = coroutineScope,
+                                    fileNamePrefix = "Monthly_Attendance_${employeeFullName}_$monthYearLabel",
+                                    csvContent = sb.toString()
+                                )
+                            },
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
+                            border = BorderStroke(1.dp, Primary),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(tokens.buttonHeight),
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = whiteBg)
+                        ) {
                         Icon(
                             imageVector = Icons.Default.FileDownload,
                             contentDescription = null,
@@ -535,18 +634,18 @@ fun AttendanceCalendarScreen(
                 }
             }
 
-            // API Loading Progress Indicator
-            if (isLoadingAttendance || isLoadingMembers) {
-                item {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding * 0.4f),
-                        color = Primary,
-                        trackColor = sectionBorder
-                    )
-                }
-            }
+//            // API Loading Progress Indicator
+//            if (isLoadingAttendance || isLoadingMembers) {
+//                item {
+//                    LinearProgressIndicator(
+//                        modifier = Modifier
+//                            .fillMaxWidth()
+//                            .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding * 0.4f),
+//                        color = Primary,
+//                        trackColor = sectionBorder
+//                    )
+//                }
+//            }
 
             // API Error Banner with Retry
             if (!attendanceError.isNullOrBlank()) {
@@ -1068,6 +1167,7 @@ fun AttendanceCalendarScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

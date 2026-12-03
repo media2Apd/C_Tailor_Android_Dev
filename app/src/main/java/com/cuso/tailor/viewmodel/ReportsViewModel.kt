@@ -1,4 +1,4 @@
-@file:Suppress("unused")
+@file:Suppress("unused", "UNUSED_PARAMETER","DEPRECATION", "AssignedValueIsNeverRead")
 
 package com.cuso.tailor.viewmodel
 
@@ -54,6 +54,8 @@ private const val REIMBURSEMENT_RECENT_URL = "/api/hr/reimbursements/dashboard/r
 // --- IT Report Endpoints ---
 private const val IT_ASSETS_REPORT_URL = "/api/it/reports/it-assets"
 private const val IT_SERVICE_DESK_REPORT_URL = "/api/it/reports/service-desk"
+private const val IT_INTEGRATION_SYNC_REPORT_URL = "/api/it/reports/integration-sync"
+private const val IT_SYSTEM_BACKUP_REPORT_URL = "/api/it/reports/system-backup"
 
 // --- Security Report Endpoints ---
 private const val SECURITY_INCIDENTS_REPORT_URL = "/api/security/reports/incidents-alerts"
@@ -1413,6 +1415,271 @@ class ReportViewModel @Inject constructor(
     }
 
     // =========================================================================
+    // 9A. IT INTEGRATION & SYNC HEALTH REPORT
+    // =========================================================================
+
+    private val _itIntegrationSyncSummary = MutableStateFlow<ItIntegrationSyncSummaryDto?>(null)
+    val itIntegrationSyncSummary: StateFlow<ItIntegrationSyncSummaryDto?> = _itIntegrationSyncSummary.asStateFlow()
+
+    private val _itIntegrationSyncPagingState = MutableStateFlow(PagingUiState<ItIntegrationSyncItemDto>())
+    val itIntegrationSyncPagingState: StateFlow<PagingUiState<ItIntegrationSyncItemDto>> = _itIntegrationSyncPagingState.asStateFlow()
+
+    private val _itIntegrationSyncSearchQuery = MutableStateFlow("")
+    val itIntegrationSyncSearchQuery: StateFlow<String> = _itIntegrationSyncSearchQuery.asStateFlow()
+
+    private val _itIntegrationSyncStatusFilter = MutableStateFlow<Set<String>>(emptySet())
+    private val _itIntegrationSyncExpiredOnlyFilter = MutableStateFlow(false)
+
+    private var itIntegrationSyncCurrentPage = 1
+
+    val filteredItIntegrationSyncList: StateFlow<List<ItIntegrationSyncItemDto>> = combine(
+        _itIntegrationSyncPagingState,
+        _itIntegrationSyncSearchQuery,
+        _itIntegrationSyncStatusFilter,
+        _itIntegrationSyncExpiredOnlyFilter
+    ) { paging, query, statuses, expiredOnly ->
+        val cleanQuery = query.trim().lowercase()
+        paging.items.filter { item ->
+            val platform = item.platform.orEmpty().lowercase()
+            val accountId = item.adAccountId.orEmpty().lowercase()
+            val status = item.statusBadge.orEmpty()
+            val tokenAlert = item.tokenAlert.orEmpty().lowercase()
+
+            val matchesQuery = cleanQuery.isEmpty() ||
+                    platform.contains(cleanQuery) ||
+                    accountId.contains(cleanQuery) ||
+                    status.lowercase().contains(cleanQuery) ||
+                    tokenAlert.contains(cleanQuery)
+
+            val matchesStatus = statuses.isEmpty() || statuses.any { it.equals(status, ignoreCase = true) }
+            val matchesExpired = !expiredOnly || item.isExpired
+
+            matchesQuery && matchesStatus && matchesExpired
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun loadItIntegrationSyncReport() {
+        viewModelScope.launch {
+            fetchItIntegrationSyncInternal(isLoadMore = false)
+        }
+    }
+
+    fun loadMoreItIntegrationSync() {
+        viewModelScope.launch {
+            fetchItIntegrationSyncInternal(isLoadMore = true)
+        }
+    }
+
+    fun onItIntegrationSyncSearchQueryChange(query: String) {
+        _itIntegrationSyncSearchQuery.value = query
+    }
+
+    fun applyItIntegrationSyncFilters(statuses: Set<String>, expiredOnly: Boolean) {
+        _itIntegrationSyncStatusFilter.value = statuses
+        _itIntegrationSyncExpiredOnlyFilter.value = expiredOnly
+    }
+
+    fun clearItIntegrationSyncFilters() {
+        _itIntegrationSyncSearchQuery.value = ""
+        _itIntegrationSyncStatusFilter.value = emptySet()
+        _itIntegrationSyncExpiredOnlyFilter.value = false
+    }
+
+    private suspend fun fetchItIntegrationSyncInternal(isLoadMore: Boolean) {
+        val currentState = _itIntegrationSyncPagingState.value
+        if (isLoadMore) {
+            if (currentState.isLoadingMore || !currentState.canLoadMore) return
+            _itIntegrationSyncPagingState.value = currentState.copy(isLoadingMore = true)
+            itIntegrationSyncCurrentPage++
+        } else {
+            itIntegrationSyncCurrentPage = 1
+            _itIntegrationSyncPagingState.value = currentState.copy(isInitialLoading = true)
+        }
+
+        val res = repo.request<ItIntegrationSyncReportResponse> {
+            get(
+                IT_INTEGRATION_SYNC_REPORT_URL,
+                repo.query("page" to itIntegrationSyncCurrentPage, "limit" to DEFAULT_PAGE_LIMIT)
+            )
+        }
+
+        res.fold(
+            onSuccess = { response ->
+                if (response.success) {
+                    if (response.summary != null) {
+                        _itIntegrationSyncSummary.value = response.summary
+                    }
+                    val incoming = response.data
+                    val existing = if (isLoadMore) _itIntegrationSyncPagingState.value.items else emptyList()
+                    val existingIds = existing.map { it.id }.toSet()
+                    val uniqueNew = incoming.filter { it.id !in existingIds }
+                    val updatedList = existing + uniqueNew
+
+                    val canLoadMore = response.pagination?.let {
+                        itIntegrationSyncCurrentPage < it.totalPages
+                    } ?: (incoming.size >= DEFAULT_PAGE_LIMIT && uniqueNew.isNotEmpty())
+
+                    _itIntegrationSyncPagingState.value = _itIntegrationSyncPagingState.value.copy(
+                        items = updatedList,
+                        isInitialLoading = false,
+                        isLoadingMore = false,
+                        canLoadMore = canLoadMore
+                    )
+                } else {
+                    if (isLoadMore) itIntegrationSyncCurrentPage = (itIntegrationSyncCurrentPage - 1).coerceAtLeast(1)
+                    _itIntegrationSyncPagingState.value = _itIntegrationSyncPagingState.value.copy(
+                        isInitialLoading = false,
+                        isLoadingMore = false
+                    )
+                    DynamicIslandManager.showError(response.message ?: "Failed to load integration sync report")
+                }
+            },
+            onFailure = { err ->
+                if (isLoadMore) itIntegrationSyncCurrentPage = (itIntegrationSyncCurrentPage - 1).coerceAtLeast(1)
+                _itIntegrationSyncPagingState.value = _itIntegrationSyncPagingState.value.copy(
+                    isInitialLoading = false,
+                    isLoadingMore = false
+                )
+                DynamicIslandManager.showError(err.message ?: "Network error loading integration sync report")
+            }
+        )
+    }
+
+    // =========================================================================
+    // 9B. IT SYSTEM & BACKUP HEALTH REPORT
+    // =========================================================================
+
+    private val _itSystemBackupSummary = MutableStateFlow<ItSystemBackupSummaryDto?>(null)
+    val itSystemBackupSummary: StateFlow<ItSystemBackupSummaryDto?> = _itSystemBackupSummary.asStateFlow()
+
+    private val _itSystemBackupPagingState = MutableStateFlow(PagingUiState<ItSystemBackupItemDto>())
+    val itSystemBackupPagingState: StateFlow<PagingUiState<ItSystemBackupItemDto>> = _itSystemBackupPagingState.asStateFlow()
+
+    private val _itSystemBackupSearchQuery = MutableStateFlow("")
+    val itSystemBackupSearchQuery: StateFlow<String> = _itSystemBackupSearchQuery.asStateFlow()
+
+    private val _itSystemBackupStatusFilter = MutableStateFlow<Set<String>>(emptySet())
+    private val _itSystemBackupHealthFilter = MutableStateFlow<Set<String>>(emptySet())
+
+    private var itSystemBackupCurrentPage = 1
+
+    val filteredItSystemBackupList: StateFlow<List<ItSystemBackupItemDto>> = combine(
+        _itSystemBackupPagingState,
+        _itSystemBackupSearchQuery,
+        _itSystemBackupStatusFilter,
+        _itSystemBackupHealthFilter
+    ) { paging, query, statuses, healthStatuses ->
+        val cleanQuery = query.trim().lowercase()
+        paging.items.filter { item ->
+            val backupId = item.backupId.orEmpty().lowercase()
+            val title = item.title.orEmpty().lowercase()
+            val source = item.sourceEntity.orEmpty().lowercase()
+            val environment = item.environment.orEmpty().lowercase()
+            val status = item.statusBadge.orEmpty()
+            val health = item.healthStatus.orEmpty()
+
+            val matchesQuery = cleanQuery.isEmpty() ||
+                    backupId.contains(cleanQuery) ||
+                    title.contains(cleanQuery) ||
+                    source.contains(cleanQuery) ||
+                    environment.contains(cleanQuery) ||
+                    status.lowercase().contains(cleanQuery)
+
+            val matchesStatus = statuses.isEmpty() || statuses.any { it.equals(status, ignoreCase = true) }
+            val matchesHealth = healthStatuses.isEmpty() || healthStatuses.any { it.equals(health, ignoreCase = true) }
+
+            matchesQuery && matchesStatus && matchesHealth
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun loadItSystemBackupReport() {
+        viewModelScope.launch {
+            fetchItSystemBackupInternal(isLoadMore = false)
+        }
+    }
+
+    fun loadMoreItSystemBackup() {
+        viewModelScope.launch {
+            fetchItSystemBackupInternal(isLoadMore = true)
+        }
+    }
+
+    fun onItSystemBackupSearchQueryChange(query: String) {
+        _itSystemBackupSearchQuery.value = query
+    }
+
+    fun applyItSystemBackupFilters(statuses: Set<String>, healthStatuses: Set<String>) {
+        _itSystemBackupStatusFilter.value = statuses
+        _itSystemBackupHealthFilter.value = healthStatuses
+    }
+
+    fun clearItSystemBackupFilters() {
+        _itSystemBackupSearchQuery.value = ""
+        _itSystemBackupStatusFilter.value = emptySet()
+        _itSystemBackupHealthFilter.value = emptySet()
+    }
+
+    private suspend fun fetchItSystemBackupInternal(isLoadMore: Boolean) {
+        val currentState = _itSystemBackupPagingState.value
+        if (isLoadMore) {
+            if (currentState.isLoadingMore || !currentState.canLoadMore) return
+            _itSystemBackupPagingState.value = currentState.copy(isLoadingMore = true)
+            itSystemBackupCurrentPage++
+        } else {
+            itSystemBackupCurrentPage = 1
+            _itSystemBackupPagingState.value = currentState.copy(isInitialLoading = true)
+        }
+
+        val res = repo.request<ItSystemBackupReportResponse> {
+            get(
+                IT_SYSTEM_BACKUP_REPORT_URL,
+                repo.query("page" to itSystemBackupCurrentPage, "limit" to DEFAULT_PAGE_LIMIT)
+            )
+        }
+
+        res.fold(
+            onSuccess = { response ->
+                if (response.success) {
+                    if (response.summary != null) {
+                        _itSystemBackupSummary.value = response.summary
+                    }
+                    val incoming = response.data
+                    val existing = if (isLoadMore) _itSystemBackupPagingState.value.items else emptyList()
+                    val existingIds = existing.map { it.id }.toSet()
+                    val uniqueNew = incoming.filter { it.id !in existingIds }
+                    val updatedList = existing + uniqueNew
+
+                    val canLoadMore = response.pagination?.let {
+                        itSystemBackupCurrentPage < it.totalPages
+                    } ?: (incoming.size >= DEFAULT_PAGE_LIMIT && uniqueNew.isNotEmpty())
+
+                    _itSystemBackupPagingState.value = _itSystemBackupPagingState.value.copy(
+                        items = updatedList,
+                        isInitialLoading = false,
+                        isLoadingMore = false,
+                        canLoadMore = canLoadMore
+                    )
+                } else {
+                    if (isLoadMore) itSystemBackupCurrentPage = (itSystemBackupCurrentPage - 1).coerceAtLeast(1)
+                    _itSystemBackupPagingState.value = _itSystemBackupPagingState.value.copy(
+                        isInitialLoading = false,
+                        isLoadingMore = false
+                    )
+                    DynamicIslandManager.showError(response.message ?: "Failed to load system backup report")
+                }
+            },
+            onFailure = { err ->
+                if (isLoadMore) itSystemBackupCurrentPage = (itSystemBackupCurrentPage - 1).coerceAtLeast(1)
+                _itSystemBackupPagingState.value = _itSystemBackupPagingState.value.copy(
+                    isInitialLoading = false,
+                    isLoadingMore = false
+                )
+                DynamicIslandManager.showError(err.message ?: "Network error loading system backup report")
+            }
+        )
+    }
+
+    // =========================================================================
     // 10. SALES REPORT GENERIC HELPERS & STATE HOLDERS (20 ENDPOINTS)
     // =========================================================================
 
@@ -1592,7 +1859,8 @@ class ReportViewModel @Inject constructor(
     ) { paging, query, priorities ->
         val q = query.trim().lowercase()
         paging.items.filter { item ->
-            (q.isEmpty() || item.fullName.lowercase().contains(q) || item.leadCode.lowercase().contains(q)) &&
+            (q.isEmpty() || item.fullName.lowercase().contains(q) || item.leadCode.lowercase().contains(q) ||
+                    item.mobileNumber.contains(q) || item.salesperson.lowercase().contains(q)) &&
                     (priorities.isEmpty() || priorities.any { it.equals(item.priorityLevel, true) })
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -1624,8 +1892,9 @@ class ReportViewModel @Inject constructor(
         val q = query.trim().lowercase()
         paging.items.filter { item ->
             (q.isEmpty() || item.fullName.lowercase().contains(q) || item.leadCode.lowercase().contains(q) ||
-                    item.channel.lowercase().contains(q)) &&
-                    (channels.isEmpty() || channels.any { it.equals(item.channel, true) })
+                    item.followUpType.lowercase().contains(q) || item.mobileNumber.contains(q) ||
+                    item.loggedBy.lowercase().contains(q)) &&
+                    (channels.isEmpty() || channels.any { it.equals(item.followUpType, true) })
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -1804,7 +2073,10 @@ class ReportViewModel @Inject constructor(
         _custCreditPaging, _custCreditSearch
     ) { paging, query ->
         val q = query.trim().lowercase()
-        paging.items.filter { q.isEmpty() || it.fullName.lowercase().contains(q) || it.customerCode.lowercase().contains(q) }
+        paging.items.filter {
+            q.isEmpty() || it.fullName.lowercase().contains(q) || it.customerCode.lowercase().contains(q) ||
+                    it.mobileNumber.contains(q)
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun loadCustCreditReport(isLoadMore: Boolean = false) = viewModelScope.launch {
@@ -1829,7 +2101,10 @@ class ReportViewModel @Inject constructor(
         _custDormantPaging, _custDormantSearch
     ) { paging, query ->
         val q = query.trim().lowercase()
-        paging.items.filter { q.isEmpty() || it.fullName.lowercase().contains(q) || it.customerCode.lowercase().contains(q) }
+        paging.items.filter {
+            q.isEmpty() || it.fullName.lowercase().contains(q) || it.customerCode.lowercase().contains(q) ||
+                    it.mobileNumber.contains(q) || it.preferredContactMethod.lowercase().contains(q)
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun loadCustDormantReport(isLoadMore: Boolean = false, inactivityDays: Int = 90) = viewModelScope.launch {
@@ -1887,7 +2162,11 @@ class ReportViewModel @Inject constructor(
         _measStalePaging, _measStaleSearch
     ) { paging, query ->
         val q = query.trim().lowercase()
-        paging.items.filter { q.isEmpty() || it.fullName.lowercase().contains(q) || it.customerCode.lowercase().contains(q) }
+        paging.items.filter {
+            q.isEmpty() || it.fullName.lowercase().contains(q) || it.customerCode.lowercase().contains(q) ||
+                    it.mobileNumber.contains(q) || it.garmentName.lowercase().contains(q) ||
+                    it.categoryName.lowercase().contains(q)
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun loadMeasStaleReport(isLoadMore: Boolean = false, staleMonths: Int = 6) = viewModelScope.launch {
@@ -2051,7 +2330,10 @@ class ReportViewModel @Inject constructor(
         _quoteDiscountPaging, _quoteDiscountSearch
     ) { paging, query ->
         val q = query.trim().lowercase()
-        paging.items.filter { q.isEmpty() || it.quotationCode.lowercase().contains(q) || it.clientName.lowercase().contains(q) }
+        paging.items.filter {
+            q.isEmpty() || it.quotationCode.lowercase().contains(q) || it.clientName.lowercase().contains(q) ||
+                    it.salesperson.lowercase().contains(q) || it.status.lowercase().contains(q)
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun loadQuoteDiscountReport(isLoadMore: Boolean = false) = viewModelScope.launch {
@@ -2076,7 +2358,10 @@ class ReportViewModel @Inject constructor(
         _quoteExpiringPaging, _quoteExpiringSearch
     ) { paging, query ->
         val q = query.trim().lowercase()
-        paging.items.filter { q.isEmpty() || it.quotationCode.lowercase().contains(q) || it.clientName.lowercase().contains(q) }
+        paging.items.filter {
+            q.isEmpty() || it.quotationCode.lowercase().contains(q) || it.clientName.lowercase().contains(q) ||
+                    it.clientPhone.contains(q) || it.salesperson.lowercase().contains(q)
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun loadQuoteExpiringReport(isLoadMore: Boolean = false) = viewModelScope.launch {
@@ -2319,8 +2604,16 @@ class ReportViewModel @Inject constructor(
                     item.customerCode.lowercase().contains(cleanQuery) ||
                     item.mobileNumber.lowercase().contains(cleanQuery)
 
-            val effectiveStatus = item.agingStatus.ifBlank { item.status }
-            val matchesStatus = statuses.isEmpty() || statuses.any { it.equals(effectiveStatus, ignoreCase = true) }
+            val derivedStatus = item.agingStatus.ifBlank {
+                item.status.ifBlank {
+                    when {
+                        item.daysOver90 > 0.0 || item.days61To90 > 0.0 -> "Critical"
+                        item.days31To60 > 0.0 || item.days1To30 > 0.0 -> "Follow-up"
+                        else -> "Active"
+                    }
+                }
+            }
+            val matchesStatus = statuses.isEmpty() || statuses.any { it.equals(derivedStatus, ignoreCase = true) }
 
             matchesQuery && matchesStatus
         }
@@ -2381,8 +2674,16 @@ class ReportViewModel @Inject constructor(
                     item.supplierCode.lowercase().contains(cleanQuery) ||
                     item.mobileNumber.lowercase().contains(cleanQuery)
 
-            val effectiveStatus = item.agingStatus.ifBlank { item.status }
-            val matchesStatus = statuses.isEmpty() || statuses.any { it.equals(effectiveStatus, ignoreCase = true) }
+            val derivedStatus = item.agingStatus.ifBlank {
+                item.status.ifBlank {
+                    when {
+                        item.daysOver90 > 0.0 || item.days61To90 > 0.0 -> "Critical"
+                        item.days31To60 > 0.0 || item.days1To30 > 0.0 -> "Follow-up"
+                        else -> "Active"
+                    }
+                }
+            }
+            val matchesStatus = statuses.isEmpty() || statuses.any { it.equals(derivedStatus, ignoreCase = true) }
 
             matchesQuery && matchesStatus
         }
@@ -2441,9 +2742,12 @@ class ReportViewModel @Inject constructor(
             val matchesQuery = cleanQuery.isEmpty() ||
                     item.taxName.lowercase().contains(cleanQuery) ||
                     item.taxType.lowercase().contains(cleanQuery) ||
-                    item.rate.toString().contains(cleanQuery)
+                    item.ratePercent.toString().contains(cleanQuery)
 
-            val matchesType = taxTypes.isEmpty() || taxTypes.any { it.equals(item.taxType, ignoreCase = true) }
+            val matchesType = taxTypes.isEmpty() || taxTypes.any {
+                it.equals(item.taxType, ignoreCase = true) ||
+                        item.taxName.contains(it, ignoreCase = true)
+            }
 
             matchesQuery && matchesType
         }
@@ -2644,11 +2948,17 @@ class ReportViewModel @Inject constructor(
     ) { paging, query, modes ->
         val cleanQuery = query.trim().lowercase()
         paging.items.filter { item ->
+            val custName = item.customer?.customerName.orEmpty().lowercase()
+            val custCode = item.customer?.customerCode.orEmpty().lowercase()
+            val custPhone = item.customer?.mobileNumber.orEmpty()
+
             val matchesQuery = cleanQuery.isEmpty() ||
                     item.paymentNumber.lowercase().contains(cleanQuery) ||
-                    item.customer.customerName.lowercase().contains(cleanQuery) ||
-                    item.customer.customerCode.lowercase().contains(cleanQuery) ||
+                    custName.contains(cleanQuery) ||
+                    custCode.contains(cleanQuery) ||
+                    custPhone.contains(cleanQuery) ||
                     item.paymentMode.lowercase().contains(cleanQuery) ||
+                    item.referenceNumber.lowercase().contains(cleanQuery) ||
                     item.depositedTo.lowercase().contains(cleanQuery)
 
             val matchesMode = modes.isEmpty() || modes.any { it.equals(item.paymentMode, ignoreCase = true) }
@@ -2774,17 +3084,23 @@ class ReportViewModel @Inject constructor(
     ) { paging, query, partyTypes ->
         val cleanQuery = query.trim().lowercase()
         paging.items.filter { item ->
+            val resolvedDoc = item.documentNumber.ifBlank {
+                item.invoiceNumber.ifBlank { item.billNumber }
+            }.lowercase()
             val resolvedName = item.partyName.ifBlank {
                 item.customer?.customerName ?: item.supplier?.supplierName.orEmpty()
+            }.lowercase()
+            val resolvedCode = item.partyCode.ifBlank {
+                item.customer?.customerCode ?: item.supplier?.supplierCode.orEmpty()
             }.lowercase()
             val resolvedPhone = item.mobileNumber.ifBlank {
                 item.customer?.mobileNumber ?: item.supplier?.mobileNumber.orEmpty()
             }
 
             val matchesQuery = cleanQuery.isEmpty() ||
-                    item.documentNumber.lowercase().contains(cleanQuery) ||
+                    resolvedDoc.contains(cleanQuery) ||
                     resolvedName.contains(cleanQuery) ||
-                    item.partyCode.lowercase().contains(cleanQuery) ||
+                    resolvedCode.contains(cleanQuery) ||
                     resolvedPhone.contains(cleanQuery)
 
             val matchesPartyType = partyTypes.isEmpty() || partyTypes.any { it.equals(item.partyType, ignoreCase = true) }
@@ -2799,10 +3115,38 @@ class ReportViewModel @Inject constructor(
             url = FINANCE_OVERDUE_PAYMENTS_URL,
             isLoadMore = isLoadMore,
             pagingFlow = _overduePaymentPagingState,
-            itemId = { it.id.ifBlank { it.documentId.ifBlank { it.documentNumber } } },
+            itemId = { "${it.partyType}_${it.invoiceId.ifBlank { it.billId.ifBlank { it.documentNumber } }}" },
             extractSuccess = { it.success },
             extractMessage = { it.message },
-            extractData = { it.data },
+            extractData = { response ->
+                val customerItems = response.data.map { inv ->
+                    inv.copy(
+                        id = inv.invoiceId,
+                        documentId = inv.invoiceId,
+                        documentNumber = inv.invoiceNumber,
+                        partyType = "Receivable",
+                        partyName = inv.customer?.customerName.orEmpty(),
+                        partyCode = inv.customer?.customerCode.orEmpty(),
+                        mobileNumber = inv.customer?.mobileNumber.orEmpty()
+                    )
+                }
+                val supplierItems = if (!isLoadMore) {
+                    response.supplierOverdueBills.map { bill ->
+                        bill.copy(
+                            id = bill.billId,
+                            documentId = bill.billId,
+                            documentNumber = bill.billNumber,
+                            partyType = "Payable",
+                            partyName = bill.supplier?.supplierName.orEmpty(),
+                            partyCode = bill.supplier?.supplierCode.orEmpty(),
+                            mobileNumber = bill.supplier?.mobileNumber.orEmpty()
+                        )
+                    }
+                } else {
+                    emptyList()
+                }
+                customerItems + supplierItems
+            },
             extractPagination = { it.pagination },
             onSummaryUpdate = { it.summary?.let { s -> _overduePaymentSummary.value = s } }
         )
@@ -3130,9 +3474,11 @@ class ReportViewModel @Inject constructor(
                     item.sku.lowercase().contains(cleanQuery) ||
                     item.warehouse.lowercase().contains(cleanQuery) ||
                     item.handledBy.lowercase().contains(cleanQuery) ||
-                    item.materialClassification.lowercase().contains(cleanQuery)
+                    item.materialType.lowercase().contains(cleanQuery) ||
+                    item.typeBadge.lowercase().contains(cleanQuery) ||
+                    item.reason.lowercase().contains(cleanQuery)
 
-            val matchesStream = streams.isEmpty() || streams.any { it.equals(item.usageStream, ignoreCase = true) }
+            val matchesStream = streams.isEmpty() || streams.any { it.equals(item.typeBadge, ignoreCase = true) }
 
             matchesQuery && matchesStream
         }
@@ -3506,8 +3852,9 @@ class ReportViewModel @Inject constructor(
     ) { paging, query, categories ->
         val q = query.trim().lowercase()
         paging.items.filter { item ->
-            (q.isEmpty() || item.reviewCode.lowercase().contains(q) || item.orderCode.lowercase().contains(q) ||
-                    item.customerName.lowercase().contains(q) || item.customerPhone.contains(q)) &&
+            (q.isEmpty() || item.feedbackCode.lowercase().contains(q) || item.customerCode.lowercase().contains(q) ||
+                    item.customerName.lowercase().contains(q) || item.phone.contains(q) ||
+                    item.reviewTitle.lowercase().contains(q) || item.comments.lowercase().contains(q)) &&
                     (categories.isEmpty() || categories.any { it.equals(item.npsCategory, true) })
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -3515,7 +3862,8 @@ class ReportViewModel @Inject constructor(
     fun loadFeedbackNpsReport(isLoadMore: Boolean = false) = viewModelScope.launch {
         executeSalesPagedFetch<CustomerFeedbackSummaryResponse, CustomerFeedbackReportItemDto>(
             "svc_feedback_nps", SERVICE_FEEDBACK_NPS_URL, isLoadMore, _feedbackNpsPaging,
-            itemId = { it.id }, extractSuccess = { it.success }, extractMessage = { it.message },
+            itemId = { it.feedbackId.ifBlank { it.feedbackCode } },
+            extractSuccess = { it.success }, extractMessage = { it.message },
             extractData = { it.data }, extractPagination = { it.pagination },
             onSummaryUpdate = { it.summary?.let { s -> _feedbackNpsSummary.value = s } }
         )
@@ -3540,18 +3888,20 @@ class ReportViewModel @Inject constructor(
     ) { paging, query, severities, statuses, breachedOnly ->
         val q = query.trim().lowercase()
         paging.items.filter { item ->
-            (q.isEmpty() || item.complaintCode.lowercase().contains(q) || item.orderCode.lowercase().contains(q) ||
-                    item.customerName.lowercase().contains(q) || item.assignedTo.lowercase().contains(q)) &&
+            (q.isEmpty() || item.complaintCode.lowercase().contains(q) || item.customerName.lowercase().contains(q) ||
+                    item.customerPhone.contains(q) || item.garmentName.lowercase().contains(q) ||
+                    item.complaintCategory.lowercase().contains(q) || item.complaintTitle.lowercase().contains(q)) &&
                     (severities.isEmpty() || severities.any { it.equals(item.severity, true) }) &&
                     (statuses.isEmpty() || statuses.any { it.equals(item.status, true) }) &&
-                    (!breachedOnly || item.isSlaBreached)
+                    (!breachedOnly || item.slaBreached)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun loadComplaintsReport(isLoadMore: Boolean = false) = viewModelScope.launch {
         executeSalesPagedFetch<ComplaintsEscalationResponse, ComplaintEscalationItemDto>(
             "svc_complaints", SERVICE_COMPLAINTS_URL, isLoadMore, _complaintsPaging,
-            itemId = { it.id }, extractSuccess = { it.success }, extractMessage = { it.message },
+            itemId = { it.complaintId.ifBlank { it.complaintCode } },
+            extractSuccess = { it.success }, extractMessage = { it.message },
             extractData = { it.data }, extractPagination = { it.pagination },
             onSummaryUpdate = { it.summary?.let { s -> _complaintsSummary.value = s } }
         )
@@ -3841,9 +4191,9 @@ class ReportViewModel @Inject constructor(
                     item.campaignName.lowercase().contains(q) ||
                     item.campaignCode.lowercase().contains(q) ||
                     item.platform.lowercase().contains(q) ||
-                    item.channel.lowercase().contains(q)
+                    item.channelType.lowercase().contains(q)
 
-            val matchesStatus = statuses.isEmpty() || statuses.any { it.equals(item.status, ignoreCase = true) }
+            val matchesStatus = statuses.isEmpty() || statuses.any { it.equals(item.statusBadge, ignoreCase = true) }
             val matchesPlatform = platforms.isEmpty() || platforms.any { it.equals(item.platform, ignoreCase = true) }
 
             matchesQuery && matchesStatus && matchesPlatform
@@ -3896,17 +4246,16 @@ class ReportViewModel @Inject constructor(
         _channelPerfPaging,
         _channelPerfSearch,
         _channelPerfStatusFilter
-    ) { paging, query, statuses ->
+    ) { paging, query, platforms ->
         val q = query.trim().lowercase()
         paging.items.filter { item ->
             val matchesQuery = q.isEmpty() ||
                     item.channelName.lowercase().contains(q) ||
-                    item.channelCode.lowercase().contains(q) ||
-                    item.channelType.lowercase().contains(q)
+                    item.platform.lowercase().contains(q)
 
-            val matchesStatus = statuses.isEmpty() || statuses.any { it.equals(item.status, ignoreCase = true) }
+            val matchesPlatform = platforms.isEmpty() || platforms.any { it.equals(item.platform, ignoreCase = true) }
 
-            matchesQuery && matchesStatus
+            matchesQuery && matchesPlatform
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -3916,7 +4265,7 @@ class ReportViewModel @Inject constructor(
             url = MARKETING_CHANNEL_PERF_URL,
             isLoadMore = isLoadMore,
             pagingFlow = _channelPerfPaging,
-            itemId = { it.id.ifBlank { it.channelCode.ifBlank { it.channelName } } },
+            itemId = { it.id.ifBlank { "${it.channelName}_${it.platform}" } },
             extractSuccess = { it.success },
             extractMessage = { it.message },
             extractData = { it.data },

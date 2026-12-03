@@ -888,3 +888,183 @@ data class MeasurementFieldEntry(
     @SerializedName("subLabel") val subLabel: String? = null,
     @SerializedName("value") val value: String? = null
 )
+
+// =============================================================
+// 1. Customer Profile View-One Response (/api/sales/customers/view-one/{id})
+// =============================================================
+
+data class CustomerProfileViewOneResponse(
+    val success: Boolean = false,
+    val data: CustomerProfileDetailDto? = null,
+    val message: String? = null
+)
+
+data class CustomerProfileDetailDto(
+    @SerializedName("_id")
+    val id: String = "",
+    val organizationId: String? = null,
+    val branchId: CustomerBranchRefDto? = null,
+    val customerCode: String = "",
+    val fullName: String = "",
+    val mobileNumber: String = "",
+    val email: String? = null,
+    val customerType: String = "",
+    val gender: String? = null,
+    val dateOfBirth: String? = null,
+    val preferredLanguage: String? = null,
+    val preferredContactMethod: String? = null,
+    val customerLevel: String? = null,
+    val creditLimit: Double = 0.0,
+    val creditPeriodDays: Int = 0,
+    val storeCredit: Double = 0.0,
+    val billingAddress: CustomerAddressDetailDto? = null,
+    val sameAsBillingAddress: Boolean = true,
+    val shippingAddress: CustomerAddressDetailDto? = null,
+    val taxIdType: String? = null,
+    val taxId: String? = null,
+    val approvalStatus: String? = null,
+    val status: String = "",
+    val customFields: CustomerCustomFieldsDto? = null,
+    val createdBy: CustomerUserRefDto? = null,
+    val updatedBy: CustomerUserRefDto? = null,
+    val createdAt: String? = null,
+    val updatedAt: String? = null
+)
+
+data class CustomerBranchRefDto(
+    @SerializedName("_id")
+    val id: String = "",
+    val branchCode: String? = null,
+    val name: String? = null
+)
+
+data class CustomerAddressDetailDto(
+    val flatNo: String? = null,
+    val street: String? = null,
+    val areaZone: String? = null,
+    val city: String? = null,
+    val subdivisionCode: String? = null,
+    val subdivisionName: String? = null,
+    val countryCode: String? = null,
+    val countryName: String? = null,
+    val pincode: String? = null
+)
+
+data class CustomerCustomFieldsDto(
+    val notes: String? = null,
+    val internalNotes: String? = null
+)
+
+data class CustomerUserRefDto(
+    @SerializedName("_id")
+    val id: String = "",
+    val firstName: String? = null,
+    val lastName: String? = null
+)
+
+// =============================================================
+// 2. Customer Measurements Response (/api/sales/customers/measurements/view-all/{id})
+// =============================================================
+
+data class CustomerMeasurementsViewAllResponse(
+    val success: Boolean = false,
+    val data: List<CustomerMeasurementRecordDto> = emptyList(),
+    val message: String? = null
+)
+
+data class CustomerMeasurementRecordDto(
+    @SerializedName("_id")
+    val id: String = "",
+    val organizationId: String? = null,
+    val garmentId: MeasurementGarmentRefDto? = null,
+    val garmentCategoryId: MeasurementCategoryRefDto? = null,
+    val segmentId: MeasurementSegmentRefDto? = null,
+    val customerId: MeasurementCustomerRefDto? = null,
+    val createdAt: String? = null,
+    val measuredAt: String? = null,
+    val measurements: List<CustomerMeasurementFieldDto> = emptyList(),
+    val status: String = "",
+    val updatedAt: String? = null
+)
+
+data class MeasurementGarmentRefDto(
+    @SerializedName("_id")
+    val id: String = "",
+    val name: String = "",
+    val displayName: String? = null,
+    val code: String? = null,
+    val imageUrl: String? = null
+)
+
+data class MeasurementCategoryRefDto(
+    @SerializedName("_id")
+    val id: String = "",
+    val name: String = "",
+    val displayName: String? = null,
+    val image: String? = null
+)
+
+data class MeasurementSegmentRefDto(
+    @SerializedName("_id")
+    val id: String = "",
+    val name: String = "",
+    val displayName: String? = null
+)
+
+data class MeasurementCustomerRefDto(
+    @SerializedName("_id")
+    val id: String = "",
+    val customerCode: String? = null,
+    val fullName: String? = null,
+    val mobileNumber: String? = null
+)
+
+data class CustomerMeasurementFieldDto(
+    @SerializedName("_id")
+    val id: String = "",
+    val fieldId: MeasurementFieldDefDto? = null,
+    val fieldName: String = "",
+    val entries: List<CustomerMeasurementEntryDto> = emptyList(),
+    val fitAllowance: Double = 0.0
+)
+
+data class MeasurementFieldDefDto(
+    @SerializedName("_id")
+    val id: String = "",
+    val name: String = "",
+    val displayName: String? = null,
+    val inputType: String? = null,
+    val unit: String? = null,
+    val options: List<String> = emptyList()
+)
+
+data class CustomerMeasurementEntryDto(
+    @SerializedName("_id")
+    val id: String = "",
+    val subLabel: String? = null,
+    val value: Double? = null
+)
+
+// =============================================================
+// 3. Customer Orders Response (/api/sales/customers/orders/{id})
+// =============================================================
+
+data class CustomerOrdersListResponse(
+    val success: Boolean = false,
+    val data: List<CustomerOrderItemDto> = emptyList(),
+    val message: String? = null
+)
+
+data class CustomerOrderItemDto(
+    @SerializedName("_id")
+    val id: String = "",
+    val orderCode: String = "",
+    val orderDate: String? = null,
+    val dueDate: String? = null,
+    val priority: String? = null,
+    val grandTotal: Double = 0.0,
+    val deliveryMethod: String? = null,
+    val advanceAmountPaid: Double = 0.0,
+    val balanceAmount: Double = 0.0,
+    val status: String = ""
+)

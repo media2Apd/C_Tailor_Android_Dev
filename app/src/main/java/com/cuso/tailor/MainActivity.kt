@@ -78,7 +78,6 @@ import com.cuso.tailor.view.composable.DeveloperModeBlockScreen
 import com.cuso.tailor.utils.LocalCurrencySymbol
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.graphics.Color
 import com.cuso.tailor.view.composable.ForceUpdateBlockScreen
 import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
@@ -86,7 +85,11 @@ import com.google.android.play.core.appupdate.AppUpdateOptions
 import com.google.android.play.core.install.model.AppUpdateType
 import com.google.android.play.core.install.model.UpdateAvailability
 import androidx.core.net.toUri
-import com.cuso.tailor.view.composable.TailorSplashScreen
+import com.cuso.tailor.repository.AccountSetupRedirectManager
+import com.cuso.tailor.view.composable.SetNewPasswordScreen
+import com.cuso.tailor.view.composable.TwoFactorSetupScreen
+import kotlinx.coroutines.launch
+
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
@@ -197,6 +200,18 @@ class MainActivity : ComponentActivity() {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
 
+        // Keep the default OS splash screen visible until login state is resolved to avoid a white flash
+        splashScreen.setKeepOnScreenCondition {
+            !isDeveloperModeOn && !isForceUpdateBlocked && isLoggedInState == null
+        }
+
+        // Resolve authentication state immediately on background thread
+        lifecycleScope.launch {
+            isLoggedInState = withContext(Dispatchers.IO) {
+                sessionManager.isLoggedIn()
+            }
+        }
+
         // Block screenshots, screen recording, recent-apps thumbnail
         window.setFlags(
             WindowManager.LayoutParams.FLAG_SECURE,
@@ -208,13 +223,6 @@ class MainActivity : ComponentActivity() {
         // Check developer mode before rendering UI
         isDeveloperModeOn = checkDeveloperMode()
 
-        // Exit static OS splash immediately without fade-out delay
-        splashScreen.setKeepOnScreenCondition { false }
-        splashScreen.setOnExitAnimationListener { splashView ->
-            splashView.remove()
-        }
-
-        // Invoke setContent immediately so the animated splash renders on the very first frame
         setContent {
             // Initialize observers and update check after first composition
             LaunchedEffect(Unit) {
@@ -239,50 +247,28 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             } else {
-                // Developer mode OFF: unga existing flow appadiye
-// Hold splash screen until minimum loader animation duration and session check complete
-                var splashFinished by remember { mutableStateOf(false) }
-
-                // Check login state on background thread without blocking main thread
-                LaunchedEffect(Unit) {
-                    val loggedIn = withContext(Dispatchers.IO) {
-                        sessionManager.isLoggedIn()
-                    }
-                    isLoggedInState = loggedIn
-                }
-
-                // Render animated PageLoader splash screen
-                if (!splashFinished || isLoggedInState == null) {
-                    CusoTailorTheme {
-                        TailorSplashScreen(
-                            isReady = isLoggedInState != null,
-                            onSplashFinished = { splashFinished = true },
-                            minDisplayMs = 2400L,
-                            label = "Cuso Tailor",
-                            backgroundColor = Color.White
-                        )
-                    }
-                } else {
-                    // Render UI once authentication check and splash animation are complete
-                    isLoggedInState?.let { isLoggedIn ->
+                // Render UI once authentication check is complete (OS splash covers null state)
+                isLoggedInState?.let { isLoggedIn ->
                 val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
                 val tokens = getAdaptiveTokens(windowSizeClass.widthSizeClass)
                 val isAppBusy by AppLoadingManager.busyState.collectAsState()
 
-                var globalSuccessMessage by remember { mutableStateOf<String?>(null) }
-                var globalErrorMessage by remember { mutableStateOf<String?>(null) }
+                        var globalSuccessMessage by remember { mutableStateOf<String?>(null) }
+                        var globalErrorMessage by remember { mutableStateOf<String?>(null) }
 
-                LaunchedEffect(Unit) {
-                    DynamicIslandManager.successMessage.collect { message ->
-                        globalSuccessMessage = message
-                    }
-                }
+                        LaunchedEffect(Unit) {
+                            DynamicIslandManager.successMessage.collect { message ->
+                                globalErrorMessage = null
+                                globalSuccessMessage = message
+                            }
+                        }
 
-                LaunchedEffect(Unit) {
-                    DynamicIslandManager.errorMessage.collect { message ->
-                        globalErrorMessage = message
-                    }
-                }
+                        LaunchedEffect(Unit) {
+                            DynamicIslandManager.errorMessage.collect { message ->
+                                globalSuccessMessage = null
+                                globalErrorMessage = message
+                            }
+                        }
                 val activeCurrencySymbol by CurrencyHelper.symbolFlow.collectAsState()
 
                 CompositionLocalProvider(
@@ -355,7 +341,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                    }
                 }
             }
         }
@@ -375,6 +360,30 @@ fun AppNav(
     LaunchedEffect(Unit) {
         AuthEventManager.sessionExpiredEvent.collect { message ->
             sessionExpiredMessage = message.ifBlank { SESSION_EXPIRED_DEFAULT_MESSAGE }
+        }
+    }
+
+    // Redirect immediately to 2FA setup or password change without flashing WorkspaceLockedScreen
+    LaunchedEffect(Unit) {
+        AccountSetupRedirectManager.redirectEvent.collect { code ->
+            when (code) {
+                "TWO_FA_SETUP_REQUIRED" -> {
+                    if (navController.currentDestination?.route?.startsWith("two-factor-setup") != true) {
+                        navController.navigate("two-factor-setup?fromSettings=false") {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                "PASSWORD_CHANGE_REQUIRED" -> {
+                    if (navController.currentDestination?.route?.startsWith("set-new-password") != true) {
+                        navController.navigate("set-new-password?challengeToken=") {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -469,6 +478,69 @@ fun AppNav(
         ) { backStackEntry ->
             val resetToken = backStackEntry.arguments?.getString("resetToken") ?: ""
             ResetPassword(resetToken = resetToken, navController = navController)
+        }
+
+        composable(
+            route = "set-new-password?challengeToken={challengeToken}",
+            arguments = listOf(navArgument("challengeToken") {
+                type = NavType.StringType
+                defaultValue = ""
+            })
+        ) { backStackEntry ->
+            val challengeToken = backStackEntry.arguments?.getString("challengeToken").orEmpty()
+            SetNewPasswordScreen(
+                challengeToken = challengeToken,
+                onNavigateToTwoFactorSetup = {
+                    navController.navigate("two-factor-setup") {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateHome = {
+                    navController.navigate("home") {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onBackToLogin = {
+                    navController.navigate("login?message=") {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = "two-factor-setup?fromSettings={fromSettings}",
+            arguments = listOf(navArgument("fromSettings") {
+                type = NavType.BoolType
+                defaultValue = false
+            })
+        ) { backStackEntry ->
+            val fromSettings = backStackEntry.arguments?.getBoolean("fromSettings") ?: false
+            TwoFactorSetupScreen(
+                onFinishSetup = {
+                    if (fromSettings) {
+                        navController.popBackStack()
+                    } else {
+                        navController.navigate("home") {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                },
+                onBackToLogin = {
+                    if (fromSettings) {
+                        navController.popBackStack()
+                    } else {
+                        navController.navigate("login?message=") {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            )
         }
 
         composable("home") {

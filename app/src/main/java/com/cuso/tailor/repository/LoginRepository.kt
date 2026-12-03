@@ -8,6 +8,8 @@ import com.cuso.tailor.database.entities.*
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.GoogleLoginData
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.LoginData
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.Organization
+import com.cuso.tailor.model.login_forgotPassword_resetPassword.Tokens
+import com.cuso.tailor.model.login_forgotPassword_resetPassword.User
 import javax.inject.Inject
 
 class LoginRepository @Inject constructor(
@@ -22,14 +24,19 @@ class LoginRepository @Inject constructor(
     // Login
     // ---------------------------------------------------------
     suspend fun saveLoginData(loginData: LoginData) {
+        // Safely cast through Any? because Gson can assign null to non-null Kotlin fields at runtime
+        val rawUser: Any = loginData.user
+        val user = rawUser as? User ?: return
+        val rawTokens: Any = loginData.tokens
+        val tokens = rawTokens as? Tokens ?: return
+        val rawOrg: Any = user.organizationId
+        val org = rawOrg as? Organization
+
         db.withTransaction {
             clearAll()
-            val user = loginData.user
-            val org = user.organizationId
-            val tokens = loginData.tokens
 
             // 1. Save User
-            // orEmpty() protects against explicit "null" from the server (e.g. profilePicture: null)
+            // orEmpty() protects against omitted or null JSON fields from partial setup responses
             db.userDao().insertUser(
                 UserEntity(
                     id = user.id,
@@ -40,13 +47,15 @@ class LoginRepository @Inject constructor(
                     profilePicture = user.profilePicture,
                     role = user.role,
                     memberId = user.memberId,
-                    organizationId = org._id,
+                    organizationId = org?._id.orEmpty(),
                     companySize = ""
                 )
             )
 
-            // 2-5. Organization, lists, subscription, settings (shared helper)
-            saveOrgTables(org)
+            // 2-5. Organization, lists, subscription, settings (only when organization is present)
+            if (org != null) {
+                saveOrgTables(org)
+            }
 
             // 6. Save Tokens
             db.tokensDao().insertTokens(

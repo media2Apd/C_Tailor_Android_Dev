@@ -7,7 +7,7 @@
 //    "unused_parameter",
 //    "UnusedMaterial3ScaffoldPaddingParameter"
 //)
-//package com.cuso.tailor.view.composable
+package com.cuso.tailor.view.composable
 //
 //import android.content.Intent
 //import android.net.Uri

@@ -31,13 +31,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.service.*
 import com.cuso.tailor.ui.theme.*
-import com.cuso.tailor.view.composable.PageLoader
+import com.cuso.tailor.view.composable.ServicesDashboardSkeleton
 import com.cuso.tailor.view.composable.StatusBadge
 import com.cuso.tailor.viewmodel.ServicesViewModel
 
@@ -50,6 +49,7 @@ fun ServicesDashboardScreen(
     viewModel: ServicesViewModel = hiltViewModel()
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     val analytics by viewModel.analytics.collectAsStateWithLifecycle()
     val charts by viewModel.charts.collectAsStateWithLifecycle()
     val recentRequests by viewModel.recentRequests.collectAsStateWithLifecycle()
@@ -59,12 +59,7 @@ fun ServicesDashboardScreen(
     val isLoading by viewModel.isDashboardLoading.collectAsStateWithLifecycle()
 
     if (isLoading) {
-        // Show full-screen PageLoader while service dashboard data loads
-        PageLoader(
-            label = "Loading services",
-            messages = listOf("Fetching service orders", "Syncing workshop status", "Almost done"),
-            fullScreen = true
-        )
+        ServicesDashboardSkeleton()
         return
     }
 
@@ -73,105 +68,148 @@ fun ServicesDashboardScreen(
             .fillMaxSize()
             .background(Color.Transparent),
         contentPadding = PaddingValues(tokens.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(gap)
     ) {
-        // 1. Dynamic 6 KPI Cards from API (2 Cards Per Row Grid)
+        // 1. Dynamic 6 KPI Cards from API (2 cols on mobile, 3 cols on tablet)
         item {
             val kpis = analytics?.kpi
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                 Row(
-                    Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
                         .padding(tokens.screenPadding)
                 ) {
                     Text(
-                        "Service Dashboard", fontWeight = FontWeight.Medium, fontSize = tokens.bodyMedium, color = title_color
-                    )
-                }
-                // Row 1
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DynamicKpiCard(
-                        modifier = Modifier.weight(1f),
-                        title = "Total Service Orders",
-                        item = kpis?.totalOrders,
-                        icon = Icons.AutoMirrored.Outlined.Assignment,
-                        iconBg = cyanBg,
-                        lineColor = BluePrimary
-                    )
-                    DynamicKpiCard(
-                        modifier = Modifier.weight(1f),
-                        title = "In Workshop",
-                        item = kpis?.inWorkshop,
-                        icon = Icons.Outlined.Sync,
-                        iconBg = primary_light,
-                        lineColor = chartBlue
+                        text = "Service Dashboard",
+                        fontWeight = FontWeight.Medium,
+                        fontSize = tokens.bodyMedium,
+                        color = title_color
                     )
                 }
 
-                // Row 2
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DynamicKpiCard(
-                        modifier = Modifier.weight(1f),
-                        title = "Ready for Delivery",
-                        item = kpis?.readyDelivery,
-                        icon = Icons.Outlined.CheckCircleOutline,
-                        iconBg = yellowBg,
-                        lineColor = chartAmber
-                    )
-                    DynamicKpiCard(
-                        modifier = Modifier.weight(1f),
-                        title = "Urgent Priority",
-                        item = kpis?.urgentJobs,
-                        icon = Icons.AutoMirrored.Outlined.KeyboardReturn,
-                        iconBg = redBg,
-                        lineColor = redText
-                    )
-                }
+                val kpiCards: List<@Composable (Modifier) -> Unit> = listOf(
+                    { mod ->
+                        DynamicKpiCard(
+                            modifier = mod,
+                            title = "Total Service Orders",
+                            item = kpis?.totalOrders,
+                            icon = Icons.AutoMirrored.Outlined.Assignment,
+                            iconBg = cyanBg,
+                            lineColor = BluePrimary
+                        )
+                    },
+                    { mod ->
+                        DynamicKpiCard(
+                            modifier = mod,
+                            title = "In Workshop",
+                            item = kpis?.inWorkshop,
+                            icon = Icons.Outlined.Sync,
+                            iconBg = primary_light,
+                            lineColor = chartBlue
+                        )
+                    },
+                    { mod ->
+                        DynamicKpiCard(
+                            modifier = mod,
+                            title = "Ready for Delivery",
+                            item = kpis?.readyDelivery,
+                            icon = Icons.Outlined.CheckCircleOutline,
+                            iconBg = yellowBg,
+                            lineColor = chartAmber
+                        )
+                    },
+                    { mod ->
+                        DynamicKpiCard(
+                            modifier = mod,
+                            title = "Urgent Priority",
+                            item = kpis?.urgentJobs,
+                            icon = Icons.AutoMirrored.Outlined.KeyboardReturn,
+                            iconBg = redBg,
+                            lineColor = redText
+                        )
+                    },
+                    { mod ->
+                        DynamicKpiCard(
+                            modifier = mod,
+                            title = "Open Complaints",
+                            item = kpis?.openComplaints,
+                            icon = Icons.Outlined.ReportProblem,
+                            iconBg = redBg,
+                            lineColor = redText
+                        )
+                    },
+                    { mod ->
+                        DynamicKpiCard(
+                            modifier = mod,
+                            title = "Customer Rating",
+                            item = kpis?.customerSatisfaction,
+                            icon = Icons.Outlined.StarOutline,
+                            iconBg = greenBg,
+                            lineColor = greentext
+                        )
+                    }
+                )
 
-                // Row 3
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DynamicKpiCard(
-                        modifier = Modifier.weight(1f),
-                        title = "Open Complaints",
-                        item = kpis?.openComplaints,
-                        icon = Icons.Outlined.ReportProblem,
-                        iconBg = redBg,
-                        lineColor = redText
-                    )
-                    DynamicKpiCard(
-                        modifier = Modifier.weight(1f),
-                        title = "Customer Rating",
-                        item = kpis?.customerSatisfaction,
-                        icon = Icons.Outlined.StarOutline,
-                        iconBg = greenBg,
-                        lineColor = greentext
-                    )
+                val kpiColumns = if (tokens.isTablet) 3 else 2
+                kpiCards.chunked(kpiColumns).forEach { rowCards ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        rowCards.forEach { renderCard ->
+                            renderCard(
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                        }
+                        repeat(kpiColumns - rowCards.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
 
-        // 2. Dynamic Service Requests & Completions Graph (Charts Endpoint)
-        item {
-            DynamicRequestsCompletionsGraphCard(lineData = charts?.lineChartData.orEmpty())
+        // 2 & 3. Line Chart + Donut Chart (Side-by-side on tablet, stacked on mobile)
+        if (tokens.isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    DynamicRequestsCompletionsGraphCard(
+                        lineData = charts?.lineChartData.orEmpty(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    DynamicRequestDistributionCard(
+                        pieData = charts?.statusPieChart.orEmpty(),
+                        totalCount = charts?.totalJobsCount ?: 0,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
+            }
+        } else {
+            item {
+                DynamicRequestsCompletionsGraphCard(lineData = charts?.lineChartData.orEmpty())
+            }
+            item {
+                DynamicRequestDistributionCard(
+                    pieData = charts?.statusPieChart.orEmpty(),
+                    totalCount = charts?.totalJobsCount ?: 0
+                )
+            }
         }
 
-        // 3. Dynamic Request Distribution Donut Chart & Legend (Charts Endpoint)
-        item {
-            DynamicRequestDistributionCard(
-                pieData = charts?.statusPieChart.orEmpty(),
-                totalCount = charts?.totalJobsCount ?: 0
-            )
-        }
-
-        // 4. Dynamic Recent Service Requests Table (Recent Requests Endpoint)
+        // 4. Dynamic Recent Service Requests Table
         item {
             DynamicRecentRequestsTableCard(
                 items = recentRequests,
@@ -179,7 +217,7 @@ fun ServicesDashboardScreen(
             )
         }
 
-        // 5. Dynamic Active Workshop Job Cards Table (Recent Job Cards Endpoint)
+        // 5. Dynamic Active Workshop Job Cards Table
         item {
             DynamicJobCardsTableCard(
                 items = recentJobCards,
@@ -187,7 +225,7 @@ fun ServicesDashboardScreen(
             )
         }
 
-        // 6. Dynamic Complaints & Support Queue Table (Recent Complaints Endpoint)
+        // 6. Dynamic Complaints & Support Queue Table
         item {
             DynamicComplaintsTableCard(
                 items = recentComplaints,
@@ -195,7 +233,7 @@ fun ServicesDashboardScreen(
             )
         }
 
-        // 7. Dynamic Recent Customer Reviews Table (Recent Feedbacks Endpoint)
+        // 7. Dynamic Recent Customer Reviews Table
         item {
             DynamicCustomerReviewsTableCard(
                 items = recentFeedbacks,
@@ -218,6 +256,7 @@ private fun DynamicKpiCard(
     lineColor: Color
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     val valueText = item?.value?.toString() ?: "0"
     val trendText = item?.trend ?: "+ 0%"
     val trendUp = item?.trendUp ?: true
@@ -229,8 +268,10 @@ private fun DynamicKpiCard(
         color = whiteBg
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(gap * 1.15f),
+            verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -238,15 +279,19 @@ private fun DynamicKpiCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier.size(30.dp).background(iconBg, RoundedCornerShape(8.dp)),
+                    modifier = Modifier
+                        .size(tokens.iconSize * 1.65f)
+                        .background(iconBg, RoundedCornerShape(tokens.cardCornerRadius * 0.5f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(imageVector = icon, contentDescription = null, tint = lineColor, modifier = Modifier.size(16.dp))
+                    Icon(imageVector = icon, contentDescription = null, tint = lineColor, modifier = Modifier.size(tokens.iconSize * 0.9f))
                 }
 
-                // Dynamic Canvas Sparkline sized proportionally for 2-column layout
+                // Dynamic Canvas Sparkline sized proportionally
                 Box(
-                    modifier = Modifier.width(48.dp).height(14.dp)
+                    modifier = Modifier
+                        .width(tokens.fieldHeight * 1.2f)
+                        .height(tokens.iconSize * 0.78f)
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val w = size.width
@@ -272,13 +317,13 @@ private fun DynamicKpiCard(
                                 val y = if (maxVal == minVal) h / 2f else h - ((v - minVal) / range * h)
                                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                             }
-                            drawPath(path, color = lineColor, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                            drawPath(path, color = lineColor, style = Stroke(width = (gap * 0.2f).toPx(), cap = StrokeCap.Round))
                         } else {
                             drawLine(
                                 color = lineColor,
                                 start = Offset(0f, h / 2f),
                                 end = Offset(w, h / 2f),
-                                strokeWidth = 2.dp.toPx(),
+                                strokeWidth = (gap * 0.2f).toPx(),
                                 cap = StrokeCap.Round
                             )
                         }
@@ -304,13 +349,13 @@ private fun DynamicKpiCard(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                horizontalArrangement = Arrangement.spacedBy(gap * 0.3f)
             ) {
                 Icon(
                     imageVector = if (trendUp) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
                     contentDescription = null,
                     tint = if (trendUp) greentext else redText,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(tokens.iconSize * 0.68f)
                 )
                 Text(
                     text = trendText,
@@ -335,26 +380,30 @@ private fun DynamicKpiCard(
 // 2. Dynamic Service Requests & Completions Graph
 // =============================================================================
 @Composable
-private fun DynamicRequestsCompletionsGraphCard(lineData: List<ServiceLineChartItem>) {
+private fun DynamicRequestsCompletionsGraphCard(
+    lineData: List<ServiceLineChartItem>,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
         Column(
-            modifier = Modifier.padding(tokens.extraPadding),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(gap),
+            verticalArrangement = Arrangement.spacedBy(gap)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.4f)) {
                 Text(
                     text = "Service Requests & Completions",
                     fontSize = tokens.bodySmall,
                     fontWeight = FontWeight.Medium,
                     color = TextPrimary
                 )
-                Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(14.dp))
+                Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.78f))
             }
             Text(
                 text = "Requests received vs successfully completed",
@@ -364,7 +413,7 @@ private fun DynamicRequestsCompletionsGraphCard(lineData: List<ServiceLineChartI
             )
 
             // Dynamic Chart Canvas
-            Box(modifier = Modifier.fillMaxWidth().height(140.dp)) {
+            Box(modifier = Modifier.fillMaxWidth().height(tokens.cardHeight * 1.4f)) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
@@ -383,7 +432,7 @@ private fun DynamicRequestsCompletionsGraphCard(lineData: List<ServiceLineChartI
                             val y = h - (count / peak * (h - 24f)) - 12f
                             if (i == 0) reqPath.moveTo(x, y) else reqPath.lineTo(x, y)
                         }
-                        drawPath(reqPath, color = BluePrimary, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+                        drawPath(reqPath, color = BluePrimary, style = Stroke(width = (gap * 0.25f).toPx(), cap = StrokeCap.Round))
 
                         // Completions curve (chartBlue)
                         val compPath = Path()
@@ -393,10 +442,9 @@ private fun DynamicRequestsCompletionsGraphCard(lineData: List<ServiceLineChartI
                             val y = h - (count / peak * (h - 24f)) - 12f
                             if (i == 0) compPath.moveTo(x, y) else compPath.lineTo(x, y)
                         }
-                        drawPath(compPath, color = chartBlue, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+                        drawPath(compPath, color = chartBlue, style = Stroke(width = (gap * 0.25f).toPx(), cap = StrokeCap.Round))
                     } else {
-                        // Flat line if API returns empty list
-                        drawLine(chartBlue, Offset(0f, h - 10f), Offset(w, h - 10f), strokeWidth = 2.dp.toPx())
+                        drawLine(chartBlue, Offset(0f, h - 10f), Offset(w, h - 10f), strokeWidth = (gap * 0.2f).toPx())
                     }
                 }
             }
@@ -417,27 +465,29 @@ private fun DynamicRequestsCompletionsGraphCard(lineData: List<ServiceLineChartI
 @Composable
 private fun DynamicRequestDistributionCard(
     pieData: List<ServicePieChartItem>,
-    totalCount: Int
+    totalCount: Int,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
         Column(
-            modifier = Modifier.padding(tokens.extraPadding),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier.padding(gap),
+            verticalArrangement = Arrangement.spacedBy(gap * 1.4f)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.4f)) {
                 Text(
                     text = "Request Distribution",
                     fontSize = tokens.bodySmall,
                     fontWeight = FontWeight.Medium,
                     color = TextPrimary
                 )
-                Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(14.dp))
+                Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.78f))
             }
             Text(
                 text = "Current service request status breakdown",
@@ -448,11 +498,13 @@ private fun DynamicRequestDistributionCard(
 
             // Centered Dynamic Donut Chart calculated from statusPieChart values
             Box(
-                modifier = Modifier.size(140.dp).align(Alignment.CenterHorizontally),
+                modifier = Modifier
+                    .size(tokens.cardHeight * 1.4f)
+                    .align(Alignment.CenterHorizontally),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = 18.dp.toPx()
+                    val stroke = (gap * 1.8f).toPx()
                     val total = totalCount.takeIf { it > 0 } ?: pieData.sumOf { it.value ?: 0 }.coerceAtLeast(1)
                     var startAngle = -90f
 
@@ -473,7 +525,6 @@ private fun DynamicRequestDistributionCard(
                             startAngle += sweepAngle
                         }
                     } else {
-                        // Empty outline if all values are 0
                         drawArc(
                             color = dividerColor,
                             startAngle = -90f,
@@ -491,7 +542,7 @@ private fun DynamicRequestDistributionCard(
             }
 
             // Legend Rows directly from statusPieChart
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.8f)) {
                 pieData.forEach { item ->
                     val dotColor = mapPieSliceColor(item.name.orEmpty())
                     Row(
@@ -499,8 +550,8 @@ private fun DynamicRequestDistributionCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(modifier = Modifier.size(6.dp).background(dotColor, CircleShape))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.6f)) {
+                            Box(modifier = Modifier.size(gap * 0.6f).background(dotColor, CircleShape))
                             Text(item.name.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary)
                         }
                         Text("${item.value ?: 0} (${item.percent.orEmpty()})", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary)
@@ -520,59 +571,71 @@ private fun DynamicRecentRequestsTableCard(
     onViewAll: () -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
-        Column(modifier = Modifier.padding(vertical = tokens.extraPadding)) {
+        Column(modifier = Modifier.padding(vertical = gap)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = tokens.extraPadding),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = gap),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.4f)) {
                     Text("Recent Service Requests", fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = TextPrimary)
-                    Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.78f))
                 }
                 Text("View All ↗", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, modifier = Modifier.clickable { onViewAll() })
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(gap))
 
-            Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                Column(modifier = Modifier.width(620.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().background(cardBgLight).padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("REQUEST ID", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                        Text("CUSTOMER", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(140.dp))
-                        Text("CATEGORY", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(120.dp))
-                        Text("PRIORITY", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(90.dp))
-                        Text("STATUS", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                    }
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val minTableWidth = tokens.fieldHeight * 15.5f
+                val tableWidth = if (maxWidth > minTableWidth) maxWidth else minTableWidth
 
-                    HorizontalDivider(color = dividerColor)
-
-                    items.forEach { item ->
+                Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    Column(modifier = Modifier.width(tableWidth)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(cardBgLight)
+                                .padding(horizontal = gap * 1.4f, vertical = gap * 0.8f),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(item.serviceRequestCode.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                            Text(item.customerSnapshot?.name ?: "—", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(140.dp))
-                            Text(item.primaryCategory.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(120.dp))
-                            // In DynamicRecentRequestsTableCard
-                            Box(modifier = Modifier.width(90.dp)) {
-                                AppPriorityBadge(priority = item.priority ?: "")
-                            }
-                            Box(modifier = Modifier.width(130.dp)) {
-                                AppServiceStatusBadge(status = item.status ?: "")
-                            }
+                            Text("REQUEST ID", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                            Text("CUSTOMER", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.4f))
+                            Text("CATEGORY", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.2f))
+                            Text("PRIORITY", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(0.9f))
+                            Text("STATUS", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
                         }
-                        HorizontalDivider(color = cardBgLight)
+
+                        HorizontalDivider(color = dividerColor)
+
+                        items.forEach { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = gap * 1.4f, vertical = gap),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(item.serviceRequestCode.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                                Text(item.customerSnapshot?.name ?: "—", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.4f))
+                                Text(item.primaryCategory.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.2f))
+                                Box(modifier = Modifier.weight(0.9f)) {
+                                    AppPriorityBadge(priority = item.priority ?: "")
+                                }
+                                Box(modifier = Modifier.weight(1.3f)) {
+                                    AppServiceStatusBadge(status = item.status ?: "")
+                                }
+                            }
+                            HorizontalDivider(color = cardBgLight)
+                        }
                     }
                 }
             }
@@ -589,57 +652,69 @@ private fun DynamicJobCardsTableCard(
     onViewAll: () -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
-        Column(modifier = Modifier.padding(vertical = tokens.extraPadding)) {
+        Column(modifier = Modifier.padding(vertical = gap)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = tokens.extraPadding),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = gap),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.4f)) {
                     Text("Active Workshop Job Cards", fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = TextPrimary)
-                    Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.78f))
                 }
                 Text("View All ↗", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, modifier = Modifier.clickable { onViewAll() })
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(gap))
 
-            Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                Column(modifier = Modifier.width(620.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().background(cardBgLight).padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("JOB CARD", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                        Text("ORDER", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(140.dp))
-                        Text("STAGE", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(110.dp))
-                        Text("STATUS", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                        Text("PROGRESS", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(90.dp))
-                    }
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val minTableWidth = tokens.fieldHeight * 15.5f
+                val tableWidth = if (maxWidth > minTableWidth) maxWidth else minTableWidth
 
-                    HorizontalDivider(color = dividerColor)
-
-                    items.forEach { item ->
+                Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    Column(modifier = Modifier.width(tableWidth)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(cardBgLight)
+                                .padding(horizontal = gap * 1.4f, vertical = gap * 0.8f),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(item.jobCardCode.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                            Text(item.salesOrderId?.orderCode.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary, maxLines = 1, softWrap = false, modifier = Modifier.width(140.dp))
-                            Text(item.currentStageName.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, maxLines = 1, softWrap = false, modifier = Modifier.width(110.dp))
-                            // In DynamicJobCardsTableCard
-                            Box(modifier = Modifier.width(130.dp)) {
-                                AppServiceStatusBadge(status = item.status ?: "Completed")
-                            }
-                            Text("${item.completedQuantity ?: 0}/${item.totalQuantity ?: 1} pcs", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary, maxLines = 1, softWrap = false, modifier = Modifier.width(90.dp))
+                            Text("JOB CARD", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                            Text("ORDER", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.4f))
+                            Text("STAGE", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.1f))
+                            Text("STATUS", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                            Text("PROGRESS", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(0.9f))
                         }
-                        HorizontalDivider(color = cardBgLight)
+
+                        HorizontalDivider(color = dividerColor)
+
+                        items.forEach { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = gap * 1.4f, vertical = gap),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(item.jobCardCode.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                                Text(item.salesOrderId?.orderCode.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.4f))
+                                Text(item.currentStageName.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.1f))
+                                Box(modifier = Modifier.weight(1.3f)) {
+                                    AppServiceStatusBadge(status = item.status ?: "Completed")
+                                }
+                                Text("${item.completedQuantity ?: 0}/${item.totalQuantity ?: 1} pcs", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary, maxLines = 1, softWrap = false, modifier = Modifier.weight(0.9f))
+                            }
+                            HorizontalDivider(color = cardBgLight)
+                        }
                     }
                 }
             }
@@ -656,63 +731,77 @@ private fun DynamicComplaintsTableCard(
     onViewAll: () -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
-        Column(modifier = Modifier.padding(vertical = tokens.extraPadding)) {
+        Column(modifier = Modifier.padding(vertical = gap)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = tokens.extraPadding),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = gap),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.4f)) {
                     Text("Complaints & Support Queue", fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = TextPrimary)
-                    Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.78f))
                 }
                 Text("View All ↗", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, modifier = Modifier.clickable { onViewAll() })
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(gap))
 
-            Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                Column(modifier = Modifier.width(660.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().background(cardBgLight).padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("TICKET", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                        Text("CUSTOMER", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                        Text("COMPLAINT ISSUE", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(190.dp))
-                        Text("SEVERITY", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(90.dp))
-                        Text("ACTION", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(80.dp))
-                    }
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val minTableWidth = tokens.fieldHeight * 16.5f
+                val tableWidth = if (maxWidth > minTableWidth) maxWidth else minTableWidth
 
-                    HorizontalDivider(color = dividerColor)
-
-                    items.forEach { item ->
+                Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    Column(modifier = Modifier.width(tableWidth)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(cardBgLight)
+                                .padding(horizontal = gap * 1.4f, vertical = gap * 0.8f),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(item.complaintCode.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                            Text(item.customerSnapshot?.name ?: "—", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                            Text(item.complaintTitle.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(190.dp))
-                            // In DynamicComplaintsTableCard
-                            Box(modifier = Modifier.width(90.dp)) {
-                                AppPriorityBadge(priority = item.severity ?: "High")
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = cardBgLight,
-                                modifier = Modifier.clickable { /* Handle view action */ }
-                            ) {
-                                Text("View", fontSize = tokens.label, fontWeight = FontWeight.Medium, color = BluePrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                            }
+                            Text("TICKET", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                            Text("CUSTOMER", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                            Text("COMPLAINT ISSUE", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.9f))
+                            Text("SEVERITY", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(0.9f))
+                            Text("ACTION", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(0.8f))
                         }
-                        HorizontalDivider(color = cardBgLight)
+
+                        HorizontalDivider(color = dividerColor)
+
+                        items.forEach { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = gap * 1.4f, vertical = gap),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(item.complaintCode.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                                Text(item.customerSnapshot?.name ?: "—", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                                Text(item.complaintTitle.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.9f))
+                                Box(modifier = Modifier.weight(0.9f)) {
+                                    AppPriorityBadge(priority = item.severity ?: "High")
+                                }
+                                Box(modifier = Modifier.weight(0.8f)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.25f),
+                                        color = cardBgLight,
+                                        modifier = Modifier.clickable { /* Handle view action */ }
+                                    ) {
+                                        Text("View", fontSize = tokens.label, fontWeight = FontWeight.Medium, color = BluePrimary, modifier = Modifier.padding(horizontal = gap * 1.2f, vertical = gap * 0.4f))
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = cardBgLight)
+                        }
                     }
                 }
             }
@@ -729,62 +818,75 @@ private fun DynamicCustomerReviewsTableCard(
     onViewAll: () -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         color = whiteBg
     ) {
-        Column(modifier = Modifier.padding(vertical = tokens.extraPadding)) {
+        Column(modifier = Modifier.padding(vertical = gap)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = tokens.extraPadding),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = gap),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.4f)) {
                     Text("Recent Customer Reviews", fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = TextPrimary)
-                    Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Info, contentDescription = null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.78f))
                 }
                 Text("View All ↗", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, modifier = Modifier.clickable { onViewAll() })
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(gap))
 
-            Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                Column(modifier = Modifier.width(660.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().background(cardBgLight).padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("CODE", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                        Text("CLIENT", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                        Text("ORDER", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                        Text("RATING", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(100.dp))
-                        Text("FEEDBACK REVIEW", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.width(170.dp))
-                    }
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val minTableWidth = tokens.fieldHeight * 16.5f
+                val tableWidth = if (maxWidth > minTableWidth) maxWidth else minTableWidth
 
-                    HorizontalDivider(color = dividerColor)
-
-                    items.forEach { item ->
+                Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    Column(modifier = Modifier.width(tableWidth)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(cardBgLight)
+                                .padding(horizontal = gap * 1.4f, vertical = gap * 0.8f),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(item.feedbackCode.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                            Text(item.customerSnapshot?.name ?: "—", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                            Text(item.salesOrderId?.orderCode.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, maxLines = 1, softWrap = false, modifier = Modifier.width(130.dp))
-                            Text(
-                                text = "★".repeat(item.overallRating ?: 5),
-                                fontSize = tokens.caption,
-                                fontWeight = FontWeight.Medium,
-                                color = chartAmber,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.width(100.dp)
-                            )
-                            Text(item.reviewTitle.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(170.dp))
+                            Text("CODE", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                            Text("CLIENT", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                            Text("ORDER", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                            Text("RATING", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.0f))
+                            Text("FEEDBACK REVIEW", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.7f))
                         }
-                        HorizontalDivider(color = cardBgLight)
+
+                        HorizontalDivider(color = dividerColor)
+
+                        items.forEach { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = gap * 1.4f, vertical = gap),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(item.feedbackCode.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                                Text(item.customerSnapshot?.name ?: "—", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                                Text(item.salesOrderId?.orderCode.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = BluePrimary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.3f))
+                                Text(
+                                    text = "★".repeat(item.overallRating ?: 5),
+                                    fontSize = tokens.caption,
+                                    fontWeight = FontWeight.Medium,
+                                    color = chartAmber,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.weight(1.0f)
+                                )
+                                Text(item.reviewTitle.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.7f))
+                            }
+                            HorizontalDivider(color = cardBgLight)
+                        }
                     }
                 }
             }
@@ -802,7 +904,7 @@ private fun mapPieSliceColor(name: String): Color = when (name.lowercase()) {
     "pending approval" -> redText
     "cancelled" -> purpleText
     "ready for delivery" -> chartBlue
-    else -> mutedText // Draft or unspecified
+    else -> mutedText
 }
 
 // =============================================================================
@@ -810,37 +912,39 @@ private fun mapPieSliceColor(name: String): Color = when (name.lowercase()) {
 // =============================================================================
 @Composable
 private fun AppPriorityBadge(priority: String) {
+    val tokens = LocalAppTokens.current
     val (bg, fg) = when (priority.lowercase()) {
         "high", "urgent" -> Pair(redBg, redText)
-        "low"            -> Pair(greenBg, greentext)
-        else             -> Pair(yellowBg, orangeText)
+        "low" -> Pair(greenBg, greentext)
+        else -> Pair(yellowBg, orangeText)
     }
 
     StatusBadge(
         text = priority,
         bgColor = bg,
         textColor = fg,
-        cornerRadius = 12.dp,
+        cornerRadius = tokens.cardCornerRadius * 0.8f,
         showDot = false
     )
 }
 
 @Composable
 private fun AppServiceStatusBadge(status: String) {
+    val tokens = LocalAppTokens.current
     val clean = status.replace("_", " ")
 
     val (bg, fg) = when (clean.lowercase()) {
-        "completed", "delivered"              -> Pair(greenBg, greentext)
+        "completed", "delivered" -> Pair(greenBg, greentext)
         "received in workshop", "in workshop" -> Pair(cyanBg, chartBlue)
-        "pending allocation", "pending"       -> Pair(yellowBg, orangeText)
-        else                                  -> Pair(primary_light, BluePrimary)
+        "pending allocation", "pending" -> Pair(yellowBg, orangeText)
+        else -> Pair(primary_light, BluePrimary)
     }
 
     StatusBadge(
         text = clean,
         bgColor = bg,
         textColor = fg,
-        cornerRadius = 12.dp,
+        cornerRadius = tokens.cardCornerRadius * 0.8f,
         showDot = false
     )
 }

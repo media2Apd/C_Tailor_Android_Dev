@@ -97,81 +97,122 @@ fun <T> exportAnyDataToCsvDownloads(
     }
 
     coroutineScope.launch(Dispatchers.IO) {
-        try {
-            val csvContent = convertAnyListToReadableCsv(items)
-            if (csvContent.isBlank()) {
-                withContext(Dispatchers.Main) {
-                    DynamicIslandManager.showError("No readable data found to export")
-                    onFinish()
-                }
-                return@launch
+        val csvContent = convertAnyListToReadableCsv(items)
+        if (csvContent.isBlank()) {
+            withContext(Dispatchers.Main) {
+                DynamicIslandManager.showError("No readable data found to export")
+                onFinish()
+            }
+            return@launch
+        }
+        saveCsvStringToDownloads(
+            context = context,
+            fileNamePrefix = fileNamePrefix,
+            csvContent = csvContent,
+            onFinish = onFinish
+        )
+    }
+}
+
+/**
+ * Saves a pre-formatted CSV string directly into the device Downloads folder.
+ */
+fun exportRawCsvToDownloads(
+    context: Context,
+    coroutineScope: CoroutineScope,
+    fileNamePrefix: String,
+    csvContent: String,
+    onFinish: () -> Unit = {}
+) {
+    if (csvContent.isBlank()) {
+        DynamicIslandManager.showError("No readable data found to export")
+        onFinish()
+        return
+    }
+
+    coroutineScope.launch(Dispatchers.IO) {
+        saveCsvStringToDownloads(
+            context = context,
+            fileNamePrefix = fileNamePrefix,
+            csvContent = csvContent,
+            onFinish = onFinish
+        )
+    }
+}
+
+private suspend fun saveCsvStringToDownloads(
+    context: Context,
+    fileNamePrefix: String,
+    csvContent: String,
+    onFinish: () -> Unit
+) {
+    try {
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val cleanPrefix = fileNamePrefix
+            .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+            .replace(Regex("_+"), "_")
+            .trim('_')
+            .ifBlank { "Report" }
+        val fullFileName = "${cleanPrefix}_$timestamp.csv"
+
+        // Include UTF-8 BOM so Excel renders currency symbols and special characters properly
+        val utf8Bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+        val csvBytes = utf8Bom + csvContent.toByteArray(Charsets.UTF_8)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fullFileName)
+                put(MediaStore.Downloads.MIME_TYPE, "text/csv")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
             }
 
-            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val cleanPrefix = fileNamePrefix
-                .replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                .replace(Regex("_+"), "_")
-                .trim('_')
-                .ifBlank { "Report" }
-            val fullFileName = "${cleanPrefix}_$timestamp.csv"
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Failed to create file in Downloads")
 
-            // Include UTF-8 BOM so Excel renders currency symbols and special characters properly
-            val utf8Bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
-            val csvBytes = utf8Bom + csvContent.toByteArray(Charsets.UTF_8)
+            try {
+                resolver.openOutputStream(uri)?.use { stream ->
+                    stream.write(csvBytes)
+                } ?: throw IllegalStateException("Unable to open Downloads output stream")
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val resolver = context.contentResolver
-                val values = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, fullFileName)
-                    put(MediaStore.Downloads.MIME_TYPE, "text/csv")
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-                    put(MediaStore.Downloads.IS_PENDING, 1)
-                }
-
-                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                    ?: throw IllegalStateException("Failed to create file in Downloads")
-
-                try {
-                    resolver.openOutputStream(uri)?.use { stream ->
-                        stream.write(csvBytes)
-                    } ?: throw IllegalStateException("Unable to open Downloads output stream")
-
-                    values.clear()
-                    values.put(MediaStore.Downloads.IS_PENDING, 0)
-                    resolver.update(uri, values, null, null)
-                } catch (e: Exception) {
-                    resolver.delete(uri, null, null)
-                    throw e
-                }
-            } else {
-                @Suppress("DEPRECATION")
-                val downloadsDir =
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                if (!downloadsDir.exists()) {
-                    downloadsDir.mkdirs()
-                }
-                val outFile = File(downloadsDir, fullFileName)
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            val downloadsDir =
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (!downloadsDir.exists()) {
+                downloadsDir.mkdirs()
+            }
+            val outFile = File(downloadsDir, fullFileName)
+            withContext(Dispatchers.IO) {
                 FileOutputStream(outFile).use { stream ->
                     stream.write(csvBytes)
                 }
-                MediaScannerConnection.scanFile(
-                    context,
-                    arrayOf(outFile.absolutePath),
-                    arrayOf("text/csv"),
-                    null
-                )
             }
+            MediaScannerConnection.scanFile(
+                context,
+                arrayOf(outFile.absolutePath),
+                arrayOf("text/csv"),
+                null
+            )
+        }
 
-            withContext(Dispatchers.Main) {
-                DynamicIslandManager.showSuccess("Downloaded to Downloads/$fullFileName")
-                onFinish()
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            withContext(Dispatchers.Main) {
-                DynamicIslandManager.showError(e.message ?: "Failed to download CSV")
-                onFinish()
-            }
+        withContext(Dispatchers.Main) {
+            DynamicIslandManager.showSuccess("Downloaded to Downloads/$fullFileName")
+            onFinish()
+        }
+    } catch (e: Exception) {
+        e.printStackTrace()
+        withContext(Dispatchers.Main) {
+            DynamicIslandManager.showError(e.message ?: "Failed to download CSV")
+            onFinish()
         }
     }
 }
@@ -358,7 +399,7 @@ private fun formatReadableHeader(rawKey: String): String {
         }
 }
 
-private fun escapeCsvCell(value: String): String {
+fun escapeCsvCell(value: String): String {
     val needsQuotes = value.contains(',') ||
             value.contains('"') ||
             value.contains('\n') ||

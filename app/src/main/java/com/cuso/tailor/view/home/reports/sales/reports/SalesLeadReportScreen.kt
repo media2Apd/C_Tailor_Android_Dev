@@ -432,10 +432,17 @@ fun LeadOverdueFollowupsReportScreen(
         onClose = onClose,
         emptyMessage = "No overdue follow-ups found."
     ) { item ->
+        val dueDateFormatted = buildString {
+            append(viewModel.formatDate(item.nextFollowUpDate))
+            if (!item.nextFollowUpTime.isNullOrBlank()) {
+                append(" • ${item.nextFollowUpTime}")
+            }
+        }
+
         DataCard(
             item = item,
             title = item.fullName.ifBlank { "--" },
-            subtitle = "${item.leadCode}  •  ${item.leadSource}",
+            subtitle = "${item.leadCode.ifBlank { "--" }}  •  ${item.leadSource.ifBlank { "--" }}",
             topBadgeText = "${item.daysOverdue}d Overdue",
             topBadgeTextColor = redText,
             topBadgeBgColor = redBg,
@@ -443,6 +450,14 @@ fun LeadOverdueFollowupsReportScreen(
             onClick = onViewDetail,
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
+                    ReportInlineMetricRow(label = "Preferred Contact") {
+                        Text(
+                            text = item.preferredContactMethod.ifBlank { "--" },
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = TextPrimary
+                        )
+                    }
                     ReportDetailGridBox(
                         rows = listOf(
                             listOf(
@@ -453,7 +468,7 @@ fun LeadOverdueFollowupsReportScreen(
                             listOf(
                                 ReportGridCell("Status", item.leadStatus.ifBlank { "--" }),
                                 ReportGridCell("Enquiry", item.enquiryType.ifBlank { "--" }),
-                                ReportGridCell("Due Date", viewModel.formatDate(item.nextFollowUpDate))
+                                ReportGridCell("Due Date", dueDateFormatted)
                             )
                         )
                     )
@@ -564,13 +579,31 @@ fun LeadFollowupActivityReportScreen(
         onClose = onClose,
         emptyMessage = "No follow-up activities recorded."
     ) { item ->
+        val followUpFormatted = buildString {
+            append(viewModel.formatDate(item.followUpDate))
+            if (!item.followUpTime.isNullOrBlank()) {
+                append(" • ${item.followUpTime}")
+            }
+        }
+        val nextFollowUpFormatted = buildString {
+            append(viewModel.formatDate(item.nextFollowUpDate))
+            if (!item.nextFollowUpTime.isNullOrBlank()) {
+                append(" • ${item.nextFollowUpTime}")
+            }
+        }
+        val (statusText, statusBg) = when (item.status.lowercase()) {
+            "qualified", "converted", "completed" -> greentext to greenBg
+            "lost", "missed", "cancelled" -> redText to redBg
+            else -> Primary to primary_light
+        }
+
         DataCard(
             item = item,
             title = item.fullName.ifBlank { "--" },
-            subtitle = "${item.leadCode}  •  ${item.channel}",
-            topBadgeText = item.activityType.ifBlank { "--" },
-            topBadgeTextColor = Primary,
-            topBadgeBgColor = primary_light,
+            subtitle = "${item.leadCode.ifBlank { "--" }}  •  ${item.followUpType.ifBlank { "--" }}",
+            topBadgeText = item.status.ifBlank { item.followUpType.ifBlank { "--" } },
+            topBadgeTextColor = statusText,
+            topBadgeBgColor = statusBg,
             topBadgeInline = true,
             onClick = onViewDetail,
             content = {
@@ -578,14 +611,14 @@ fun LeadFollowupActivityReportScreen(
                     ReportDetailGridBox(
                         rows = listOf(
                             listOf(
-                                ReportGridCell("Channel", item.channel.ifBlank { "--" }),
-                                ReportGridCell("Outcome", item.outcome.ifBlank { "--" }),
-                                ReportGridCell("Salesperson", item.salesperson.ifBlank { "--" })
+                                ReportGridCell("Mobile", item.mobileNumber.ifBlank { "--" }),
+                                ReportGridCell("Source", item.leadSource.ifBlank { "--" }),
+                                ReportGridCell("Logged By", item.loggedBy.ifBlank { "--" })
                             ),
                             listOf(
-                                ReportGridCell("Lead Status", item.leadStatus.ifBlank { "--" }),
-                                ReportGridCell("Notes", item.notes.ifBlank { "--" }),
-                                ReportGridCell("Date", viewModel.formatDate(item.createdAt))
+                                ReportGridCell("Follow-Up", followUpFormatted),
+                                ReportGridCell("Next Follow-Up", nextFollowUpFormatted),
+                                ReportGridCell("Remarks", item.remarks.ifBlank { "--" })
                             )
                         )
                     )

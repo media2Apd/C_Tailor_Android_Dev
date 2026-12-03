@@ -406,16 +406,12 @@ fun IntegrationManagementScreen(
                             color = headerGrey
                         )
 
-                        Spacer(Modifier.height(tokens.screenPadding))
-
                         SearchFilterBar(
                             query = searchQuery,
                             onQueryChange = { viewModel.onIntegrationSearchQueryChange(it) },
                             placeholder = "Search integrations...",
                             isSearchBarAlone = true
                         )
-
-                        Spacer(Modifier.height(tokens.screenPadding))
 
                         // Category chips wrap onto multiple lines
                         FlowRow(

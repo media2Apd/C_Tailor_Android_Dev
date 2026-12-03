@@ -114,7 +114,6 @@ fun LeaveApprovalScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                Spacer(Modifier.height(tokens.extraPadding * 0.6f))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     SearchFilterBar(
                         query = searchQuery,
@@ -123,8 +122,6 @@ fun LeaveApprovalScreen(
                         isSearchBarAlone = true
                     )
                 }
-
-                Spacer(Modifier.height(tokens.extraPadding * 0.6f))
 
                 when {
                     errorMessageState != null && displayLeavePagingState.items.isEmpty() && !displayLeavePagingState.isInitialLoading -> {

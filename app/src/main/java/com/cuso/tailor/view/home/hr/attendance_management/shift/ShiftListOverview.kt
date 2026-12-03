@@ -65,8 +65,6 @@ fun ShiftListOverviewScreen(
                     onClose = onClose
                 )
 
-                Spacer(Modifier.height(tokens.extraPadding * 0.6f))
-
                 Row(modifier = Modifier.fillMaxWidth()) {
                     SearchFilterBar(
                         query = searchQuery,
@@ -78,8 +76,6 @@ fun ShiftListOverviewScreen(
                         isSearchBarAlone = true
                     )
                 }
-
-                Spacer(Modifier.height(tokens.extraPadding * 0.6f))
 
                 when {
                     errorMsg != null && shiftsPagingState.items.isEmpty() && !shiftsPagingState.isInitialLoading -> {

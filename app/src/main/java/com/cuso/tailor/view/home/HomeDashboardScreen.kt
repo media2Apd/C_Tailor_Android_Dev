@@ -65,9 +65,10 @@ fun HomeDashboardScreen(
     // It must never trigger a dashboard fetch on its own.
     val branchState by branchViewModel.uiState.collectAsState()
 
-    LaunchedEffect(Unit) {
-        branchViewModel.loadBranches()
-    }
+    // Commented out so branch API is not called on initial home launch
+    // LaunchedEffect(Unit) {
+    //     branchViewModel.loadBranches()
+    // }
 
     // Branch selection state.
     // null means "All Branches" (no branchId is sent to the API).
@@ -117,13 +118,37 @@ fun HomeDashboardScreen(
     val actionTasks by viewModel.actionTasks.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
+    // First load + Branch/Period change rendu time-layum API response vara varai skeleton hold pannum
+    var isAwaitingDashboard by remember(selectedBranchId, selectedPeriodKey) {
+        mutableStateOf(true)
+    }
+    var hasSeenLoading by remember(selectedBranchId, selectedPeriodKey) {
+        mutableStateOf(false)
+    }
+
+    LaunchedEffect(isLoading, selectedBranchId, selectedPeriodKey) {
+        if (isLoading) {
+            hasSeenLoading = true
+        } else if (hasSeenLoading) {
+            isAwaitingDashboard = false
+        }
+    }
+
+    // Safety fallback: ViewModel cached data-oda isLoading toggle pannama return aanaal
+    LaunchedEffect(selectedBranchId, selectedPeriodKey, kpis) {
+        if (!isLoading && kpis != null && !hasSeenLoading) {
+            kotlinx.coroutines.delay(150)
+            isAwaitingDashboard = false
+        }
+    }
+
     CompositionLocalProvider(
         LocalDensity provides Density(density = baseDensity.density, fontScale = 1f),
         LocalAppTokens provides designTokens
     ) {
         val tokens = LocalAppTokens.current
 
-        if (isLoading && kpis == null) {
+        if (isLoading || isAwaitingDashboard) {
             HomeSkeleton()
         } else {
             LazyColumn(
@@ -164,7 +189,13 @@ fun HomeDashboardScreen(
                                 label = "Branch",
                                 value = selectedBranchLabel,
                                 expanded = branchDropdownExpanded,
-                                onExpandChange = { branchDropdownExpanded = it },
+                                onExpandChange = { expanded ->
+                                    branchDropdownExpanded = expanded
+                                    // Load branches lazily only when user opens the dropdown
+                                    if (expanded && branchItems.isEmpty()) {
+                                        branchViewModel.loadBranches()
+                                    }
+                                },
                                 options = branchOptions,
                                 onOptionSelected = { chosen ->
                                     selectedBranchLabel = chosen

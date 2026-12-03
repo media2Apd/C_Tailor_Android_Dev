@@ -259,8 +259,8 @@ fun MeasurementStaleAuditReportScreen(
         DataCard(
             item = item,
             title = item.fullName.ifBlank { "--" },
-            subtitle = "${item.customerCode}  •  ${item.garmentName}",
-            topBadgeText = "${item.monthsSinceMeasured}m Old",
+            subtitle = "${item.customerCode.ifBlank { "--" }}  •  ${item.garmentName.ifBlank { "--" }}",
+            topBadgeText = "${item.monthsElapsed}m Old",
             topBadgeTextColor = yellowText,
             topBadgeBgColor = yellowBg,
             topBadgeInline = true,
@@ -277,7 +277,7 @@ fun MeasurementStaleAuditReportScreen(
                         )
                     )
                     Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Last measured: ${viewModel.formatDate(item.measuredAt)}")
+                    ReportCardFooterCaption(text = "Last measured: ${viewModel.formatDate(item.lastMeasuredAt)}")
                 }
             }
         )

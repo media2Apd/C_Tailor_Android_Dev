@@ -142,7 +142,6 @@ fun TaxRatesScreen(
             ) {
                 // Page Title Header
                 TitleBar(title = "Tax Rates & Rules", onClose = onClose)
-                HorizontalDivider(color = dividerColor, thickness = 1.dp)
 
                 // Search and Filter Bar
                 SearchFilterBar(
@@ -161,18 +160,17 @@ fun TaxRatesScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = tokens.buttonHeight * 2)
                 ) {
-
-                    // 2x2 Dynamic Metrics Grid
-                    item {
-                        TaxStatsGrid(stats = dynamicStats)
-                        Spacer(Modifier.height(10.dp))
-                    }
-
                     // Initial Loading Skeleton
                     if (isLoading && taxRates.isEmpty()) {
                         item {
                             ListSkeleton()
                         }
+                    }
+
+                    // 2x2 Dynamic Metrics Grid
+                    item {
+                        TaxStatsGrid(stats = dynamicStats)
+                        Spacer(Modifier.height(10.dp))
                     }
 
                     // Error Message Display

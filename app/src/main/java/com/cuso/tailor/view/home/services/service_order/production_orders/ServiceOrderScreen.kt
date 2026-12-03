@@ -100,8 +100,6 @@ fun ServiceOrderScreen(
                     onFilterClick = { /* Handle filter sheet */ }
                 )
 
-                HorizontalDivider(color = title_border, thickness = 1.dp)
-
                 // Main Content List Area
                 Box(
                     modifier = Modifier

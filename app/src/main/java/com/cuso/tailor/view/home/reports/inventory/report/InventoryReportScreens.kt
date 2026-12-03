@@ -795,29 +795,33 @@ fun MaterialConsumptionReportScreen(
         emptyMessage = "No consumption records found."
     ) { item ->
         ReportRecordCard(
-            title = item.itemName,
-            code = item.sku,
+            title = item.itemName.ifBlank { "--" },
+            code = item.sku.ifBlank { "--" },
             // This card has no status badge in the design
             badge = null,
             summaryLabel = "Consumed Qty",
             gridRows = listOf(
                 listOf(
                     ReportGridCell("Date / Time", viewModel.formatDate(item.createdAt)),
-                    ReportGridCell("Material Classification", item.materialClassification)
+                    ReportGridCell("Material Classification", item.materialType.ifBlank { "--" })
                 ),
                 listOf(
-                    ReportGridCell("Location", item.warehouse)
+                    ReportGridCell("Location", item.warehouse.ifBlank { "--" }),
+                    ReportGridCell("Cost Price", viewModel.formatCurrency(item.costPrice))
                 ),
                 listOf(
-                    ReportGridCell("Craftsman / Staff", item.handledBy),
-                    ReportGridCell("Usage Stream", item.usageStream)
+                    ReportGridCell("Craftsman / Staff", item.handledBy.ifBlank { "--" }),
+                    ReportGridCell("Usage Stream", item.typeBadge.ifBlank { "--" })
+                ),
+                listOf(
+                    ReportGridCell("Reason / Notes", item.reason.ifBlank { "--" })
                 )
             )
         ) {
             // Trailing slot: "1 Pieces | Rs 900" with a thin divider between the two values
             val tokens = LocalAppTokens.current
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SummaryValue("${item.consumedQuantity.fmtQty()} ${item.unit}")
+                SummaryValue("${item.quantity.fmtQty()} ${item.unit}")
                 Spacer(Modifier.width(tokens.extraPadding * 0.6f))
                 Box(
                     modifier = Modifier
@@ -826,7 +830,7 @@ fun MaterialConsumptionReportScreen(
                         .background(dividerColor)
                 )
                 Spacer(Modifier.width(tokens.extraPadding * 0.6f))
-                SummaryValue(viewModel.formatCurrency(item.valuation), greentext)
+                SummaryValue(viewModel.formatCurrency(item.consumptionValue), greentext)
             }
         }
     }

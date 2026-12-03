@@ -149,7 +149,7 @@ fun GstSummaryReportScreen(
         metrics = metrics,
         pagingState = pagingState,
         filteredItems = filteredList,
-        itemKey = { "${it.taxName}_${it.taxType}_${it.rate}" },
+        itemKey = { "${it.taxName}_${it.ratePercent}" },
         filterSections = filterSections,
         activeFilterCount = activeFilterCount,
         onApplyFilters = { updated ->
@@ -171,7 +171,7 @@ fun GstSummaryReportScreen(
         emptyMessage = "No rate-wise GST tax breakdown records found."
     ) { item ->
         val displayTitle = item.taxName.ifBlank {
-            "${item.taxType.ifBlank { "GST" }} ${item.rate}%"
+            "${item.taxType.ifBlank { "GST" }} ${item.ratePercent}%"
         }
 
         DataCard(
@@ -189,7 +189,7 @@ fun GstSummaryReportScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
                     ReportInlineMetricRow(label = "Net Tax Payable") {
                         Text(
-                            text = viewModel.formatCurrency(item.netTaxPayable),
+                            text = viewModel.formatCurrency(item.netTax),
                             fontSize = tokens.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = TextPrimary
@@ -198,7 +198,7 @@ fun GstSummaryReportScreen(
 
                     ReportInlineMetricRow(label = "Rate") {
                         Text(
-                            text = "${item.rate}%",
+                            text = "${item.ratePercent}%",
                             fontSize = tokens.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = TextPrimary
@@ -208,12 +208,12 @@ fun GstSummaryReportScreen(
                     ReportDetailGridBox(
                         rows = listOf(
                             listOf(
-                                ReportGridCell("Outward Taxable", viewModel.formatCurrency(item.outwardTaxable)),
+                                ReportGridCell("Outward Taxable", viewModel.formatCurrency(item.outputTaxable)),
                                 ReportGridCell("Output Tax", viewModel.formatCurrency(item.outputTax))
                             ),
                             listOf(
-                                ReportGridCell("Inward Taxable", viewModel.formatCurrency(item.inwardTaxable)),
-                                ReportGridCell("Input Tax Credit (ITC)", viewModel.formatCurrency(item.inputTaxCredit))
+                                ReportGridCell("Inward Taxable", viewModel.formatCurrency(item.inputTaxable)),
+                                ReportGridCell("Input Tax Credit (ITC)", viewModel.formatCurrency(item.inputTax))
                             )
                         )
                     )

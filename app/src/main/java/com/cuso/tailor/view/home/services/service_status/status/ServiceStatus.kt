@@ -37,8 +37,6 @@ import com.cuso.tailor.ui.theme.BorderGray
 import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.blackTitle
 import com.cuso.tailor.ui.theme.mutedText
-import com.cuso.tailor.ui.theme.title_border
-
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.AppErrorState
 import com.cuso.tailor.view.composable.CirculerProgressIndicatorSmall
@@ -123,8 +121,6 @@ fun ServiceStatusScreen(
                     onFilterClick = { }
                 )
             }
-
-            HorizontalDivider(color = title_border)
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 when {

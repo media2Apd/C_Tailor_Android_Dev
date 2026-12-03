@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -37,18 +38,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
+import com.cuso.tailor.model.hr.AnnouncementItemData
 import com.cuso.tailor.model.hr.CheckInOutTodayData
+import com.cuso.tailor.model.hr.DesignationDetailData
+import com.cuso.tailor.model.hr.LegalEmployeeData
 import com.cuso.tailor.model.hr.MyProfileData
 import com.cuso.tailor.model.hr.OrgDashboardData
 import com.cuso.tailor.model.hr.ShiftDetailData
+import com.cuso.tailor.model.hr.TeamDashboardData
 import com.cuso.tailor.ui.theme.*
-
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.DataCardProgressBar
 import com.cuso.tailor.view.composable.FormDropdown
@@ -57,7 +63,10 @@ import com.cuso.tailor.view.composable.StatusBadge
 import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.HrDashboardViewModel
 import com.cuso.tailor.viewmodel.HrViewModel
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.Period
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -71,7 +80,7 @@ fun HrDashboardScreen(
     onNavigateToShift: () -> Unit,
     onNavigateToCreateFeed: () -> Unit = {},
     viewModel: HrDashboardViewModel = hiltViewModel(),
-    hrViewModel: HrViewModel = hiltViewModel() // Injected HrViewModel for shift detail API
+    hrViewModel: HrViewModel = hiltViewModel()
 ) {
     val tokens = LocalAppTokens.current
 
@@ -83,7 +92,7 @@ fun HrDashboardScreen(
 
     var selectedDashboardTab by remember { mutableStateOf("Profile") }
     val dashboardTabs = listOf(
-        "Profile", "Feed","Approvals", "Leave", "Attendance", "Shift", "Files", "Time Logs", "Career History"
+        "Profile", "Feed", "Approvals", "Leave", "Attendance", "Shift", "Files", "Time Logs", "Career History"
     )
 
     val todayAttendance by viewModel.todayAttendance.collectAsState()
@@ -93,7 +102,7 @@ fun HrDashboardScreen(
     val shiftDetail by hrViewModel.shiftDetail.collectAsState()
     val attendanceHistory by viewModel.attendanceHistoryMonthToDate.collectAsState()
 
-    // Sub-tab API States collected from ViewModel
+    // Sub-tab API states collected from ViewModel
     val feedList by viewModel.feedList.collectAsState()
     val legalFiles by viewModel.legalFiles.collectAsState()
     val designationDetail by viewModel.designationHistory.collectAsState()
@@ -120,8 +129,8 @@ fun HrDashboardScreen(
     }
 
     Scaffold(
-        contentWindowInsets = WindowInsets(0,0,0,0),
-        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = Primary_background,
         topBar = {
             TitleBar(
                 title = "HR Dashboard",
@@ -134,8 +143,8 @@ fun HrDashboardScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = tokens.screenPadding, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
+            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
         ) {
             // Space Selector Row (My Space / Team / Org)
             Surface(
@@ -146,8 +155,8 @@ fun HrDashboardScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(tokens.extraPadding * 0.35f),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.5f)
                 ) {
                     spaces.forEach { space ->
                         val isSelected = selectedSpace == space
@@ -164,7 +173,9 @@ fun HrDashboardScreen(
                                 text = space,
                                 fontSize = tokens.bodySmall,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isSelected) whiteBg else TextSecondary
+                                color = if (isSelected) whiteBg else TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -208,6 +219,83 @@ fun HrDashboardScreen(
 }
 
 // =========================================================================
+// ADAPTIVE LAYOUT HELPERS
+// =========================================================================
+
+@Composable
+private fun <T> AdaptiveGrid(
+    itemsList: List<T>,
+    columns: Int,
+    horizontalSpacing: Dp,
+    verticalSpacing: Dp,
+    modifier: Modifier = Modifier,
+    itemContent: @Composable (T) -> Unit
+) {
+    val safeColumns = columns.coerceAtLeast(1)
+    val rows = itemsList.chunked(safeColumns)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(verticalSpacing)
+    ) {
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(horizontalSpacing)
+            ) {
+                rowItems.forEach { item ->
+                    Box(modifier = Modifier.weight(1f)) {
+                        itemContent(item)
+                    }
+                }
+                repeat(safeColumns - rowItems.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdaptiveTwoColumnRow(
+    isTwoColumn: Boolean,
+    spacing: Dp,
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit
+) {
+    if (isTwoColumn) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                first()
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                second()
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            first()
+            second()
+        }
+    }
+}
+
+// =========================================================================
 // SUB-TAB 1: PROFILE CONTENT (/api/members/me)
 // =========================================================================
 
@@ -215,8 +303,9 @@ fun HrDashboardScreen(
 private fun ProfileSubTabContent(profile: MyProfileData?) {
     val tokens = LocalAppTokens.current
     val p = profile
+    val gap = tokens.extraPadding
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         // Identity Banner Card
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
@@ -225,7 +314,7 @@ private fun ProfileSubTabContent(profile: MyProfileData?) {
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -233,12 +322,13 @@ private fun ProfileSubTabContent(profile: MyProfileData?) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.7f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(tokens.imageDp * 0.75f)
                                 .clip(CircleShape)
                                 .background(Primary),
                             contentAlignment = Alignment.Center
@@ -246,7 +336,7 @@ private fun ProfileSubTabContent(profile: MyProfileData?) {
                             Text(
                                 text = "${p?.firstName?.take(1) ?: "N"}${p?.lastName?.take(1) ?: "S"}",
                                 fontSize = tokens.bodySmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = whiteBg
                             )
                         }
@@ -254,7 +344,7 @@ private fun ProfileSubTabContent(profile: MyProfileData?) {
                             Text(
                                 text = "${p?.firstName ?: "—"} ${p?.lastName ?: ""}",
                                 fontSize = tokens.bodyMedium,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = title_color
                             )
                             Text(
@@ -279,90 +369,110 @@ private fun ProfileSubTabContent(profile: MyProfileData?) {
 
                 // Profile Completion Progress Bar
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                     color = light_grey,
                     border = BorderStroke(0.5.dp, sectionBorder)
                 ) {
                     Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.padding(gap * 0.85f),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.5f)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Profile Completion", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = title_color)
-                            Text("10%", fontSize = tokens.caption, fontWeight = FontWeight.Bold, color = Primary)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(sectionBorder)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(0.10f)
-                                    .background(Primary)
+                            Text(
+                                text = "Profile Completion",
+                                fontSize = tokens.caption,
+                                fontWeight = FontWeight.Medium,
+                                color = title_color
+                            )
+                            Text(
+                                text = "10%",
+                                fontSize = tokens.caption,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Primary
                             )
                         }
+                        DataCardProgressBar(
+                            progress = 0.10f,
+                            progressColor = Primary,
+                            trackColor = sectionBorder,
+                            height = tokens.extraPadding * 0.5f
+                        )
                     }
                 }
             }
         }
 
-        // Personal Information Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        // Personal Information & Employment Details (2 columns on tablet)
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    Text("PERSONAL INFORMATION", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = title_color)
-                    StatusBadge(text = "Verified Profile", bgColor = light_grey, textColor = TextSecondary)
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "PERSONAL INFORMATION",
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = title_color
+                            )
+                            StatusBadge(text = "Verified Profile", bgColor = light_grey, textColor = TextSecondary)
+                        }
+
+                        InfoFieldGrid("First Name", p?.firstName ?: "—", "Last Name", p?.lastName ?: "—")
+                        InfoFieldGrid("Date of Birth", p?.dob?.take(10) ?: "—", "Gender", p?.gender ?: "—")
+                        InfoFieldGrid("Marital Status", p?.maritalStatus ?: "—", "Blood Group", p?.bloodGroup ?: "—")
+                        InfoFieldGrid("Nationality", p?.nationality ?: "—", "Language", p?.language ?: "—")
+                    }
                 }
-
-                InfoFieldGrid("First Name", p?.firstName ?: "—", "Last Name", p?.lastName ?: "—")
-                InfoFieldGrid("Date of Birth", p?.dob?.take(10) ?: "—", "Gender", p?.gender ?: "—")
-                InfoFieldGrid("Marital Status", p?.maritalStatus ?: "—", "Blood Group", p?.bloodGroup ?: "—")
-                InfoFieldGrid("Nationality", p?.nationality ?: "—", "Language", p?.language ?: "—")
-            }
-        }
-
-        // Employment Details Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    Text("EMPLOYMENT DETAILS", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = title_color)
-                    StatusBadge(text = "HR Controlled / Read-Only", bgColor = light_grey, textColor = TextSecondary)
-                }
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "EMPLOYMENT DETAILS",
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = title_color
+                            )
+                            StatusBadge(text = "HR Controlled / Read-Only", bgColor = light_grey, textColor = TextSecondary)
+                        }
 
-                InfoFieldGrid("Employee ID", p?.memberId ?: "—", "Designation", p?.designationId?.name ?: "—")
-                InfoFieldGrid("Department", p?.departmentId?.name ?: "Management", "Employment Type", (p?.employmentType ?: "Full Time").replace("-", " "))
-                InfoFieldGrid("Work Location / Branch", p?.branchId?.name ?: "Sample - Main Branch", "Joining Date", p?.doj?.take(10) ?: "—")
+                        InfoFieldGrid("Employee ID", p?.memberId ?: "—", "Designation", p?.designationId?.name ?: "—")
+                        InfoFieldGrid("Department", p?.departmentId?.name ?: "Management", "Employment Type", (p?.employmentType ?: "Full Time").replace("-", " "))
+                        InfoFieldGrid("Work Location / Branch", p?.branchId?.name ?: "Sample - Main Branch", "Joining Date", p?.doj?.take(10) ?: "—")
+                    }
+                }
             }
-        }
+        )
 
         // Contact Information Card
         Surface(
@@ -372,22 +482,28 @@ private fun ProfileSubTabContent(profile: MyProfileData?) {
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("CONTACT INFORMATION", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = title_color)
+                    Text(
+                        text = "CONTACT INFORMATION",
+                        fontSize = tokens.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = title_color
+                    )
                     StatusBadge(text = "Self-Service Editable", bgColor = primary_light, textColor = Primary)
                 }
 
-                Text("Work Email (Read-Only)", fontSize = tokens.label, color = headerGrey)
-                Text(p?.userId?.email ?: p?.workEmail ?: "—", fontSize = tokens.bodySmall, color = TextPrimary)
-
-                Text("Primary Mobile", fontSize = tokens.label, color = headerGrey)
-                Text(p?.userId?.mobile ?: p?.mobile ?: "—", fontSize = tokens.bodySmall, color = TextPrimary)
+                InfoFieldGrid(
+                    label1 = "Work Email (Read-Only)",
+                    val1 = p?.userId?.email ?: p?.workEmail ?: "—",
+                    label2 = "Primary Mobile",
+                    val2 = p?.userId?.mobile ?: p?.mobile ?: "—"
+                )
             }
         }
     }
@@ -404,8 +520,16 @@ private fun AttendanceSubTabContent(
 ) {
     val tokens = LocalAppTokens.current
     val t = todayAttendance
+    val gap = tokens.extraPadding
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val metrics = listOf(
+        Triple("Check-in", formatIsoTimeToAmPm(t?.firstIn), TextPrimary),
+        Triple("Check-out", formatIsoTimeToAmPm(t?.lastOut), TextPrimary),
+        Triple("Working Time", "${t?.totalWorkingMinutes ?: 0}m", Primary),
+        Triple("Break Time", "${t?.totalBreakMinutes ?: 0}m Elapsed", yellowText)
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         // Today Status Box
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
@@ -414,14 +538,19 @@ private fun AttendanceSubTabContent(
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.8f)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("My Attendance", fontSize = tokens.bodyMedium, fontWeight = FontWeight.Bold, color = title_color)
+                    Text(
+                        text = "My Attendance",
+                        fontSize = tokens.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = title_color
+                    )
                     StatusBadge(
                         text = if (t?.checkedIn == true) "Checked In" else "Not Checked In",
                         bgColor = if (t?.checkedIn == true) greenBg else yellowBg,
@@ -429,20 +558,18 @@ private fun AttendanceSubTabContent(
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MetricBox(modifier = Modifier.weight(1f), title = "Check-in", value = formatIsoTimeToAmPm(t?.firstIn), valueColor = TextPrimary)
-                    MetricBox(modifier = Modifier.weight(1f), title = "Check-out", value = formatIsoTimeToAmPm(t?.lastOut), valueColor = TextPrimary)
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MetricBox(modifier = Modifier.weight(1f), title = "Working Time", value = "${t?.totalWorkingMinutes ?: 0}m", valueColor = Primary)
-                    MetricBox(modifier = Modifier.weight(1f), title = "Break Time", value = "${t?.totalBreakMinutes ?: 0}m Elapsed", valueColor = yellowText)
+                AdaptiveGrid(
+                    itemsList = metrics,
+                    columns = if (tokens.isTablet) 4 else 2,
+                    horizontalSpacing = gap * 0.7f,
+                    verticalSpacing = gap * 0.7f
+                ) { (title, value, color) ->
+                    MetricBox(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = title,
+                        value = value,
+                        valueColor = color
+                    )
                 }
             }
         }
@@ -455,12 +582,17 @@ private fun AttendanceSubTabContent(
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.8f)
             ) {
-                Text("Attendance History (Month-to-Date)", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = title_color)
+                Text(
+                    text = "Attendance History (Month-to-Date)",
+                    fontSize = tokens.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = title_color
+                )
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                     color = whiteBg,
                     border = BorderStroke(0.8.dp, sectionBorder)
                 ) {
@@ -469,12 +601,12 @@ private fun AttendanceSubTabContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(light_grey)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = gap, vertical = gap * 0.6f),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("DATE & DAY", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = headerGrey)
-                            Text("SHIFT", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = headerGrey)
-                            Text("STATUS", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = headerGrey)
+                            Text("DATE & DAY", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey, modifier = Modifier.weight(1f))
+                            Text("SHIFT", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey, modifier = Modifier.weight(1f))
+                            Text("STATUS", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey)
                         }
 
                         if (history.isEmpty()) {
@@ -482,19 +614,19 @@ private fun AttendanceSubTabContent(
                                 text = "No records logged yet for this month",
                                 fontSize = tokens.caption,
                                 color = mutedText,
-                                modifier = Modifier.padding(16.dp)
+                                modifier = Modifier.padding(tokens.screenPadding)
                             )
                         } else {
                             history.forEachIndexed { idx, rec ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .padding(horizontal = gap, vertical = gap * 0.75f),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(rec.date?.take(10) ?: "—", fontSize = tokens.caption, color = TextPrimary)
-                                    Text("General Shift", fontSize = tokens.caption, color = TextSecondary)
+                                    Text(rec.date?.take(10) ?: "—", fontSize = tokens.caption, color = TextPrimary, modifier = Modifier.weight(1f))
+                                    Text("General Shift", fontSize = tokens.caption, color = TextSecondary, modifier = Modifier.weight(1f))
                                     val recStatus = rec.status
                                     StatusBadge(
                                         text = recStatus.uppercase().ifBlank { "—" },
@@ -515,7 +647,7 @@ private fun AttendanceSubTabContent(
 }
 
 // =========================================================================
-// SUB-TAB 3: SHIFT CONTENT (MIRRORING SHIFTTAB.JSX & SCREENSHOTS 5, 6, 7)
+// SUB-TAB 3: SHIFT CONTENT
 // =========================================================================
 
 data class ShiftScheduleDay(
@@ -537,6 +669,7 @@ private fun ShiftSubTabContent(
     val tokens = LocalAppTokens.current
     val s = shift
     val p = profile
+    val gap = tokens.extraPadding
 
     // Shift properties with fallbacks
     val shiftName = s?.name ?: "General Shift"
@@ -550,14 +683,14 @@ private fun ShiftSubTabContent(
     val effectiveFrom = p?.doj?.take(10) ?: "01 Nov 2026"
     val isActive = s?.status ?: true
     val graceMinutes = 10
-    val fullDayMinutes = 480 // 8 hours
+    val fullDayMinutes = 480
 
     // Next upcoming shift calculation
-    val today = remember { java.time.LocalDate.now() }
+    val today = remember { LocalDate.now() }
     val tomorrow = today.plusDays(1)
     val nextShiftDateLabel = tomorrow.format(DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy", Locale.US))
 
-    // Interactive 7-Day Week Offset State (0 = Current Week, -1 = Prev, +1 = Next)
+    // Interactive 7-day week offset state
     var weekOffset by remember { mutableIntStateOf(0) }
 
     val weekSchedule = remember(weekOffset, today) {
@@ -565,7 +698,7 @@ private fun ShiftSubTabContent(
         val monday = targetDate.minusDays(((targetDate.dayOfWeek.value - 1) % 7).toLong())
         (0..6).map { offset ->
             val date = monday.plusDays(offset.toLong())
-            val dayOfWeek = date.dayOfWeek.value // 1 = Monday, 7 = Sunday
+            val dayOfWeek = date.dayOfWeek.value
             val isSunday = dayOfWeek == 7
             val isCurrentToday = date.isEqual(today)
             val isPastDay = date.isBefore(today)
@@ -591,7 +724,7 @@ private fun ShiftSubTabContent(
         "$mLabel – $sLabel" + if (weekOffset == 0) " (Current)" else ""
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         // 1. Header Card
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
@@ -600,7 +733,7 @@ private fun ShiftSubTabContent(
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.5f)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -627,194 +760,202 @@ private fun ShiftSubTabContent(
             }
         }
 
-        // 2. Current Assigned Shift Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(primary_light),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Schedule, contentDescription = null, tint = Primary, modifier = Modifier.size(18.dp))
-                        }
-                        Column {
-                            Text(
-                                text = "Current Assigned Shift",
-                                fontSize = tokens.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = title_color
-                            )
-                            Text(
-                                text = "Auto-created default shift",
-                                fontSize = tokens.caption,
-                                color = headerGrey
-                            )
-                        }
-                    }
-
-                    StatusBadge(
-                        text = "Default Policy",
-                        bgColor = primary_light,
-                        textColor = Primary
-                    )
-                }
-
-                HorizontalDivider(color = grey_border, thickness = 0.8.dp)
-
-                InfoFieldGrid("Shift Name", shiftName, "Shift Timing", timingRange)
-                InfoFieldGrid("Shift Code", shiftCode, "Scheduled", "(9h scheduled)")
-                InfoFieldGrid("Break Allocation", breakLabel, "Work Location", branchName)
-                InfoFieldGrid("Effective From", effectiveFrom, "Weekly Off", "Sunday")
-
-                // Shift Grace Callout Container
+        // 2 & 3. Current Assigned Shift + Next Upcoming Shift (2 columns on tablet)
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = light_grey,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = Primary, modifier = Modifier.size(15.dp))
-                            Text(
-                                text = "Grace period: ${graceMinutes} mins • Min full-day: ${fullDayMinutes / 60}h 00m",
-                                fontSize = tokens.label,
-                                color = TextPrimary
-                            )
-                        }
-                        StatusBadge(
-                            text = if (isActive) "Status: Active" else "Status: Inactive",
-                            bgColor = if (isActive) greenBg else light_grey,
-                            textColor = if (isActive) greentext else TextSecondary
-                        )
-                    }
-                }
-            }
-        }
-
-        // 3. Next Upcoming Shift Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(yellowBg),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = yellowText, modifier = Modifier.size(16.dp))
-                        }
-                        Column {
-                            Text(
-                                text = "Next Upcoming Shift",
-                                fontSize = tokens.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = title_color
-                            )
-                            Text(
-                                text = "Scheduled sequence",
-                                fontSize = tokens.caption,
-                                color = headerGrey
-                            )
-                        }
-                    }
-                    StatusBadge(text = "Tomorrow", bgColor = light_grey, textColor = TextSecondary)
-                }
-
-                Text(
-                    text = nextShiftDateLabel,
-                    fontSize = tokens.caption,
-                    color = TextSecondary
-                )
-                Text(
-                    text = timingRange,
-                    fontSize = tokens.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Primary
-                )
-                Text(
-                    text = "$shiftName • $branchName",
-                    fontSize = tokens.caption,
-                    color = headerGrey
-                )
-
-                // Expected Check-in Box
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = light_grey,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
                     Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(gap * 0.7f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(tokens.iconSize * 1.8f)
+                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                        .background(primary_light),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Schedule, contentDescription = null, tint = Primary, modifier = Modifier.size(tokens.iconSize))
+                                }
+                                Column {
+                                    Text(
+                                        text = "Current Assigned Shift",
+                                        fontSize = tokens.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = title_color
+                                    )
+                                    Text(
+                                        text = "Auto-created default shift",
+                                        fontSize = tokens.caption,
+                                        color = headerGrey
+                                    )
+                                }
+                            }
+
+                            StatusBadge(
+                                text = "Default Policy",
+                                bgColor = primary_light,
+                                textColor = Primary
+                            )
+                        }
+
+                        HorizontalDivider(color = grey_border, thickness = 0.8.dp)
+
+                        InfoFieldGrid("Shift Name", shiftName, "Shift Timing", timingRange)
+                        InfoFieldGrid("Shift Code", shiftCode, "Scheduled", "(9h scheduled)")
+                        InfoFieldGrid("Break Allocation", breakLabel, "Work Location", branchName)
+                        InfoFieldGrid("Effective From", effectiveFrom, "Weekly Off", "Sunday")
+
+                        Surface(
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                            color = light_grey,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = gap * 0.7f, vertical = gap * 0.6f),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(gap * 0.45f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Default.Info, contentDescription = null, tint = Primary, modifier = Modifier.size(tokens.iconSize * 0.85f))
+                                    Text(
+                                        text = "Grace period: ${graceMinutes} mins • Min full-day: ${fullDayMinutes / 60}h 00m",
+                                        fontSize = tokens.label,
+                                        color = TextPrimary
+                                    )
+                                }
+                                Spacer(Modifier.width(gap * 0.4f))
+                                StatusBadge(
+                                    text = if (isActive) "Status: Active" else "Status: Inactive",
+                                    bgColor = if (isActive) greenBg else light_grey,
+                                    textColor = if (isActive) greentext else TextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(gap * 0.6f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(tokens.iconSize * 1.7f)
+                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                        .background(yellowBg),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = yellowText, modifier = Modifier.size(tokens.iconSize * 0.9f))
+                                }
+                                Column {
+                                    Text(
+                                        text = "Next Upcoming Shift",
+                                        fontSize = tokens.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = title_color
+                                    )
+                                    Text(
+                                        text = "Scheduled sequence",
+                                        fontSize = tokens.caption,
+                                        color = headerGrey
+                                    )
+                                }
+                            }
+                            StatusBadge(text = "Tomorrow", bgColor = light_grey, textColor = TextSecondary)
+                        }
+
                         Text(
-                            text = "Expected check-in: before 09:10 AM",
+                            text = nextShiftDateLabel,
                             fontSize = tokens.caption,
-                            fontWeight = FontWeight.Medium,
-                            color = title_color
+                            color = TextSecondary
                         )
                         Text(
-                            text = "(Grace limit included)",
-                            fontSize = tokens.label,
+                            text = timingRange,
+                            fontSize = tokens.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Primary
+                        )
+                        Text(
+                            text = "$shiftName • $branchName",
+                            fontSize = tokens.caption,
                             color = headerGrey
+                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                            color = light_grey,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(gap * 0.7f),
+                                verticalArrangement = Arrangement.spacedBy(gap * 0.2f)
+                            ) {
+                                Text(
+                                    text = "Expected check-in: before 09:10 AM",
+                                    fontSize = tokens.caption,
+                                    fontWeight = FontWeight.Medium,
+                                    color = title_color
+                                )
+                                Text(
+                                    text = "(Grace limit included)",
+                                    fontSize = tokens.label,
+                                    color = headerGrey
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "View Weekly Schedule ",
+                            fontSize = tokens.caption,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Primary,
+                            modifier = Modifier.padding(top = gap * 0.2f)
                         )
                     }
                 }
-
-                Text(
-                    text = "View Weekly Schedule ",
-                    fontSize = tokens.caption,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Primary,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
             }
-        }
+        )
 
-        // 4. MY WEEKLY SCHEDULE Card (with interactive date switcher)
+        // 4. MY WEEKLY SCHEDULE Card
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = whiteBg,
@@ -822,7 +963,7 @@ private fun ShiftSubTabContent(
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.75f)
             ) {
                 Text(
                     text = "MY WEEKLY SCHEDULE",
@@ -847,31 +988,38 @@ private fun ShiftSubTabContent(
                         fontSize = tokens.caption,
                         color = TextSecondary,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .border(1.dp, sectionBorder, RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                            .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
                             .clickable { weekOffset -= 1 }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = gap * 0.65f, vertical = gap * 0.35f)
                     )
                     Text(
                         text = weekRangeLabel,
                         fontSize = tokens.caption,
                         fontWeight = FontWeight.SemiBold,
-                        color = title_color
+                        color = title_color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "Next >",
                         fontSize = tokens.caption,
                         color = TextSecondary,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .border(1.dp, sectionBorder, RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                            .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
                             .clickable { weekOffset += 1 }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = gap * 0.65f, vertical = gap * 0.35f)
                     )
                 }
 
-                // 7-Day Schedule Items List
-                weekSchedule.forEach { day ->
+                // 7-Day Schedule Cards (1 column on mobile, multi-column grid on tablet)
+                AdaptiveGrid(
+                    itemsList = weekSchedule,
+                    columns = if (tokens.isTablet) tokens.gridColumns else 1,
+                    horizontalSpacing = gap * 0.7f,
+                    verticalSpacing = gap * 0.7f
+                ) { day ->
                     val isSunday = !day.isWorking
                     val statusText = when {
                         isSunday -> "Weekly Off"
@@ -880,7 +1028,7 @@ private fun ShiftSubTabContent(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                         color = if (isSunday) light_grey.copy(alpha = 0.5f) else whiteBg,
                         border = BorderStroke(
                             width = if (day.isToday) 1.5.dp else 1.dp,
@@ -889,8 +1037,8 @@ private fun ShiftSubTabContent(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                            modifier = Modifier.padding(gap * 0.75f),
+                            verticalArrangement = Arrangement.spacedBy(gap * 0.25f)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -914,22 +1062,28 @@ private fun ShiftSubTabContent(
                                 text = if (isSunday) "Weekly Off" else shiftName,
                                 fontSize = tokens.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isSunday) headerGrey else title_color
+                                color = if (isSunday) headerGrey else title_color,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
 
                             Text(
                                 text = if (isSunday) "Rest Day" else timingRange,
                                 fontSize = tokens.caption,
-                                color = TextSecondary
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
 
                             Text(
                                 text = if (isSunday) "Holiday / Weekend" else "No scheduled break",
                                 fontSize = tokens.label,
-                                color = headerGrey
+                                color = headerGrey,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
 
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(gap * 0.3f))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -962,103 +1116,111 @@ private fun ShiftSubTabContent(
             }
         }
 
-        // 5. MY SHIFT CHANGE REQUESTS Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        // 5 & 6. Shift Change Requests + Shift Policy Rules (2 columns on tablet)
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.65f)
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(gap * 0.45f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = "MY SHIFT CHANGE REQUESTS",
+                                    fontSize = tokens.caption,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = title_color
+                                )
+                                StatusBadge(text = "0 Total", bgColor = primary_light, textColor = Primary)
+                            }
+                            Text(
+                                text = "Recent 30 days",
+                                fontSize = tokens.label,
+                                color = headerGrey
+                            )
+                        }
+
                         Text(
-                            text = "MY SHIFT CHANGE REQUESTS",
+                            text = "Submitted requests for shift adjustments and their current approval status.",
                             fontSize = tokens.caption,
-                            fontWeight = FontWeight.SemiBold,
-                            color = title_color
+                            color = headerGrey
                         )
-                        StatusBadge(text = "0 Total", bgColor = primary_light, textColor = Primary)
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = gap * 0.8f)
+                                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                .background(light_grey.copy(alpha = 0.3f))
+                                .padding(vertical = tokens.screenPadding * 1.4f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No shift change requests found.",
+                                fontSize = tokens.caption,
+                                color = mutedText
+                            )
+                        }
                     }
-                    Text(
-                        text = "Recent 30 days",
-                        fontSize = tokens.label,
-                        color = headerGrey
-                    )
                 }
-
-                Text(
-                    text = "Submitted requests for shift adjustments and their current approval status.",
-                    fontSize = tokens.caption,
-                    color = headerGrey
-                )
-
-                // Dashed placeholder box matching screenshot
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, sectionBorder, RoundedCornerShape(8.dp))
-                        .background(light_grey.copy(alpha = 0.3f))
-                        .padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    Text(
-                        text = "No shift change requests found.",
-                        fontSize = tokens.caption,
-                        color = mutedText
-                    )
-                }
-            }
-        }
-
-        // 6. SHIFT POLICY RULES Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(primary_light),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.75f)
                     ) {
-                        Icon(Icons.Default.Info, contentDescription = null, tint = Primary, modifier = Modifier.size(14.dp))
-                    }
-                    Text(
-                        text = "SHIFT POLICY RULES",
-                        fontSize = tokens.caption,
-                        fontWeight = FontWeight.SemiBold,
-                        color = title_color
-                    )
-                }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(gap * 0.6f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(tokens.iconSize * 1.3f)
+                                    .clip(CircleShape)
+                                    .background(primary_light),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Info, contentDescription = null, tint = Primary, modifier = Modifier.size(tokens.iconSize * 0.78f))
+                            }
+                            Text(
+                                text = "SHIFT POLICY RULES",
+                                fontSize = tokens.caption,
+                                fontWeight = FontWeight.SemiBold,
+                                color = title_color
+                            )
+                        }
 
-                ShiftPolicyRuleItem("Advance Notice", "Requests must be submitted at least 48 hours prior to the requested shift date.")
-                ShiftPolicyRuleItem("Allowed Swaps", "Maximum of 3 shift change requests permitted per calendar month.")
-                ShiftPolicyRuleItem("Break Timings", "Mandatory break interval is included for full working days.")
-                ShiftPolicyRuleItem("Review Authority", "Shift adjustments are reviewed and sanctioned by the reporting manager / HR.")
+                        ShiftPolicyRuleItem("Advance Notice", "Requests must be submitted at least 48 hours prior to the requested shift date.")
+                        ShiftPolicyRuleItem("Allowed Swaps", "Maximum of 3 shift change requests permitted per calendar month.")
+                        ShiftPolicyRuleItem("Break Timings", "Mandatory break interval is included for full working days.")
+                        ShiftPolicyRuleItem("Review Authority", "Shift adjustments are reviewed and sanctioned by the reporting manager / HR.")
+                    }
+                }
             }
-        }
+        )
     }
 }
 
@@ -1067,13 +1229,13 @@ private fun ShiftPolicyRuleItem(title: String, description: String) {
     val tokens = LocalAppTokens.current
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f),
         verticalAlignment = Alignment.Top
     ) {
         Box(
             modifier = Modifier
-                .padding(top = 5.dp)
-                .size(6.dp)
+                .padding(top = tokens.extraPadding * 0.4f)
+                .size(tokens.extraPadding * 0.45f)
                 .clip(CircleShape)
                 .background(Primary)
         )
@@ -1094,7 +1256,7 @@ private fun ShiftPolicyRuleItem(title: String, description: String) {
 }
 
 // =========================================================================
-// SUB-TABS 4-8: APPROVALS, LEAVE, FILES, TIME LOGS, CAREER HISTORY
+// SUB-TABS 4 & 5: APPROVALS, LEAVE
 // =========================================================================
 
 @Composable
@@ -1103,10 +1265,27 @@ private fun ApprovalsSubTabContent(
     history: List<CheckInOutTodayData> = emptyList()
 ) {
     val tokens = LocalAppTokens.current
-    Surface(shape = RoundedCornerShape(tokens.cardCornerRadius), color = whiteBg, border = BorderStroke(1.dp, sectionBorder)) {
-        Column(modifier = Modifier.padding(tokens.screenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("My Approvals", fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = title_color)
-            Text("No pending requests awaiting approval.", fontSize = tokens.caption, color = mutedText)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(tokens.cardCornerRadius),
+        color = whiteBg,
+        border = BorderStroke(1.dp, sectionBorder)
+    ) {
+        Column(
+            modifier = Modifier.padding(tokens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f)
+        ) {
+            Text(
+                text = "My Approvals",
+                fontSize = tokens.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = title_color
+            )
+            Text(
+                text = "No pending requests awaiting approval.",
+                fontSize = tokens.caption,
+                color = mutedText
+            )
         }
     }
 }
@@ -1117,19 +1296,41 @@ private fun LeaveSubTabContent(
     onNavigateToLeave: () -> Unit
 ) {
     val tokens = LocalAppTokens.current
-    Surface(shape = RoundedCornerShape(tokens.cardCornerRadius), color = whiteBg, border = BorderStroke(1.dp, sectionBorder)) {
-        Column(modifier = Modifier.padding(tokens.screenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("My Leave", fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = title_color)
-            Text("Review entitlement and submit leave applications.", fontSize = tokens.caption, color = TextSecondary)
-            Button(onClick = onNavigateToLeave, colors = ButtonDefaults.buttonColors(containerColor = Primary)) {
-                Text("Apply Leave", color = whiteBg, fontSize = tokens.bodySmall)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(tokens.cardCornerRadius),
+        color = whiteBg,
+        border = BorderStroke(1.dp, sectionBorder)
+    ) {
+        Column(
+            modifier = Modifier.padding(tokens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.75f)
+        ) {
+            Text(
+                text = "My Leave",
+                fontSize = tokens.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = title_color
+            )
+            Text(
+                text = "Review entitlement and submit leave applications.",
+                fontSize = tokens.caption,
+                color = TextSecondary
+            )
+            Button(
+                onClick = onNavigateToLeave,
+                modifier = Modifier.height(tokens.buttonHeight),
+                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f),
+                colors = ButtonDefaults.buttonColors(containerColor = Primary)
+            ) {
+                Text("Apply Leave", color = whiteBg, fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium)
             }
         }
     }
 }
 
 // =========================================================================
-// SUB-TAB 7: FILES CONTENT (MATCHING FILESTAB.JSX & SCREENSHOTS 8, 9)
+// SUB-TAB 7: FILES CONTENT
 // =========================================================================
 
 data class UiLegalDocument(
@@ -1143,15 +1344,24 @@ data class UiLegalDocument(
     val expiryDate: String,
     val status: String
 )
+
+private data class FileStatModel(
+    val label: String,
+    val count: String,
+    val note: String,
+    val icon: ImageVector,
+    val iconBg: Color,
+    val iconTint: Color,
+    val valueColor: Color
+)
+
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 private fun FilesSubTabContent(
-    legalRecords: List<com.cuso.tailor.model.hr.LegalEmployeeData> = emptyList()
+    legalRecords: List<LegalEmployeeData> = emptyList()
 ) {
     val tokens = LocalAppTokens.current
-
-    // Helper date formatter
-
+    val gap = tokens.extraPadding
 
     fun formatDisplayDate(dateStr: String?): String {
         if (dateStr.isNullOrBlank()) return "—"
@@ -1165,13 +1375,12 @@ private fun FilesSubTabContent(
         }
     }
 
-    // Helper file extension extractor
     fun getExtension(name: String): String {
         val ext = name.substringAfterLast('.', "FILE").uppercase()
         return if (ext.length > 4) ext.take(4) else ext
     }
 
-    // Flatten document groups from all legal records (null-safe for Gson)
+    // Flatten document groups from all legal records
     val allDocuments = remember(legalRecords) {
         legalRecords.flatMap { rec ->
             val refNo = rec.legalRecordNumber
@@ -1277,7 +1486,14 @@ private fun FilesSubTabContent(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val fileStats = listOf(
+        FileStatModel("Total Documents", "${allDocuments.size}", "Across 3 categories", Icons.Default.Description, light_grey, headerGrey, title_color),
+        FileStatModel("Verified", "0", "Approved by HR", Icons.Default.CheckCircle, greenBg, greentext, greentext),
+        FileStatModel("Pending Review", "${allDocuments.size}", "Awaiting verification", Icons.Default.Schedule, yellowBg, yellowText, yellowText),
+        FileStatModel("Action Required", "0", "Requires re-upload", Icons.Default.Warning, redBg, redText, redText)
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         // 1. Top Header Card
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
@@ -1285,8 +1501,10 @@ private fun FilesSubTabContent(
             border = BorderStroke(1.dp, sectionBorder)
         ) {
             Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(tokens.screenPadding),
+                verticalArrangement = Arrangement.spacedBy(gap * 0.45f)
             ) {
                 Text(
                     text = "My Files",
@@ -1302,49 +1520,22 @@ private fun FilesSubTabContent(
             }
         }
 
-        // 2. Four KPI Summary Cards
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // 2. Four KPI Summary Cards (2x2 on Mobile, 4-across on Tablet)
+        AdaptiveGrid(
+            itemsList = fileStats,
+            columns = if (tokens.isTablet) 4 else 2,
+            horizontalSpacing = gap * 0.7f,
+            verticalSpacing = gap * 0.7f
+        ) { stat ->
             FileStatCard(
-                modifier = Modifier.weight(1f),
-                label = "Total Documents",
-                count = "${allDocuments.size}",
-                note = "Across 3 categories",
-                icon = Icons.Default.Description,
-                iconBg = light_grey,
-                iconTint = headerGrey,
-                valueColor = title_color
-            )
-            FileStatCard(
-                modifier = Modifier.weight(1f),
-                label = "Verified",
-                count = "0",
-                note = "Approved by HR",
-                icon = Icons.Default.CheckCircle,
-                iconBg = greenBg,
-                iconTint = greentext,
-                valueColor = greentext
-            )
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FileStatCard(
-                modifier = Modifier.weight(1f),
-                label = "Pending Review",
-                count = "${allDocuments.size}",
-                note = "Awaiting verification",
-                icon = Icons.Default.Schedule,
-                iconBg = yellowBg,
-                iconTint = yellowText,
-                valueColor = yellowText
-            )
-            FileStatCard(
-                modifier = Modifier.weight(1f),
-                label = "Action Required",
-                count = "0",
-                note = "Requires re-upload",
-                icon = Icons.Default.Warning,
-                iconBg = redBg,
-                iconTint = redText,
-                valueColor = redText
+                modifier = Modifier.fillMaxWidth(),
+                label = stat.label,
+                count = stat.count,
+                note = stat.note,
+                icon = stat.icon,
+                iconBg = stat.iconBg,
+                iconTint = stat.iconTint,
+                valueColor = stat.valueColor
             )
         }
 
@@ -1356,21 +1547,20 @@ private fun FilesSubTabContent(
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
             ) {
-                // Category Pills (Horizontal Scrollable)
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(gap * 0.6f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(categoryTabs, key = { it.first }) { (key, label) ->
                         val isSelected = selectedCategoryTab == key
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
                                 .background(if (isSelected) Primary else light_grey)
                                 .clickable { selectedCategoryTab = key }
-                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                                .padding(horizontal = gap, vertical = gap * 0.5f)
                         ) {
                             Text(
                                 text = label,
@@ -1384,210 +1574,259 @@ private fun FilesSubTabContent(
 
                 HorizontalDivider(color = grey_border, thickness = 0.8.dp)
 
-                // Search Input
-                FormTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = "Search document name or ID...",
-                    containerColor = whiteBg
-                )
-
-                // Dropdown Filter Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "Verification:", fontSize = tokens.label, color = headerGrey)
-                        Spacer(Modifier.height(4.dp))
-                        FormDropdown(
-                            value = selectedStatus,
-                            expanded = isStatusDropdownExpanded,
-                            onExpandChange = { isStatusDropdownExpanded = it },
-                            options = listOf("All Status", "Verified", "Pending Review", "Rejected", "Expired"),
-                            onOptionSelected = {
-                                selectedStatus = it
-                                isStatusDropdownExpanded = false
-                            }
-                        )
+                if (tokens.isTablet) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.7f),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Column(modifier = Modifier.weight(1.4f)) {
+                            Text(text = "Search:", fontSize = tokens.label, color = headerGrey)
+                            Spacer(Modifier.height(gap * 0.3f))
+                            FormTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = "Search document name or ID...",
+                                containerColor = whiteBg
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = "Verification:", fontSize = tokens.label, color = headerGrey)
+                            Spacer(Modifier.height(gap * 0.3f))
+                            FormDropdown(
+                                value = selectedStatus,
+                                expanded = isStatusDropdownExpanded,
+                                onExpandChange = { isStatusDropdownExpanded = it },
+                                options = listOf("All Status", "Verified", "Pending Review", "Rejected", "Expired"),
+                                onOptionSelected = {
+                                    selectedStatus = it
+                                    isStatusDropdownExpanded = false
+                                }
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = "Expiry:", fontSize = tokens.label, color = headerGrey)
+                            Spacer(Modifier.height(gap * 0.3f))
+                            FormDropdown(
+                                value = selectedExpiry,
+                                expanded = isExpiryDropdownExpanded,
+                                onExpandChange = { isExpiryDropdownExpanded = it },
+                                options = listOf("All", "No Expiry", "Has Expiry", "Expiring Soon", "Expired"),
+                                onOptionSelected = {
+                                    selectedExpiry = it
+                                    isExpiryDropdownExpanded = false
+                                }
+                            )
+                        }
                     }
+                } else {
+                    FormTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = "Search document name or ID...",
+                        containerColor = whiteBg
+                    )
 
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "Expiry:", fontSize = tokens.label, color = headerGrey)
-                        Spacer(Modifier.height(4.dp))
-                        FormDropdown(
-                            value = selectedExpiry,
-                            expanded = isExpiryDropdownExpanded,
-                            onExpandChange = { isExpiryDropdownExpanded = it },
-                            options = listOf("All", "No Expiry", "Has Expiry", "Expiring Soon", "Expired"),
-                            onOptionSelected = {
-                                selectedExpiry = it
-                                isExpiryDropdownExpanded = false
-                            }
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.6f)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = "Verification:", fontSize = tokens.label, color = headerGrey)
+                            Spacer(Modifier.height(gap * 0.3f))
+                            FormDropdown(
+                                value = selectedStatus,
+                                expanded = isStatusDropdownExpanded,
+                                onExpandChange = { isStatusDropdownExpanded = it },
+                                options = listOf("All Status", "Verified", "Pending Review", "Rejected", "Expired"),
+                                onOptionSelected = {
+                                    selectedStatus = it
+                                    isStatusDropdownExpanded = false
+                                }
+                            )
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = "Expiry:", fontSize = tokens.label, color = headerGrey)
+                            Spacer(Modifier.height(gap * 0.3f))
+                            FormDropdown(
+                                value = selectedExpiry,
+                                expanded = isExpiryDropdownExpanded,
+                                onExpandChange = { isExpiryDropdownExpanded = it },
+                                options = listOf("All", "No Expiry", "Has Expiry", "Expiring Soon", "Expired"),
+                                onOptionSelected = {
+                                    selectedExpiry = it
+                                    isExpiryDropdownExpanded = false
+                                }
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // 4. Documents Table Card (Horizontal Scroll View matching Screenshot 9)
+        // 4. Documents Table Card (Adaptive width using BoxWithConstraints)
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = whiteBg,
             border = BorderStroke(1.dp, sectionBorder)
         ) {
             Column {
-                val tableScrollState = rememberScrollState()
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val minTableWidth = tokens.fieldHeight * 15.5f
+                    val tableWidth = if (maxWidth > minTableWidth) maxWidth else minTableWidth
+                    val tableScrollState = rememberScrollState()
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(tableScrollState)
-                ) {
-                    // Table Header Row
-                    Row(
+                    Column(
                         modifier = Modifier
-                            .width(620.dp)
-                            .background(light_grey)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .fillMaxWidth()
+                            .horizontalScroll(tableScrollState)
                     ) {
-                        Text(
-                            text = "DOCUMENT",
-                            fontSize = tokens.label,
-                            fontWeight = FontWeight.SemiBold,
-                            color = headerGrey,
-                            modifier = Modifier.width(240.dp)
-                        )
-                        Text(
-                            text = "CATEGORY",
-                            fontSize = tokens.label,
-                            fontWeight = FontWeight.SemiBold,
-                            color = headerGrey,
-                            modifier = Modifier.width(150.dp)
-                        )
-                        Text(
-                            text = "UPLOADED ON",
-                            fontSize = tokens.label,
-                            fontWeight = FontWeight.SemiBold,
-                            color = headerGrey,
-                            modifier = Modifier.width(110.dp)
-                        )
-                        Text(
-                            text = "EXPIRY DATE",
-                            fontSize = tokens.label,
-                            fontWeight = FontWeight.SemiBold,
-                            color = headerGrey,
-                            modifier = Modifier.width(110.dp)
-                        )
-                    }
-
-                    HorizontalDivider(color = sectionBorder, thickness = 0.8.dp)
-
-                    // Table Data Rows
-                    if (filteredDocuments.isEmpty()) {
-                        Box(
+                        // Table Header Row
+                        Row(
                             modifier = Modifier
-                                .width(620.dp)
-                                .padding(vertical = 32.dp),
-                            contentAlignment = Alignment.Center
+                                .width(tableWidth)
+                                .background(light_grey)
+                                .padding(horizontal = tokens.screenPadding, vertical = gap * 0.7f),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "No documents match your filters.",
-                                fontSize = tokens.caption,
-                                color = mutedText
+                                text = "DOCUMENT",
+                                fontSize = tokens.label,
+                                fontWeight = FontWeight.SemiBold,
+                                color = headerGrey,
+                                modifier = Modifier.weight(2.2f)
+                            )
+                            Text(
+                                text = "CATEGORY",
+                                fontSize = tokens.label,
+                                fontWeight = FontWeight.SemiBold,
+                                color = headerGrey,
+                                modifier = Modifier.weight(1.4f)
+                            )
+                            Text(
+                                text = "UPLOADED ON",
+                                fontSize = tokens.label,
+                                fontWeight = FontWeight.SemiBold,
+                                color = headerGrey,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "EXPIRY DATE",
+                                fontSize = tokens.label,
+                                fontWeight = FontWeight.SemiBold,
+                                color = headerGrey,
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                    } else {
-                        filteredDocuments.forEachIndexed { index, doc ->
-                            Row(
-                                modifier = Modifier
-                                    .width(620.dp)
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // Column 1: Document File + Extension Badge
-                                Row(
-                                    modifier = Modifier.width(240.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(greenBg),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = doc.ext,
-                                            fontSize = tokens.label,
-                                            fontWeight = FontWeight.Bold,
-                                            color = greentext
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = doc.name,
-                                            fontSize = tokens.caption,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = title_color,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = doc.refNo,
-                                            fontSize = tokens.label,
-                                            color = headerGrey
-                                        )
-                                    }
-                                }
 
-                                // Column 2: Category Badge
-                                Box(modifier = Modifier.width(150.dp)) {
-                                    val (catBg, catText) = when (doc.category) {
-                                        "Employment Contract" -> Pair(primary_light, Primary)
-                                        "Labour Document" -> Pair(Color(0xFFF3E8FF), Color(0xFF7C3AED))
-                                        else -> Pair(light_grey, TextSecondary)
+                        HorizontalDivider(color = sectionBorder, thickness = 0.8.dp)
+
+                        // Table Data Rows
+                        if (filteredDocuments.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .width(tableWidth)
+                                    .padding(vertical = tokens.screenPadding * 2f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "No documents match your filters.",
+                                    fontSize = tokens.caption,
+                                    color = mutedText
+                                )
+                            }
+                        } else {
+                            filteredDocuments.forEachIndexed { index, doc ->
+                                Row(
+                                    modifier = Modifier
+                                        .width(tableWidth)
+                                        .padding(horizontal = tokens.screenPadding, vertical = gap * 0.85f),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    // Column 1: Document File + Extension Badge
+                                    Row(
+                                        modifier = Modifier.weight(2.2f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(tokens.iconSize * 1.85f)
+                                                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                                                .background(greenBg),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = doc.ext,
+                                                fontSize = tokens.label,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = greentext
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = doc.name,
+                                                fontSize = tokens.caption,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = title_color,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = doc.refNo,
+                                                fontSize = tokens.label,
+                                                color = headerGrey
+                                            )
+                                        }
                                     }
-                                    StatusBadge(
-                                        text = doc.category,
-                                        bgColor = catBg,
-                                        textColor = catText
+
+                                    // Column 2: Category Badge
+                                    Box(modifier = Modifier.weight(1.4f)) {
+                                        val (catBg, catText) = when (doc.category) {
+                                            "Employment Contract" -> Pair(primary_light, Primary)
+                                            "Labour Document" -> Pair(purpleBg, purpleText)
+                                            else -> Pair(light_grey, TextSecondary)
+                                        }
+                                        StatusBadge(
+                                            text = doc.category,
+                                            bgColor = catBg,
+                                            textColor = catText
+                                        )
+                                    }
+
+                                    // Column 3: Uploaded On
+                                    Text(
+                                        text = doc.uploadedAt,
+                                        fontSize = tokens.caption,
+                                        color = TextPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+
+                                    // Column 4: Expiry Date
+                                    Text(
+                                        text = doc.expiryDate,
+                                        fontSize = tokens.caption,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = title_color,
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
 
-                                // Column 3: Uploaded On
-                                Text(
-                                    text = doc.uploadedAt,
-                                    fontSize = tokens.caption,
-                                    color = TextPrimary,
-                                    modifier = Modifier.width(110.dp)
-                                )
-
-                                // Column 4: Expiry Date
-                                Text(
-                                    text = doc.expiryDate,
-                                    fontSize = tokens.caption,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = title_color,
-                                    modifier = Modifier.width(110.dp)
-                                )
-                            }
-
-                            if (index < filteredDocuments.lastIndex) {
-                                HorizontalDivider(color = grey_border, thickness = 0.8.dp)
+                                if (index < filteredDocuments.lastIndex) {
+                                    HorizontalDivider(color = grey_border, thickness = 0.8.dp)
+                                }
                             }
                         }
                     }
                 }
 
-                // Table Pagination Footer (Matching Screenshot 9)
+                // Table Pagination Footer
                 HorizontalDivider(color = sectionBorder, thickness = 0.8.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = tokens.screenPadding, vertical = gap * 0.7f),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1598,11 +1837,11 @@ private fun FilesSubTabContent(
                     )
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.45f),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f),
                             color = whiteBg,
                             border = BorderStroke(1.dp, sectionBorder)
                         ) {
@@ -1610,14 +1849,14 @@ private fun FilesSubTabContent(
                                 text = "Previous",
                                 fontSize = tokens.label,
                                 color = mutedText,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = gap * 0.6f, vertical = gap * 0.3f)
                             )
                         }
 
                         Box(
                             modifier = Modifier
-                                .size(24.dp)
-                                .clip(RoundedCornerShape(6.dp))
+                                .size(tokens.iconSize * 1.3f)
+                                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
                                 .background(Primary),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1630,7 +1869,7 @@ private fun FilesSubTabContent(
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f),
                             color = whiteBg,
                             border = BorderStroke(1.dp, sectionBorder)
                         ) {
@@ -1638,7 +1877,7 @@ private fun FilesSubTabContent(
                                 text = "Next",
                                 fontSize = tokens.label,
                                 color = mutedText,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = gap * 0.6f, vertical = gap * 0.3f)
                             )
                         }
                     }
@@ -1667,8 +1906,8 @@ private fun FileStatCard(
         border = BorderStroke(1.dp, sectionBorder)
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(tokens.extraPadding * 0.85f),
+            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.35f)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1678,16 +1917,19 @@ private fun FileStatCard(
                 Text(
                     text = label,
                     fontSize = tokens.label,
-                    color = headerGrey
+                    color = headerGrey,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .size(tokens.iconSize * 1.3f)
+                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
                         .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(14.dp))
+                    Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(tokens.iconSize * 0.78f))
                 }
             }
             Text(
@@ -1707,11 +1949,14 @@ private fun FileStatCard(
     }
 }
 
-// Reusable 2-column key-value grid for profile & shift details
+// Reusable 2-column key-value grid for profile and shift details
 @Composable
 private fun InfoFieldGrid(label1: String, val1: String, label2: String, val2: String) {
     val tokens = LocalAppTokens.current
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.85f)
+    ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(label1, fontSize = tokens.label, color = headerGrey)
             Text(val1, fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = title_color)
@@ -1724,561 +1969,567 @@ private fun InfoFieldGrid(label1: String, val1: String, label2: String, val2: St
 }
 
 // =========================================================================
-// ORGANIZATION (ORG) DASHBOARD VIEW - MATCHING MOBILE SCREENSHOT DESIGN
+// ORGANIZATION (ORG) DASHBOARD VIEW
 // =========================================================================
+
+private data class OrgKpiModel(
+    val label: String,
+    val value: String,
+    val icon: ImageVector,
+    val iconTint: Color,
+    val iconBg: Color
+)
 
 @Composable
 private fun OrgSpaceContent(orgData: OrgDashboardData?) {
     val tokens = LocalAppTokens.current
     val overview = orgData?.overview
+    val gap = tokens.extraPadding
+
+    val kpiTiles = listOf(
+        OrgKpiModel("Total Employees", "${overview?.totalEmployees ?: 0}", Icons.Default.PeopleOutline, Primary, primary_light),
+        OrgKpiModel("Active Employees", "${overview?.activeEmployees ?: 0}", Icons.Default.Shield, greentext, greenBg),
+        OrgKpiModel("Departments", "${overview?.departments ?: 0}", Icons.Default.Domain, Primary, primary_light),
+        OrgKpiModel("New Hires (Month)", "${overview?.newHiresThisMonth ?: 0}", Icons.Default.PersonAddAlt1, yellowText, yellowBg),
+        OrgKpiModel("Attrition Rate", "${overview?.estimatedMonthlyAttritionRate?.toInt() ?: 0}%", Icons.AutoMirrored.Filled.TrendingDown, redText, redBg),
+        OrgKpiModel("Open Positions", "--", Icons.Default.WorkOutline, blueText, primary_light)
+    )
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(gap)
     ) {
-        // 1. Top 6 KPI Stat Tiles (2 Columns x 3 Rows)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        // 1. Top 6 KPI Stat Tiles (2 cols on Compact, 3 cols on Tablet)
+        AdaptiveGrid(
+            itemsList = kpiTiles,
+            columns = if (tokens.isTablet) 3 else 2,
+            horizontalSpacing = gap * 0.7f,
+            verticalSpacing = gap * 0.7f
+        ) { tile ->
             OrgKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "Total Employees",
-                value = "${overview?.totalEmployees ?: 0}",
-                icon = Icons.Default.PeopleOutline,
-                iconTint = Primary,
-                iconBg = primary_light
-            )
-            OrgKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "Active Employees",
-                value = "${overview?.activeEmployees ?: 0}",
-                icon = Icons.Default.Shield,
-                iconTint = greentext,
-                iconBg = greenBg
+                modifier = Modifier.fillMaxWidth(),
+                label = tile.label,
+                value = tile.value,
+                icon = tile.icon,
+                iconTint = tile.iconTint,
+                iconBg = tile.iconBg
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OrgKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "Departments",
-                value = "${overview?.departments ?: 0}",
-                icon = Icons.Default.Domain,
-                iconTint = Primary,
-                iconBg = primary_light
-            )
-            OrgKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "New Hires (Month)",
-                value = "${overview?.newHiresThisMonth ?: 0}",
-                icon = Icons.Default.PersonAddAlt1,
-                iconTint = yellowText,
-                iconBg = yellowBg
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OrgKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "Attrition Rate",
-                value = "${overview?.estimatedMonthlyAttritionRate?.toInt() ?: 0}%",
-                icon = Icons.AutoMirrored.Filled.TrendingDown,
-                iconTint = redText,
-                iconBg = redBg
-            )
-            OrgKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "Open Positions",
-                value = "--",
-                icon = Icons.Default.WorkOutline,
-                iconTint = blueText,
-                iconBg = primary_light
-            )
-        }
-
-        // 2. Department-wise Headcount
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        // 2 & 3. Department-wise Headcount + Monthly Attrition & Hiring Trend
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    Text(
-                        text = "Department-wise Headcount",
-                        fontSize = tokens.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = title_color
-                    )
-                    Text(
-                        text = "View All Depts →",
-                        fontSize = tokens.caption,
-                        fontWeight = FontWeight.Medium,
-                        color = Primary
-                    )
-                }
-
-                if (orgData?.departmentHeadcount.isNullOrEmpty()) {
-                    Text(
-                        text = "No department data available",
-                        fontSize = tokens.caption,
-                        color = TextSecondary,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                } else {
-                    val maxHeadcount = (overview?.totalEmployees ?: 1).coerceAtLeast(1)
-
-                    orgData.departmentHeadcount.forEach { dept ->
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = dept.departmentName.ifBlank { "—" },
-                                fontSize = tokens.caption,
-                                color = TextSecondary,
-                                modifier = Modifier.width(90.dp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-
-                            val progress = (dept.employeeCount.toFloat() / maxHeadcount).coerceIn(0.05f, 1f)
-
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(light_grey)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(progress)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(Primary)
-                                )
-                            }
-
-                            Text(
-                                text = "${dept.employeeCount}",
+                                text = "Department-wise Headcount",
                                 fontSize = tokens.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = title_color
                             )
+                            Text(
+                                text = "View All Depts →",
+                                fontSize = tokens.caption,
+                                fontWeight = FontWeight.Medium,
+                                color = Primary
+                            )
+                        }
+
+                        if (orgData?.departmentHeadcount.isNullOrEmpty()) {
+                            Text(
+                                text = "No department data available",
+                                fontSize = tokens.caption,
+                                color = TextSecondary,
+                                modifier = Modifier.padding(vertical = gap * 0.6f)
+                            )
+                        } else {
+                            val maxHeadcount = (overview?.totalEmployees ?: 1).coerceAtLeast(1)
+
+                            orgData.departmentHeadcount.forEach { dept ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)
+                                ) {
+                                    Text(
+                                        text = dept.departmentName.ifBlank { "—" },
+                                        fontSize = tokens.caption,
+                                        color = TextSecondary,
+                                        modifier = Modifier.weight(0.35f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+
+                                    val progress = (dept.employeeCount.toFloat() / maxHeadcount).coerceIn(0.05f, 1f)
+
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(0.55f)
+                                            .height(gap * 0.55f)
+                                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.3f))
+                                            .background(light_grey)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth(progress)
+                                                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.3f))
+                                                .background(Primary)
+                                        )
+                                    }
+
+                                    Text(
+                                        text = "${dept.employeeCount}",
+                                        fontSize = tokens.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = title_color,
+                                        modifier = Modifier.weight(0.1f),
+                                        textAlign = TextAlign.End
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
-
-        // 3. Monthly Attrition & Hiring Trend
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Monthly Attrition & Hiring Trend",
-                    fontSize = tokens.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = title_color
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(modifier = Modifier.size(8.dp).background(greentext, RoundedCornerShape(2.dp)))
-                        Text("New Hires", fontSize = tokens.caption, color = TextSecondary)
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(modifier = Modifier.size(8.dp).background(redText, RoundedCornerShape(2.dp)))
-                        Text("Exits", fontSize = tokens.caption, color = TextSecondary)
-                    }
-                }
-
-                // Trend status area
-                val trendMonths = orgData?.monthlyHiringAttritionTrend?.months.orEmpty()
-                val hasTrend = trendMonths.any { it.hires > 0 || it.exits > 0 }
-                if (!hasTrend) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 36.dp),
-                        contentAlignment = Alignment.Center
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
                     ) {
                         Text(
-                            text = "No trend data available",
-                            fontSize = tokens.caption,
-                            color = mutedText
+                            text = "Monthly Attrition & Hiring Trend",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = title_color
                         )
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        trendMonths.takeLast(6).forEach { m ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("${m.hires}", fontSize = tokens.caption, fontWeight = FontWeight.Bold, color = greentext)
-                                Spacer(Modifier.height(4.dp))
-                                Text(m.monthName.take(3), fontSize = tokens.caption, color = headerGrey)
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(tokens.screenPadding)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(gap * 0.45f)
+                            ) {
+                                Box(modifier = Modifier.size(gap * 0.6f).background(greentext, RoundedCornerShape(tokens.cardCornerRadius * 0.15f)))
+                                Text("New Hires", fontSize = tokens.caption, color = TextSecondary)
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(gap * 0.45f)
+                            ) {
+                                Box(modifier = Modifier.size(gap * 0.6f).background(redText, RoundedCornerShape(tokens.cardCornerRadius * 0.15f)))
+                                Text("Exits", fontSize = tokens.caption, color = TextSecondary)
+                            }
+                        }
+
+                        val trendMonths = orgData?.monthlyHiringAttritionTrend?.months.orEmpty()
+                        val hasTrend = trendMonths.any { it.hires > 0 || it.exits > 0 }
+                        if (!hasTrend) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = tokens.screenPadding * 1.8f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "No trend data available",
+                                    fontSize = tokens.caption,
+                                    color = mutedText
+                                )
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = gap * 0.5f),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                trendMonths.takeLast(6).forEach { m ->
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("${m.hires}", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = greentext)
+                                        Spacer(Modifier.height(gap * 0.3f))
+                                        Text(m.monthName.take(3), fontSize = tokens.caption, color = headerGrey)
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        }
+        )
 
-        // 4. Organisation Health Score
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "Organisation Health Score",
-                    fontSize = tokens.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = title_color
-                )
-                Text(
-                    text = "Global Health Index",
-                    fontSize = tokens.caption,
-                    color = headerGrey
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center
+        // 4 & 5. Organisation Health Score + Gender Diversity Ratio
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    DonutScoreGauge(score = 0, size = 96.dp)
-                }
-
-                Text(
-                    text = "Based on retention, performance parity, project completion times, and overall satisfaction.",
-                    fontSize = tokens.caption,
-                    color = TextSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        // 5. Gender Diversity Ratio
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Gender Diversity Ratio",
-                    fontSize = tokens.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = title_color
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Donut Chart Canvas
-                    Box(
-                        modifier = Modifier.size(90.dp),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawCircle(
-                                color = sectionBorder,
-                                style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
+                        Text(
+                            text = "Organisation Health Score",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = title_color
+                        )
+                        Text(
+                            text = "Global Health Index",
+                            fontSize = tokens.caption,
+                            color = headerGrey
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = gap * 0.85f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            DonutScoreGauge(score = 0, size = tokens.cardHeight * 0.9f)
+                        }
+
+                        Text(
+                            text = "Based on retention, performance parity, project completion times, and overall satisfaction.",
+                            fontSize = tokens.caption,
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
+                    ) {
+                        Text(
+                            text = "Gender Diversity Ratio",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = title_color
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(tokens.screenPadding)
+                        ) {
+                            Box(
+                                modifier = Modifier.size(tokens.cardHeight * 0.85f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    drawCircle(
+                                        color = sectionBorder,
+                                        style = Stroke(width = tokens.extraPadding.toPx() * 0.8f, cap = StrokeCap.Round)
+                                    )
+                                }
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.45f)) {
+                                DiversityLegendRow(color = blueText, label = "Male: 0 (0%)")
+                                DiversityLegendRow(color = redText, label = "Female: 0 (0%)")
+                                DiversityLegendRow(color = yellowText, label = "Other: 0 (0%)")
+                                val unspecifiedCount = overview?.totalEmployees ?: 0
+                                DiversityLegendRow(color = mutedText, label = "Unspecified: $unspecifiedCount (100%)")
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        // 6 & 7. Top Performers This Quarter + Upcoming Payroll Summary
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
+                    ) {
+                        Text(
+                            text = "Top Performers This Quarter",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = title_color
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = tokens.screenPadding * 1.4f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No performance data yet",
+                                fontSize = tokens.caption,
+                                color = mutedText
                             )
                         }
                     }
-
-                    // Diversity Breakdown Legend
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        DiversityLegendRow(color = blueText, label = "Male: 0 (0%)")
-                        DiversityLegendRow(color = redText, label = "Female: 0 (0%)")
-                        DiversityLegendRow(color = yellowText, label = "Other: 0 (0%)")
-                        val unspecifiedCount = overview?.totalEmployees ?: 0
-                        DiversityLegendRow(color = mutedText, label = "Unspecified: $unspecifiedCount (100%)")
-                    }
                 }
-            }
-        }
-
-        // 6. Top Performers This Quarter
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Top Performers This Quarter",
-                    fontSize = tokens.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = title_color
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No performance data yet",
-                        fontSize = tokens.caption,
-                        color = mutedText
-                    )
-                }
-            }
-        }
-
-        // 7. Upcoming Payroll Summary
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Upcoming Payroll Summary",
-                        fontSize = tokens.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = title_color
-                    )
-                    Text(
-                        text = "Configure Payroll →",
-                        fontSize = tokens.caption,
-                        fontWeight = FontWeight.Medium,
-                        color = Primary
-                    )
-                }
-
-                // Table Header Container
+            },
+            second = {
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = light_grey,
-                    border = BorderStroke(0.5.dp, sectionBorder)
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
                     ) {
-                        Text("PAYROLL PERIOD", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = headerGrey)
-                        Text("TOTAL COST / MO", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = headerGrey)
-                        Text("EMPLOYEE COUNT", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = headerGrey)
-                    }
-                }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Upcoming Payroll Summary",
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = title_color
+                            )
+                            Text(
+                                text = "Configure Payroll →",
+                                fontSize = tokens.caption,
+                                fontWeight = FontWeight.Medium,
+                                color = Primary
+                            )
+                        }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 28.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No data found",
-                        fontSize = tokens.caption,
-                        color = mutedText
-                    )
-                }
-            }
-        }
+                        Surface(
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f),
+                            color = light_grey,
+                            border = BorderStroke(0.5.dp, sectionBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = gap * 0.7f, vertical = gap * 0.55f),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("PAYROLL PERIOD", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey)
+                                Text("TOTAL COST / MO", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey)
+                                Text("EMPLOYEE COUNT", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey)
+                            }
+                        }
 
-        // 8. Compliance & Policy Alerts
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Compliance & Policy Alerts",
-                    fontSize = tokens.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = title_color
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 20.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No compliance alerts",
-                        fontSize = tokens.caption,
-                        color = mutedText
-                    )
-                }
-            }
-        }
-
-        // 9. Budget Allocation by Department
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Budget Allocation by Department",
-                    fontSize = tokens.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = title_color
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 20.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No budget data available",
-                        fontSize = tokens.caption,
-                        color = mutedText
-                    )
-                }
-            }
-        }
-
-        // 10. Recent Organisation Announcements
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Recent Organisation Announcements",
-                    fontSize = tokens.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = title_color
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 20.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No active organization announcements",
-                        fontSize = tokens.caption,
-                        color = mutedText
-                    )
-                }
-            }
-        }
-
-        // 11. Leave Balance (Org-wide)
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Leave Balance (Org-wide)",
-                        fontSize = tokens.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = title_color
-                    )
-                    Text(
-                        text = "View Details →",
-                        fontSize = tokens.caption,
-                        fontWeight = FontWeight.Medium,
-                        color = Primary
-                    )
-                }
-
-                val leaveBal = orgData?.organizationLeaveBalance
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text("TOTAL ENTITLEMENT", fontSize = tokens.label, color = headerGrey)
-                        Text("${leaveBal?.totalEntitlement ?: 0} Days", fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = TextPrimary)
-                    }
-                    Column {
-                        Text("USED DAYS", fontSize = tokens.label, color = headerGrey)
-                        Text("${leaveBal?.totalUsed ?: 0} Days", fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = redText)
-                    }
-                    Column {
-                        Text("AVAILABLE", fontSize = tokens.label, color = headerGrey)
-                        Text("${leaveBal?.totalAvailable ?: 0} Days", fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = greentext)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = tokens.screenPadding * 1.5f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No data found",
+                                fontSize = tokens.caption,
+                                color = mutedText
+                            )
+                        }
                     }
                 }
             }
-        }
+        )
+
+        // 8 & 9. Compliance & Policy Alerts + Budget Allocation by Department
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
+                    ) {
+                        Text(
+                            text = "Compliance & Policy Alerts",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = title_color
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = tokens.screenPadding * 1.2f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No compliance alerts",
+                                fontSize = tokens.caption,
+                                color = mutedText
+                            )
+                        }
+                    }
+                }
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
+                    ) {
+                        Text(
+                            text = "Budget Allocation by Department",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = title_color
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = tokens.screenPadding * 1.2f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No budget data available",
+                                fontSize = tokens.caption,
+                                color = mutedText
+                            )
+                        }
+                    }
+                }
+            }
+        )
+
+        // 10 & 11. Recent Organisation Announcements + Leave Balance (Org-wide)
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
+                    ) {
+                        Text(
+                            text = "Recent Organisation Announcements",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = title_color
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = tokens.screenPadding * 1.2f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No active organization announcements",
+                                fontSize = tokens.caption,
+                                color = mutedText
+                            )
+                        }
+                    }
+                }
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Leave Balance (Org-wide)",
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = title_color
+                            )
+                            Text(
+                                text = "View Details →",
+                                fontSize = tokens.caption,
+                                fontWeight = FontWeight.Medium,
+                                color = Primary
+                            )
+                        }
+
+                        val leaveBal = orgData?.organizationLeaveBalance
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text("TOTAL ENTITLEMENT", fontSize = tokens.label, color = headerGrey)
+                                Text("${leaveBal?.totalEntitlement ?: 0} Days", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                            }
+                            Column {
+                                Text("USED DAYS", fontSize = tokens.label, color = headerGrey)
+                                Text("${leaveBal?.totalUsed ?: 0} Days", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = redText)
+                            }
+                            Column {
+                                Text("AVAILABLE", fontSize = tokens.label, color = headerGrey)
+                                Text("${leaveBal?.totalAvailable ?: 0} Days", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = greentext)
+                            }
+                        }
+                    }
+                }
+            }
+        )
     }
 }
 
@@ -2304,8 +2555,8 @@ private fun OrgKpiTile(
         border = BorderStroke(1.dp, sectionBorder)
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(tokens.extraPadding * 0.85f),
+            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.45f)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2323,8 +2574,8 @@ private fun OrgKpiTile(
 
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .size(tokens.iconSize * 1.45f)
+                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
                         .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
@@ -2332,7 +2583,7 @@ private fun OrgKpiTile(
                         imageVector = icon,
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(tokens.iconSize * 0.85f)
                     )
                 }
             }
@@ -2340,7 +2591,7 @@ private fun OrgKpiTile(
             Text(
                 text = value,
                 fontSize = tokens.bodyLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = blackTitle
             )
         }
@@ -2350,7 +2601,7 @@ private fun OrgKpiTile(
 @Composable
 private fun DonutScoreGauge(
     score: Int,
-    size: androidx.compose.ui.unit.Dp
+    size: Dp
 ) {
     val tokens = LocalAppTokens.current
 
@@ -2359,7 +2610,7 @@ private fun DonutScoreGauge(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 8.dp.toPx()
+            val strokeWidth = tokens.extraPadding.toPx() * 0.65f
             val diameter = size.toPx() - strokeWidth
 
             // Track arc
@@ -2390,7 +2641,7 @@ private fun DonutScoreGauge(
         Text(
             text = "$score",
             fontSize = tokens.bodyLarge,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = title_color
         )
     }
@@ -2405,11 +2656,11 @@ private fun DiversityLegendRow(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f)
     ) {
         Box(
             modifier = Modifier
-                .size(7.dp)
+                .size(tokens.extraPadding * 0.55f)
                 .clip(CircleShape)
                 .background(color)
         )
@@ -2421,9 +2672,9 @@ private fun DiversityLegendRow(
     }
 }
 
-// ─────────────────────────────────────────────────────────────
-// (Existing MySpaceContent & TeamSpaceContent remain below)
-// ─────────────────────────────────────────────────────────────
+// =========================================================================
+// MY SPACE CONTENT
+// =========================================================================
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
@@ -2433,9 +2684,9 @@ private fun MySpaceContent(
     shiftDetail: ShiftDetailData?,
     orgData: OrgDashboardData?,
     attendanceHistory: List<CheckInOutTodayData>,
-    feedList: List<com.cuso.tailor.model.hr.AnnouncementItemData> = emptyList(),
-    legalFiles: List<com.cuso.tailor.model.hr.LegalEmployeeData> = emptyList(),
-    designationDetail: com.cuso.tailor.model.hr.DesignationDetailData? = null,
+    feedList: List<AnnouncementItemData> = emptyList(),
+    legalFiles: List<LegalEmployeeData> = emptyList(),
+    designationDetail: DesignationDetailData? = null,
     selectedSection: String,
     sections: List<String>,
     onSelectSection: (String) -> Unit,
@@ -2451,6 +2702,7 @@ private fun MySpaceContent(
     val tokens = LocalAppTokens.current
     val t = todayAttendance
     val p = myProfile
+    val gap = tokens.extraPadding
     val isCheckedIn = t?.checkedIn == true
 
     val initials = remember(p) {
@@ -2463,10 +2715,9 @@ private fun MySpaceContent(
         "${p?.role ?: "owner"} • ${p?.memberId ?: ""}"
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-
-        // 1. Profile & Live Punch Timer Card
+    val profilePunchCard: @Composable () -> Unit = {
         Surface(
+            modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = whiteBg,
             border = BorderStroke(1.dp, sectionBorder)
@@ -2476,7 +2727,7 @@ private fun MySpaceContent(
                     .fillMaxWidth()
                     .padding(tokens.screenPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
             ) {
                 Box(
                     modifier = Modifier
@@ -2488,7 +2739,7 @@ private fun MySpaceContent(
                     Text(
                         text = initials,
                         fontSize = tokens.bodyLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = Primary
                     )
                 }
@@ -2496,7 +2747,7 @@ private fun MySpaceContent(
                 Text(
                     text = fullName,
                     fontSize = tokens.bodyLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = title_color
                 )
                 Text(
@@ -2529,7 +2780,7 @@ private fun MySpaceContent(
                     color = headerGrey
                 )
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(gap * 0.3f))
 
                 Button(
                     onClick = onPunch,
@@ -2545,7 +2796,7 @@ private fun MySpaceContent(
                         tint = whiteBg,
                         modifier = Modifier.size(tokens.iconSize)
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(gap * 0.6f))
                     Text(
                         text = if (isCheckedIn) "Check Out" else "Check In",
                         fontSize = tokens.bodySmall,
@@ -2555,16 +2806,18 @@ private fun MySpaceContent(
                 }
             }
         }
+    }
 
-        // 2. TODAY'S SHIFT Card
+    val todaysShiftCard: @Composable () -> Unit = {
         Surface(
+            modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = whiteBg,
             border = BorderStroke(1.dp, sectionBorder)
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2574,7 +2827,7 @@ private fun MySpaceContent(
                     Text(
                         text = "TODAY'S SHIFT",
                         fontSize = tokens.caption,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = headerGrey
                     )
                     StatusBadge(
@@ -2589,7 +2842,7 @@ private fun MySpaceContent(
                 Text(
                     text = "$shiftStart – $shiftEnd",
                     fontSize = tokens.bodyLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = title_color
                 )
                 Text(
@@ -2605,25 +2858,27 @@ private fun MySpaceContent(
                     color = Primary,
                     modifier = Modifier
                         .clickable { onNavigateToShift() }
-                        .padding(top = 4.dp)
+                        .padding(top = gap * 0.3f)
                 )
             }
         }
+    }
 
-        // 3. TODAY'S SUMMARY Card
+    val todaysSummaryCard: @Composable () -> Unit = {
         Surface(
+            modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = whiteBg,
             border = BorderStroke(1.dp, sectionBorder)
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
             ) {
                 Text(
                     text = "TODAY'S SUMMARY",
                     fontSize = tokens.caption,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = headerGrey
                 )
 
@@ -2648,16 +2903,18 @@ private fun MySpaceContent(
                 )
             }
         }
+    }
 
-        // 4. MY REQUESTS Card
+    val myRequestsCard: @Composable () -> Unit = {
         Surface(
+            modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = whiteBg,
             border = BorderStroke(1.dp, sectionBorder)
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2667,7 +2924,7 @@ private fun MySpaceContent(
                     Text(
                         text = "MY REQUESTS",
                         fontSize = tokens.caption,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = headerGrey
                     )
                     Text(
@@ -2682,7 +2939,7 @@ private fun MySpaceContent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 18.dp),
+                        .padding(vertical = tokens.screenPadding),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -2693,8 +2950,34 @@ private fun MySpaceContent(
                 }
             }
         }
+    }
 
-        // 5. Overview | Dashboard Tabs (Placed below My Requests)
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        // 1 to 4: Adaptive 2x2 grid on tablet, stacked on mobile
+        if (tokens.isTablet) {
+            AdaptiveTwoColumnRow(
+                isTwoColumn = true,
+                spacing = gap,
+                first = { profilePunchCard() },
+                second = {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) { todaysShiftCard() }
+                        Box(modifier = Modifier.weight(1f)) { todaysSummaryCard() }
+                    }
+                }
+            )
+            myRequestsCard()
+        } else {
+            profilePunchCard()
+            todaysShiftCard()
+            todaysSummaryCard()
+            myRequestsCard()
+        }
+
+        // 5. Overview | Dashboard Tabs
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
             color = whiteBg,
@@ -2703,28 +2986,28 @@ private fun MySpaceContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(horizontal = tokens.screenPadding * 0.85f, vertical = gap * 0.45f),
+                horizontalArrangement = Arrangement.spacedBy(tokens.screenPadding)
             ) {
                 sections.forEach { sec ->
                     val isSelected = selectedSection == sec
                     Column(
                         modifier = Modifier
                             .clickable { onSelectSection(sec) }
-                            .padding(vertical = 4.dp)
+                            .padding(vertical = gap * 0.3f)
                     ) {
                         Text(
                             text = sec,
                             fontSize = tokens.bodySmall,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (isSelected) Primary else TextSecondary
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(gap * 0.3f))
                         if (isSelected) {
                             Box(
                                 modifier = Modifier
-                                    .height(2.5.dp)
-                                    .width(36.dp)
+                                    .height(gap * 0.2f)
+                                    .width(tokens.fieldHeight * 0.9f)
                                     .background(Primary)
                             )
                         }
@@ -2743,7 +3026,7 @@ private fun MySpaceContent(
             )
         } else {
             LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(gap * 0.6f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 items(dashboardTabs) { tab ->
@@ -2758,7 +3041,7 @@ private fun MySpaceContent(
                                 RoundedCornerShape(tokens.cardCornerRadius * 0.45f)
                             )
                             .clickable { onSelectDashboardTab(tab) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = gap * 0.85f, vertical = gap * 0.45f)
                     ) {
                         Text(
                             text = tab,
@@ -2839,29 +3122,30 @@ private fun LivePunchTimerText(
 
     Text(
         text = timerText,
-        fontSize = tokens.h1,
-        fontWeight = FontWeight.Bold,
+        fontSize = tokens.h2,
+        fontWeight = FontWeight.SemiBold,
         color = title_color
     )
 }
 
 // =========================================================================
-// SUB-TAB 2: FEED CONTENT (MATCHING EMPLOYEEFEED.JSX & SCREENSHOT 1)
+// SUB-TAB 2: FEED CONTENT
 // =========================================================================
 
 data class FeedCategoryOption(
     val label: String,
     val key: String
 )
+
 @SuppressLint("NewApi")
 @Composable
 private fun FeedSubTabContent(
-    feedItems: List<com.cuso.tailor.model.hr.AnnouncementItemData>,
+    feedItems: List<AnnouncementItemData>,
     onCreateFeedClick: () -> Unit = {}
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
-    // State for Search and Categories
     var searchQuery by remember { mutableStateOf("") }
     var activeCategoryKey by remember { mutableStateOf("ALL") }
 
@@ -2875,13 +3159,12 @@ private fun FeedSubTabContent(
         FeedCategoryOption("Other", "other")
     )
 
-    // Helper to format ISO timestamp to time ago string
     fun formatDisplayTimeAgo(isoString: String?): String {
         if (isoString.isNullOrBlank()) return "Today, 10:04"
         return try {
             val instant = Instant.parse(isoString)
             val now = Instant.now()
-            val diffMins = java.time.Duration.between(instant, now).toMinutes()
+            val diffMins = Duration.between(instant, now).toMinutes()
             when {
                 diffMins < 60 -> "${if (diffMins <= 0) 1 else diffMins}m ago"
                 diffMins < 1440 -> "Today, " + DateTimeFormatter.ofPattern("hh:mm a", Locale.US)
@@ -2894,12 +3177,10 @@ private fun FeedSubTabContent(
         }
     }
 
-    // Helper to normalize and match category keys
     fun normalizeCategory(raw: String): String {
         return raw.trim().lowercase().replace(Regex("[\\s-]+"), "_")
     }
 
-    // Filter announcements by active tab and search query
     val filteredAnnouncements = remember(feedItems, activeCategoryKey, searchQuery) {
         val query = searchQuery.trim().lowercase()
         feedItems.filter { item ->
@@ -2916,7 +3197,7 @@ private fun FeedSubTabContent(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         // 1. Top Header Card
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
@@ -2925,7 +3206,7 @@ private fun FeedSubTabContent(
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.45f)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2958,57 +3239,94 @@ private fun FeedSubTabContent(
             color = whiteBg,
             border = BorderStroke(1.dp, sectionBorder)
         ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Search Input Box
-                FormTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = "Search feed...",
-                    containerColor = whiteBg
-                )
-
-                // + Create Feed Primary Button
-                Button(
-                    onClick = onCreateFeedClick,
+            if (tokens.isTablet) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(tokens.buttonHeight),
-                    colors = ButtonDefaults.buttonColors(containerColor = Primary),
-                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f)
+                        .padding(tokens.screenPadding),
+                    horizontalArrangement = Arrangement.spacedBy(gap * 0.7f),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        tint = whiteBg,
-                        modifier = Modifier.size(tokens.iconSize)
+                    FormTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = "Search feed...",
+                        containerColor = whiteBg,
+                        modifier = Modifier.weight(1f)
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Create Feed",
-                        fontSize = tokens.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = whiteBg
+
+                    Button(
+                        onClick = onCreateFeedClick,
+                        modifier = Modifier.height(tokens.buttonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = Primary),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            tint = whiteBg,
+                            modifier = Modifier.size(tokens.iconSize)
+                        )
+                        Spacer(Modifier.width(gap * 0.45f))
+                        Text(
+                            text = "Create Feed",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = whiteBg
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.padding(tokens.screenPadding),
+                    verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
+                ) {
+                    FormTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = "Search feed...",
+                        containerColor = whiteBg
                     )
+
+                    Button(
+                        onClick = onCreateFeedClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(tokens.buttonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = Primary),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            tint = whiteBg,
+                            modifier = Modifier.size(tokens.iconSize)
+                        )
+                        Spacer(Modifier.width(gap * 0.45f))
+                        Text(
+                            text = "Create Feed",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = whiteBg
+                        )
+                    }
                 }
             }
         }
 
         // 3. Category Tabs Strip (Scrollable)
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(gap * 0.6f),
             modifier = Modifier.fillMaxWidth()
         ) {
             items(categories) { cat ->
                 val isSelected = activeCategoryKey == cat.key
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
                         .background(if (isSelected) Primary else light_grey)
                         .clickable { activeCategoryKey = cat.key }
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                        .padding(horizontal = gap, vertical = gap * 0.5f)
                 ) {
                     Text(
                         text = cat.label,
@@ -3020,7 +3338,7 @@ private fun FeedSubTabContent(
             }
         }
 
-        // 4. Feed Announcement Cards List
+        // 4. Feed Announcement Cards List (1 column on mobile, 2 columns on tablet)
         if (filteredAnnouncements.isEmpty()) {
             Surface(
                 shape = RoundedCornerShape(tokens.cardCornerRadius),
@@ -3030,13 +3348,13 @@ private fun FeedSubTabContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 32.dp),
+                        .padding(vertical = tokens.screenPadding * 2f),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(gap * 0.45f)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(tokens.iconSize * 2.2f)
                             .clip(CircleShape)
                             .background(light_grey),
                         contentAlignment = Alignment.Center
@@ -3045,7 +3363,7 @@ private fun FeedSubTabContent(
                             imageVector = Icons.Default.Campaign,
                             contentDescription = null,
                             tint = headerGrey,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(tokens.iconSize * 1.1f)
                         )
                     }
                     Text(
@@ -3063,7 +3381,12 @@ private fun FeedSubTabContent(
                 }
             }
         } else {
-            filteredAnnouncements.forEach { feed ->
+            AdaptiveGrid(
+                itemsList = filteredAnnouncements,
+                columns = if (tokens.isTablet) 2 else 1,
+                horizontalSpacing = gap,
+                verticalSpacing = gap
+            ) { feed ->
                 val author = "${feed.createdBy?.firstName.orEmpty()} ${feed.createdBy?.lastName.orEmpty()}".trim().ifBlank { "—" }
                 val role = "Executive Office"
                 val initials = author.split(" ").filter { it.isNotBlank() }.map { it.take(1) }.take(2).joinToString("").uppercase().ifBlank { "—" }
@@ -3078,21 +3401,21 @@ private fun FeedSubTabContent(
                 ) {
                     Column(
                         modifier = Modifier.padding(tokens.screenPadding),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
                     ) {
-                        // Author Row with Avatar, Role, Time and 3-Dots Menu
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Top
                         ) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.spacedBy(gap * 0.7f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(38.dp)
+                                        .size(tokens.iconSize * 2.1f)
                                         .clip(CircleShape)
                                         .background(primary_light),
                                     contentAlignment = Alignment.Center
@@ -3107,18 +3430,22 @@ private fun FeedSubTabContent(
                                 Column {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(gap * 0.35f)
                                     ) {
                                         Text(
                                             text = author,
                                             fontSize = tokens.bodySmall,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = title_color
+                                            color = title_color,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "• $role",
                                             fontSize = tokens.caption,
-                                            color = headerGrey
+                                            color = headerGrey,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     Text(
@@ -3139,14 +3466,12 @@ private fun FeedSubTabContent(
                             )
                         }
 
-                        // Category Badge Pill
                         StatusBadge(
                             text = categoryName,
                             bgColor = primary_light,
                             textColor = Primary
                         )
 
-                        // Announcement Title & Description
                         Text(
                             text = feed.title,
                             fontSize = tokens.bodyMedium,
@@ -3163,7 +3488,6 @@ private fun FeedSubTabContent(
 
                         HorizontalDivider(color = grey_border, thickness = 0.8.dp)
 
-                        // Card Footer: View Details link and Target Audience
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -3189,6 +3513,20 @@ private fun FeedSubTabContent(
     }
 }
 
+// =========================================================================
+// SUB-TAB 8: TIME LOGS CONTENT
+// =========================================================================
+
+private data class TimeLogKpiModel(
+    val label: String,
+    val value: String,
+    val sub: String,
+    val icon: ImageVector,
+    val iconBg: Color,
+    val iconTint: Color,
+    val valueColor: Color
+)
+
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 private fun TimeLogsSubTabContent(
@@ -3196,31 +3534,28 @@ private fun TimeLogsSubTabContent(
     monthLogs: List<CheckInOutTodayData>
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
-    // Date Switcher State
     var selectedDateOffset by remember { mutableLongStateOf(0L) }
     val selectedLocalDate = remember(selectedDateOffset) {
-        java.time.LocalDate.now().plusDays(selectedDateOffset)
+        LocalDate.now().plusDays(selectedDateOffset)
     }
     val isTodaySelected = selectedDateOffset == 0L
     val displayDateHeader = remember(selectedLocalDate) {
         selectedLocalDate.format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy", Locale.US))
     }
 
-    // Resolve active record for selected day
     val activeRecord = remember(selectedLocalDate, monthLogs, todayAttendance) {
         val ymd = selectedLocalDate.toString()
         monthLogs.find { it.date?.take(10) == ymd } ?: if (isTodaySelected) todayAttendance else null
     }
 
-    // Punches for the selected day
     val punches = activeRecord?.punches.orEmpty()
     val workingMins = activeRecord?.totalWorkingMinutes ?: 0
     val breakMins = activeRecord?.totalBreakMinutes ?: 0
     val grossMins = workingMins + breakMins
-    val targetMinutes = 480 // 8 hours standard target
+    val targetMinutes = 480
 
-    // Helper formatter
     @SuppressLint("DefaultLocale")
     fun formatMinutesToDuration(mins: Int): String {
         val h = mins / 60
@@ -3233,14 +3568,12 @@ private fun TimeLogsSubTabContent(
     val isOpen = punches.lastOrNull()?.type.equals("in", ignoreCase = true)
     val isComplete = punches.isNotEmpty() && !isOpen && (punches.size % 2 == 0)
 
-    // Interactive Dropdown States for Section 7
     var selectedRange by remember { mutableStateOf("Last 7 Days") }
     var isRangeDropdownExpanded by remember { mutableStateOf(false) }
 
     var selectedStatus by remember { mutableStateOf("All Statuses") }
     var isStatusDropdownExpanded by remember { mutableStateOf(false) }
 
-    // Dynamic filtering of logs
     val filteredLogs = remember(monthLogs, selectedRange, selectedStatus) {
         val daysLimit = when (selectedRange) {
             "Last 7 Days" -> 7
@@ -3248,11 +3581,11 @@ private fun TimeLogsSubTabContent(
             "Last 30 Days" -> 30
             else -> 30
         }
-        val cutoffDate = java.time.LocalDate.now().minusDays(daysLimit.toLong())
+        val cutoffDate = LocalDate.now().minusDays(daysLimit.toLong())
 
         monthLogs.filter { log ->
             val logDate = try {
-                java.time.LocalDate.parse(log.date?.take(10) ?: "")
+                LocalDate.parse(log.date?.take(10) ?: "")
             } catch (_: Exception) {
                 null
             }
@@ -3269,7 +3602,46 @@ private fun TimeLogsSubTabContent(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val timeLogKpis = listOf(
+        TimeLogKpiModel(
+            label = "FIRST SWIPE IN",
+            value = firstSwipeInFormatted,
+            sub = "Studio Terminal",
+            icon = Icons.AutoMirrored.Filled.Login,
+            iconBg = greenBg,
+            iconTint = greentext,
+            valueColor = title_color
+        ),
+        TimeLogKpiModel(
+            label = "LAST SWIPE OUT",
+            value = if (lastSwipeOutFormatted != "--") lastSwipeOutFormatted else "— Missing —",
+            sub = if (lastSwipeOutFormatted != "--") "End of scheduled shift" else "Awaiting swipe-out",
+            icon = Icons.AutoMirrored.Filled.Logout,
+            iconBg = primary_light,
+            iconTint = Primary,
+            valueColor = if (lastSwipeOutFormatted != "--") title_color else redText
+        ),
+        TimeLogKpiModel(
+            label = "TOTAL BREAK TIME",
+            value = "${breakMins} min",
+            sub = "${if (breakMins > 0) "2" else "0"} breaks taken",
+            icon = Icons.Default.FreeBreakfast,
+            iconBg = yellowBg,
+            iconTint = yellowText,
+            valueColor = title_color
+        ),
+        TimeLogKpiModel(
+            label = "NET WORKING TIME",
+            value = formatMinutesToDuration(workingMins),
+            sub = "Target: 8h 00m • " + if (workingMins >= targetMinutes) "Target met" else "Under target",
+            icon = Icons.Default.Schedule,
+            iconBg = primary_light,
+            iconTint = Primary,
+            valueColor = title_color
+        )
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         // 1. Top Header
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -3301,47 +3673,45 @@ private fun TimeLogsSubTabContent(
             border = BorderStroke(1.dp, sectionBorder)
         ) {
             Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(gap * 0.85f),
+                verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Prev Day Button
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.35f),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .border(1.dp, sectionBorder, RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                            .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
                             .clickable { selectedDateOffset -= 1 }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = gap * 0.7f, vertical = gap * 0.45f)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = null,
                             tint = TextSecondary,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(tokens.iconSize * 0.68f)
                         )
                         Text("Prev Day", fontSize = tokens.caption, color = TextSecondary)
                     }
 
-                    // Selected Date Display
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.45f),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .border(1.dp, sectionBorder, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                            .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                            .padding(horizontal = gap * 0.85f, vertical = gap * 0.45f)
                     ) {
                         Icon(
                             imageVector = Icons.Default.CalendarToday,
                             contentDescription = null,
                             tint = headerGrey,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(tokens.iconSize * 0.78f)
                         )
                         Text(
                             text = displayDateHeader,
@@ -3351,15 +3721,14 @@ private fun TimeLogsSubTabContent(
                         )
                     }
 
-                    // Next Day Button
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.35f),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .border(1.dp, sectionBorder, RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                            .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
                             .clickable(enabled = !isTodaySelected) { if (!isTodaySelected) selectedDateOffset += 1 }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = gap * 0.7f, vertical = gap * 0.45f)
                     ) {
                         Text(
                             text = "Next Day",
@@ -3370,7 +3739,7 @@ private fun TimeLogsSubTabContent(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
                             tint = if (isTodaySelected) mutedText else TextSecondary,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(tokens.iconSize * 0.68f)
                         )
                     }
                 }
@@ -3379,7 +3748,6 @@ private fun TimeLogsSubTabContent(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Sequence Status Badge
                     StatusBadge(
                         text = "● ${punches.size} Recorded Punches • " + when {
                             punches.isEmpty() -> "No Activity"
@@ -3392,13 +3760,12 @@ private fun TimeLogsSubTabContent(
 
                     Spacer(Modifier.weight(1f))
 
-                    // Today Button
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
                             .background(if (isTodaySelected) primary_light else Primary)
                             .clickable(enabled = !isTodaySelected) { selectedDateOffset = 0L }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = gap * 0.85f, vertical = gap * 0.45f)
                     ) {
                         Text(
                             text = "Today",
@@ -3411,320 +3778,303 @@ private fun TimeLogsSubTabContent(
             }
         }
 
-        // 3. Four KPI Summary Cards
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // 3. Four KPI Summary Cards (2x2 on mobile, 4-across on tablet)
+        AdaptiveGrid(
+            itemsList = timeLogKpis,
+            columns = if (tokens.isTablet) 4 else 2,
+            horizontalSpacing = gap * 0.7f,
+            verticalSpacing = gap * 0.7f
+        ) { tile ->
             TimeLogKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "FIRST SWIPE IN",
-                value = firstSwipeInFormatted,
-                sub = "Studio Terminal",
-                icon = Icons.AutoMirrored.Filled.Login,
-                iconBg = greenBg,
-                iconTint = greentext
-            )
-            TimeLogKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "LAST SWIPE OUT",
-                value = if (lastSwipeOutFormatted != "--") lastSwipeOutFormatted else "— Missing —",
-                sub = if (lastSwipeOutFormatted != "--") "End of scheduled shift" else "Awaiting swipe-out",
-                icon = Icons.AutoMirrored.Filled.Logout,
-                iconBg = primary_light,
-                iconTint = Primary,
-                valueColor = if (lastSwipeOutFormatted != "--") title_color else redText
-            )
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TimeLogKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "TOTAL BREAK TIME",
-                value = "${breakMins} min",
-                sub = "${if (breakMins > 0) "2" else "0"} breaks taken",
-                icon = Icons.Default.FreeBreakfast,
-                iconBg = yellowBg,
-                iconTint = yellowText
-            )
-            TimeLogKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "NET WORKING TIME",
-                value = formatMinutesToDuration(workingMins),
-                sub = "Target: 8h 00m • " + if (workingMins >= targetMinutes) "Target met" else "Under target",
-                icon = Icons.Default.Schedule,
-                iconBg = primary_light,
-                iconTint = Primary
+                modifier = Modifier.fillMaxWidth(),
+                label = tile.label,
+                value = tile.value,
+                sub = tile.sub,
+                icon = tile.icon,
+                iconBg = tile.iconBg,
+                iconTint = tile.iconTint,
+                valueColor = tile.valueColor
             )
         }
 
-        // 4. Punch History Timeline Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        // 4 & 5. Punch History Timeline + Working Time Breakdown (2 columns on tablet)
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    Column {
-                        Text(
-                            text = "PUNCH HISTORY",
-                            fontSize = tokens.caption,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Primary
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "PUNCH HISTORY",
+                                    fontSize = tokens.caption,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Primary
+                                )
+                                Text(
+                                    text = "${punches.size} recorded swipe-in and swipe-out events for $displayDateHeader.",
+                                    fontSize = tokens.caption,
+                                    color = headerGrey
+                                )
+                            }
+                        }
+
+                        StatusBadge(
+                            text = "Timezone: UTC+05:30",
+                            bgColor = light_grey,
+                            textColor = TextSecondary
                         )
-                        Text(
-                            text = "${punches.size} recorded swipe-in and swipe-out events for $displayDateHeader.",
-                            fontSize = tokens.caption,
-                            color = headerGrey
-                        )
+
+                        if (punches.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = tokens.screenPadding * 1.5f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("No punches recorded for this day.", fontSize = tokens.caption, color = mutedText)
+                            }
+                        } else {
+                            punches.forEachIndexed { index, p ->
+                                val isSwipeIn = p.type.equals("in", ignoreCase = true)
+                                val isFirst = index == 0
+                                val isLast = index == punches.lastIndex
+
+                                val title = when {
+                                    isFirst -> "First Check-In"
+                                    isLast && !isSwipeIn -> "Final Check-Out"
+                                    !isSwipeIn -> "Break Started"
+                                    else -> "Returned from Break"
+                                }
+
+                                val description = when {
+                                    isFirst -> "Started the working day • Studio Terminal"
+                                    isLast && !isSwipeIn -> "The working day ended • Studio Terminal"
+                                    !isSwipeIn -> "Employee left the active working session"
+                                    else -> "Working session resumed"
+                                }
+
+                                val status = if (isSwipeIn) "Verified" else "Completed"
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(gap * 0.85f),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(top = gap * 0.3f)
+                                                .size(gap * 0.7f)
+                                                .clip(CircleShape)
+                                                .background(if (isSwipeIn) greentext else yellowText)
+                                        )
+                                        if (index < punches.lastIndex) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(1.5.dp)
+                                                    .height(tokens.cardHeight * 0.55f)
+                                                    .background(sectionBorder)
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                                        color = light_grey.copy(alpha = 0.5f),
+                                        border = BorderStroke(1.dp, sectionBorder)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(gap * 0.7f),
+                                            verticalArrangement = Arrangement.spacedBy(gap * 0.3f)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.weight(1f, fill = false),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(gap * 0.45f)
+                                                ) {
+                                                    Text(
+                                                        text = formatIsoTimeToAmPm(p.time),
+                                                        fontSize = tokens.bodySmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = title_color
+                                                    )
+                                                    StatusBadge(
+                                                        text = if (isSwipeIn) "Swipe In" else "Swipe Out",
+                                                        bgColor = if (isSwipeIn) greenBg else yellowBg,
+                                                        textColor = if (isSwipeIn) greentext else yellowText
+                                                    )
+                                                    Text(
+                                                        text = title,
+                                                        fontSize = tokens.caption,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = title_color,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+
+                                                StatusBadge(
+                                                    text = status,
+                                                    bgColor = if (isSwipeIn) greenBg else primary_light,
+                                                    textColor = if (isSwipeIn) greentext else Primary
+                                                )
+                                            }
+
+                                            Text(
+                                                text = description,
+                                                fontSize = tokens.label,
+                                                color = headerGrey
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
-
-                StatusBadge(
-                    text = "Timezone: UTC+05:30",
-                    bgColor = light_grey,
-                    textColor = TextSecondary
-                )
-
-                if (punches.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 24.dp),
-                        contentAlignment = Alignment.Center
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
                     ) {
-                        Text("No punches recorded for this day.", fontSize = tokens.caption, color = mutedText)
-                    }
-                } else {
-                    punches.forEachIndexed { index, p ->
-                        val isSwipeIn = p.type.equals("in", ignoreCase = true)
-                        val isFirst = index == 0
-                        val isLast = index == punches.lastIndex
+                        Text(
+                            text = "WORKING TIME BREAKDOWN",
+                            fontSize = tokens.caption,
+                            fontWeight = FontWeight.SemiBold,
+                            color = title_color
+                        )
+                        Text(
+                            text = "Duration breakdown for today",
+                            fontSize = tokens.label,
+                            color = headerGrey
+                        )
 
-                        val title = when {
-                            isFirst -> "First Check-In"
-                            isLast && !isSwipeIn -> "Final Check-Out"
-                            !isSwipeIn -> "Break Started"
-                            else -> "Returned from Break"
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("First Swipe In", fontSize = tokens.caption, color = headerGrey)
+                            Text(firstSwipeInFormatted, fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = title_color)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Final Swipe Out", fontSize = tokens.caption, color = headerGrey)
+                            Text(lastSwipeOutFormatted, fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = title_color)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Gross Elapsed Time", fontSize = tokens.caption, color = headerGrey)
+                            Text(formatMinutesToDuration(grossMins), fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = title_color)
                         }
 
-                        val description = when {
-                            isFirst -> "Started the working day • Studio Terminal"
-                            isLast && !isSwipeIn -> "The working day ended • Studio Terminal"
-                            !isSwipeIn -> "Employee left the active working session"
-                            else -> "Working session resumed"
+                        Surface(
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f),
+                            color = yellowBg,
+                            border = BorderStroke(1.dp, orangeBg),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = gap * 0.7f, vertical = gap * 0.45f),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Total Break Time", fontSize = tokens.caption, color = yellowText)
+                                Text("- ${breakMins} min", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = yellowText)
+                            }
                         }
 
-                        val status = if (isSwipeIn) "Verified" else "Completed"
+                        HorizontalDivider(color = grey_border, thickness = 0.8.dp)
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.Top
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Timeline Connecting Line & Dot
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(top = 4.dp)
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSwipeIn) greentext else yellowText)
-                                )
-                                if (index < punches.lastIndex) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(1.5.dp)
-                                            .height(55.dp)
-                                            .background(sectionBorder)
-                                    )
-                                }
-                            }
-
-                            // Timeline Card Container
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp),
-                                color = light_grey.copy(alpha = 0.5f),
-                                border = BorderStroke(1.dp, sectionBorder)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f, fill = false),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                text = formatIsoTimeToAmPm(p.time),
-                                                fontSize = tokens.bodySmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = title_color
-                                            )
-                                            StatusBadge(
-                                                text = if (isSwipeIn) "Swipe In" else "Swipe Out",
-                                                bgColor = if (isSwipeIn) greenBg else yellowBg,
-                                                textColor = if (isSwipeIn) greentext else yellowText
-                                            )
-                                            Text(
-                                                text = title,
-                                                fontSize = tokens.caption,
-                                                fontWeight = FontWeight.Medium,
-                                                color = title_color,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-
-                                        StatusBadge(
-                                            text = status,
-                                            bgColor = if (isSwipeIn) greenBg else primary_light,
-                                            textColor = if (isSwipeIn) greentext else Primary
-                                        )
-                                    }
-
-                                    Text(
-                                        text = description,
-                                        fontSize = tokens.label,
-                                        color = headerGrey
-                                    )
-                                }
-                            }
+                            Text("Net Working Time:", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = title_color)
+                            Text(formatMinutesToDuration(workingMins), fontSize = tokens.bodyLarge, fontWeight = FontWeight.SemiBold, color = Primary)
                         }
-                    }
-                }
-            }
-        }
 
-        // 5. Working Time Breakdown Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "WORKING TIME BREAKDOWN",
-                    fontSize = tokens.caption,
-                    fontWeight = FontWeight.SemiBold,
-                    color = title_color
-                )
-                Text(
-                    text = "Duration breakdown for today",
-                    fontSize = tokens.label,
-                    color = headerGrey
-                )
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("First Swipe In", fontSize = tokens.caption, color = headerGrey)
-                    Text(firstSwipeInFormatted, fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = title_color)
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Final Swipe Out", fontSize = tokens.caption, color = headerGrey)
-                    Text(lastSwipeOutFormatted, fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = title_color)
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Gross Elapsed Time", fontSize = tokens.caption, color = headerGrey)
-                    Text(formatMinutesToDuration(grossMins), fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = title_color)
-                }
-
-                // Total Break Time Highlighted Box
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = yellowBg,
-                    border = BorderStroke(1.dp, Color(0xFFFDE68A)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Total Break Time", fontSize = tokens.caption, color = yellowText)
-                        Text("- ${breakMins} min", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = yellowText)
-                    }
-                }
-
-                HorizontalDivider(color = grey_border, thickness = 0.8.dp)
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Net Working Time:", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = title_color)
-                    Text(formatMinutesToDuration(workingMins), fontSize = tokens.bodyLarge, fontWeight = FontWeight.SemiBold, color = Primary)
-                }
-
-                // Activity Distribution Bar
-                Text(
-                    text = "ACTIVITY DISTRIBUTION",
-                    fontSize = tokens.label,
-                    fontWeight = FontWeight.SemiBold,
-                    color = headerGrey
-                )
-                val workPct = if (grossMins > 0) (workingMins.toFloat() / grossMins.toFloat()).coerceIn(0f, 1f) else 1f
-                DataCardProgressBar(progress = workPct, progressColor = complete_button_bg)
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(complete_button_bg))
-                        Text("Working (${(workPct * 100).toInt()}%)", fontSize = tokens.label, color = TextSecondary)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(yellowText))
-                        Text("Breaks (${((1f - workPct) * 100).toInt()}%)", fontSize = tokens.label, color = TextSecondary)
-                    }
-                }
-
-                // Shift Progress Status Box
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isComplete) greenBg else yellowBg,
-                    border = BorderStroke(1.dp, if (isComplete) Color(0xFFBBF7D0) else Color(0xFFFDE68A)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (isComplete) Icons.Default.CheckCircle else Icons.Default.Info,
-                            contentDescription = null,
-                            tint = if (isComplete) greentext else yellowText,
-                            modifier = Modifier.size(16.dp)
+                        Text(
+                            text = "ACTIVITY DISTRIBUTION",
+                            fontSize = tokens.label,
+                            fontWeight = FontWeight.SemiBold,
+                            color = headerGrey
                         )
-                        Column {
-                            Text(
-                                text = if (isComplete) "Standard Day Shift Completed!" else "Shift in progress",
-                                fontSize = tokens.caption,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isComplete) greentext else yellowText
-                            )
-                            Text(
-                                text = if (isComplete) "Punch policy compliant" else "A swipe-out is missing for this day",
-                                fontSize = tokens.label,
-                                color = if (isComplete) greentext else yellowText
-                            )
+                        val workPct = if (grossMins > 0) (workingMins.toFloat() / grossMins.toFloat()).coerceIn(0f, 1f) else 1f
+                        DataCardProgressBar(progress = workPct, progressColor = complete_button_bg)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                                Box(modifier = Modifier.size(gap * 0.45f).clip(CircleShape).background(complete_button_bg))
+                                Text("Working (${(workPct * 100).toInt()}%)", fontSize = tokens.label, color = TextSecondary)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.35f)) {
+                                Box(modifier = Modifier.size(gap * 0.45f).clip(CircleShape).background(yellowText))
+                                Text("Breaks (${((1f - workPct) * 100).toInt()}%)", fontSize = tokens.label, color = TextSecondary)
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                            color = if (isComplete) greenBg else yellowBg,
+                            border = BorderStroke(1.dp, if (isComplete) light_blue_border else orangeBg),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(gap * 0.7f),
+                                horizontalArrangement = Arrangement.spacedBy(gap * 0.6f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (isComplete) Icons.Default.CheckCircle else Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = if (isComplete) greentext else yellowText,
+                                    modifier = Modifier.size(tokens.iconSize * 0.9f)
+                                )
+                                Column {
+                                    Text(
+                                        text = if (isComplete) "Standard Day Shift Completed!" else "Shift in progress",
+                                        fontSize = tokens.caption,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isComplete) greentext else yellowText
+                                    )
+                                    Text(
+                                        text = if (isComplete) "Punch policy compliant" else "A swipe-out is missing for this day",
+                                        fontSize = tokens.label,
+                                        color = if (isComplete) greentext else yellowText
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
+        )
 
         // 6. Punch Policy & Rules Card
         Surface(
@@ -3734,7 +4084,7 @@ private fun TimeLogsSubTabContent(
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
             ) {
                 Text(
                     text = "PUNCH POLICY & RULES",
@@ -3749,13 +4099,15 @@ private fun TimeLogsSubTabContent(
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                     color = light_grey,
                     border = BorderStroke(0.5.dp, sectionBorder)
                 ) {
                     Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(gap * 0.75f),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.45f)
                     ) {
                         Text("• Minimum 30 min meal break deducted after 6h of continuous work.", fontSize = tokens.caption, color = TextSecondary)
                         Text("• Grace time: 15 mins permissible for morning first swipe.", fontSize = tokens.caption, color = TextSecondary)
@@ -3773,7 +4125,7 @@ private fun TimeLogsSubTabContent(
             }
         }
 
-        // 7. Recent Time Logs Table Card (Interactive Dropdowns & Filtered Month Logs)
+        // 7. Recent Time Logs Table Card
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = whiteBg,
@@ -3793,10 +4145,12 @@ private fun TimeLogsSubTabContent(
                         color = headerGrey
                     )
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(gap * 0.6f))
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Interactive Range Dropdown
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.6f)
+                    ) {
                         FormDropdown(
                             modifier = Modifier.weight(1f),
                             value = selectedRange,
@@ -3809,7 +4163,6 @@ private fun TimeLogsSubTabContent(
                             }
                         )
 
-                        // Interactive Status Dropdown
                         FormDropdown(
                             modifier = Modifier.weight(1f),
                             value = selectedStatus,
@@ -3824,12 +4177,11 @@ private fun TimeLogsSubTabContent(
                     }
                 }
 
-                // Table Header Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(light_grey)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = tokens.screenPadding, vertical = gap * 0.6f),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -3838,20 +4190,24 @@ private fun TimeLogsSubTabContent(
                     Text("LAST SWIPE OUT", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey, modifier = Modifier.weight(1f))
                 }
 
-                // Table Rows
                 if (filteredLogs.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(tokens.screenPadding * 1.5f),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text("No time logs found for this period.", fontSize = tokens.caption, color = mutedText)
                     }
                 } else {
                     filteredLogs.forEachIndexed { idx, log ->
                         val dateFormatted = log.date?.take(10) ?: "—"
-                        val isToday = dateFormatted == java.time.LocalDate.now().toString()
+                        val isToday = dateFormatted == LocalDate.now().toString()
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = tokens.screenPadding, vertical = gap * 0.7f),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -3894,8 +4250,8 @@ private fun TimeLogKpiTile(
         border = BorderStroke(1.dp, sectionBorder)
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(tokens.extraPadding * 0.85f),
+            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.35f)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -3906,16 +4262,19 @@ private fun TimeLogKpiTile(
                     text = label,
                     fontSize = tokens.label,
                     fontWeight = FontWeight.SemiBold,
-                    color = headerGrey
+                    color = headerGrey,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .size(tokens.iconSize * 1.45f)
+                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
                         .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(14.dp))
+                    Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(tokens.iconSize * 0.78f))
                 }
             }
             Text(
@@ -3935,17 +4294,20 @@ private fun TimeLogKpiTile(
     }
 }
 
+// =========================================================================
+// SUB-TAB 9: CAREER HISTORY CONTENT
+// =========================================================================
+
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 private fun CareerHistorySubTabContent(
     profile: MyProfileData?,
-    designationDetail: com.cuso.tailor.model.hr.DesignationDetailData? = null
+    designationDetail: DesignationDetailData? = null
 ) {
     val tokens = LocalAppTokens.current
     val p = profile
     val des = designationDetail
-
-    // Helper date formatter
+    val gap = tokens.extraPadding
 
     fun formatIsoDate(dateStr: String?): String {
         if (dateStr.isNullOrBlank()) return "—"
@@ -3959,13 +4321,12 @@ private fun CareerHistorySubTabContent(
         }
     }
 
-    // Helper tenure calculator
     fun calculateTenure(doj: String?): String {
         if (doj.isNullOrBlank()) return "Less than a month"
         return try {
-            val joinDate = java.time.LocalDate.parse(doj.take(10))
-            val now = java.time.LocalDate.now()
-            val period = java.time.Period.between(joinDate, now)
+            val joinDate = LocalDate.parse(doj.take(10))
+            val now = LocalDate.now()
+            val period = Period.between(joinDate, now)
             when {
                 period.years > 0 -> "${period.years} yr ${period.months} mos"
                 period.months > 0 -> "${period.months} mos"
@@ -3976,7 +4337,6 @@ private fun CareerHistorySubTabContent(
         }
     }
 
-    // Derived values
     val currentDesName = des?.name ?: p?.designationId?.name ?: "—"
     val departmentName = des?.departmentId?.name ?: p?.departmentId?.name ?: "Management"
     val branchName = p?.branchId?.name ?: "Sample - Main Branch"
@@ -3985,11 +4345,10 @@ private fun CareerHistorySubTabContent(
     val formattedDoj = formatIsoDate(p?.doj ?: des?.createdAt)
     val totalTenure = calculateTenure(p?.doj ?: des?.createdAt)
 
-    // History milestones extracted from API
     val historyList = des?.history.orEmpty()
     val totalMilestones = historyList.size + 1
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         // 1. Header Card
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
@@ -3998,7 +4357,7 @@ private fun CareerHistorySubTabContent(
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.45f)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -4025,249 +4384,258 @@ private fun CareerHistorySubTabContent(
             }
         }
 
-        // 2. Current Employment Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        // 2 & 3. Current Employment + Career Timeline (2 columns on tablet)
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
                     ) {
-                        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(Primary))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(gap * 0.45f)
+                            ) {
+                                Box(modifier = Modifier.size(gap * 0.55f).clip(CircleShape).background(Primary))
+                                Text(
+                                    text = "CURRENT EMPLOYMENT",
+                                    fontSize = tokens.label,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = title_color
+                                )
+                            }
+                            StatusBadge(
+                                text = "● Confirmed • Full Time",
+                                bgColor = greenBg,
+                                textColor = greentext
+                            )
+                        }
+
+                        HorizontalDivider(color = grey_border, thickness = 0.8.dp)
+
+                        InfoFieldGrid("Employee Name", employeeName, "Employee ID", employeeCode)
+                        InfoFieldGrid("Current Designation", currentDesName, "Department", departmentName)
+                        InfoFieldGrid("Branch / Work Location", branchName, "Reporting Manager", "—")
+                        InfoFieldGrid("Date Joined", formattedDoj, "Total Tenure", totalTenure)
+                    }
+                }
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "CAREER TIMELINE",
+                                fontSize = tokens.caption,
+                                fontWeight = FontWeight.SemiBold,
+                                color = title_color
+                            )
+                            Text(
+                                text = "$totalMilestones Milestones",
+                                fontSize = tokens.caption,
+                                color = headerGrey
+                            )
+                        }
                         Text(
-                            text = "CURRENT EMPLOYMENT",
-                            fontSize = tokens.label,
-                            fontWeight = FontWeight.SemiBold,
-                            color = title_color
+                            text = "A chronological record of your role changes and employment milestones.",
+                            fontSize = tokens.caption,
+                            color = headerGrey
                         )
-                    }
-                    StatusBadge(
-                        text = "● Confirmed • Full Time",
-                        bgColor = greenBg,
-                        textColor = greentext
-                    )
-                }
 
-                HorizontalDivider(color = grey_border, thickness = 0.8.dp)
-
-                InfoFieldGrid("Employee Name", employeeName, "Employee ID", employeeCode)
-                InfoFieldGrid("Current Designation", currentDesName, "Department", departmentName)
-                InfoFieldGrid("Branch / Work Location", branchName, "Reporting Manager", "—")
-                InfoFieldGrid("Date Joined", formattedDoj, "Total Tenure", totalTenure)
-            }
-        }
-
-        // 3. Career Timeline Card (Timeline connecting dots)
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "CAREER TIMELINE",
-                        fontSize = tokens.caption,
-                        fontWeight = FontWeight.SemiBold,
-                        color = title_color
-                    )
-                    Text(
-                        text = "$totalMilestones Milestones",
-                        fontSize = tokens.caption,
-                        color = headerGrey
-                    )
-                }
-                Text(
-                    text = "A chronological record of your role changes and employment milestones.",
-                    fontSize = tokens.caption,
-                    color = headerGrey
-                )
-
-                // Milestone 1: Current Active Role
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 4.dp)
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(greentext)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(1.5.dp)
-                                .height(130.dp)
-                                .background(sectionBorder)
-                        )
-                    }
-
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp),
-                        color = whiteBg,
-                        border = BorderStroke(1.dp, sectionBorder)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        // Milestone 1: Current Active Role
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(gap * 0.7f),
+                            verticalAlignment = Alignment.Top
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Current Role — $currentDesName",
-                                    fontSize = tokens.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = title_color
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = gap * 0.3f)
+                                        .size(gap * 0.7f)
+                                        .clip(CircleShape)
+                                        .background(greentext)
                                 )
-                                StatusBadge(text = "Current", bgColor = greenBg, textColor = greentext)
-                            }
-                            Text(
-                                text = "Effective: ${formatIsoDate(des?.updatedAt)}",
-                                fontSize = tokens.label,
-                                color = headerGrey
-                            )
-                            if (historyList.isNotEmpty()) {
-                                Text(
-                                    text = "Previous: ${historyList.first().name} → New: $currentDesName",
-                                    fontSize = tokens.label,
-                                    color = TextSecondary,
-                                    fontWeight = FontWeight.Medium
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.5.dp)
+                                        .height(tokens.cardHeight * 1.25f)
+                                        .background(sectionBorder)
                                 )
                             }
-                            Text(
-                                text = des?.description.orEmpty().ifBlank { "" },
-                                fontSize = tokens.caption,
-                                color = TextSecondary
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                                color = whiteBg,
+                                border = BorderStroke(1.dp, sectionBorder)
                             ) {
-                                Text(
-                                    text = "Reference: REF-${des?.code ?: "MAD001"}",
-                                    fontSize = tokens.label,
-                                    color = headerGrey
-                                )
-                                Text(
-                                    text = "View Details →",
-                                    fontSize = tokens.caption,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Primary
-                                )
+                                Column(
+                                    modifier = Modifier.padding(gap * 0.75f),
+                                    verticalArrangement = Arrangement.spacedBy(gap * 0.3f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Current Role — $currentDesName",
+                                            fontSize = tokens.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = title_color,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        StatusBadge(text = "Current", bgColor = greenBg, textColor = greentext)
+                                    }
+                                    Text(
+                                        text = "Effective: ${formatIsoDate(des?.updatedAt)}",
+                                        fontSize = tokens.label,
+                                        color = headerGrey
+                                    )
+                                    if (historyList.isNotEmpty()) {
+                                        Text(
+                                            text = "Previous: ${historyList.first().name} → New: $currentDesName",
+                                            fontSize = tokens.label,
+                                            color = TextSecondary,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                    Text(
+                                        text = des?.description.orEmpty().ifBlank { "" },
+                                        fontSize = tokens.caption,
+                                        color = TextSecondary
+                                    )
+                                    Spacer(Modifier.height(gap * 0.3f))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Reference: REF-${des?.code ?: "MAD001"}",
+                                            fontSize = tokens.label,
+                                            color = headerGrey
+                                        )
+                                        Text(
+                                            text = "View Details →",
+                                            fontSize = tokens.caption,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Primary
+                                        )
+                                    }
+                                }
                             }
                         }
-                    }
-                }
 
-                // Milestone 2+: Employment Started / History
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 4.dp)
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(headerGrey)
-                    )
-
-                    val initialRoleName = historyList.lastOrNull()?.name ?: currentDesName
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp),
-                        color = whiteBg,
-                        border = BorderStroke(1.dp, sectionBorder)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        // Milestone 2: Employment Started
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(gap * 0.7f),
+                            verticalAlignment = Alignment.Top
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = gap * 0.3f)
+                                    .size(gap * 0.7f)
+                                    .clip(CircleShape)
+                                    .background(headerGrey)
+                            )
+
+                            val initialRoleName = historyList.lastOrNull()?.name ?: currentDesName
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                                color = whiteBg,
+                                border = BorderStroke(1.dp, sectionBorder)
                             ) {
-                                Text(
-                                    text = "Employment Started",
-                                    fontSize = tokens.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = title_color
-                                )
-                                StatusBadge(text = "Onboarding Milestone", bgColor = light_grey, textColor = TextSecondary)
-                            }
-                            Text(
-                                text = "Effective: $formattedDoj",
-                                fontSize = tokens.label,
-                                color = headerGrey
-                            )
-                            Text(
-                                text = "Initial Designation: $initialRoleName",
-                                fontSize = tokens.label,
-                                color = TextSecondary,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = "Department: $departmentName  Location: $branchName",
-                                fontSize = tokens.label,
-                                color = headerGrey
-                            )
-                            Text(
-                                text = "Joined $branchName as $initialRoleName.",
-                                fontSize = tokens.caption,
-                                color = TextSecondary
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Reference: REF-ONBOARD-$employeeCode",
-                                    fontSize = tokens.label,
-                                    color = headerGrey
-                                )
-                                Text(
-                                    text = "View Details →",
-                                    fontSize = tokens.caption,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Primary
-                                )
+                                Column(
+                                    modifier = Modifier.padding(gap * 0.75f),
+                                    verticalArrangement = Arrangement.spacedBy(gap * 0.3f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Employment Started",
+                                            fontSize = tokens.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = title_color
+                                        )
+                                        StatusBadge(text = "Onboarding Milestone", bgColor = light_grey, textColor = TextSecondary)
+                                    }
+                                    Text(
+                                        text = "Effective: $formattedDoj",
+                                        fontSize = tokens.label,
+                                        color = headerGrey
+                                    )
+                                    Text(
+                                        text = "Initial Designation: $initialRoleName",
+                                        fontSize = tokens.label,
+                                        color = TextSecondary,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = "Department: $departmentName  Location: $branchName",
+                                        fontSize = tokens.label,
+                                        color = headerGrey
+                                    )
+                                    Text(
+                                        text = "Joined $branchName as $initialRoleName.",
+                                        fontSize = tokens.caption,
+                                        color = TextSecondary
+                                    )
+                                    Spacer(Modifier.height(gap * 0.3f))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Reference: REF-ONBOARD-$employeeCode",
+                                            fontSize = tokens.label,
+                                            color = headerGrey
+                                        )
+                                        Text(
+                                            text = "View Details →",
+                                            fontSize = tokens.caption,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Primary
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        }
+        )
 
         // 4. Employment History Table Card
         Surface(
@@ -4288,7 +4656,7 @@ private fun CareerHistorySubTabContent(
                         fontSize = tokens.caption,
                         color = headerGrey
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(gap * 0.3f))
                     Text(
                         text = "Showing $totalMilestones historical records",
                         fontSize = tokens.label,
@@ -4296,12 +4664,11 @@ private fun CareerHistorySubTabContent(
                     )
                 }
 
-                // Table Header Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(light_grey)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = tokens.screenPadding, vertical = gap * 0.6f),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("EFFECTIVE FROM", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey, modifier = Modifier.weight(1f))
@@ -4309,11 +4676,10 @@ private fun CareerHistorySubTabContent(
                     Text("DESIGNATION", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey, modifier = Modifier.weight(1.3f))
                 }
 
-                // Row 1: Current
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = tokens.screenPadding, vertical = gap * 0.7f),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -4324,13 +4690,12 @@ private fun CareerHistorySubTabContent(
 
                 HorizontalDivider(color = grey_border, thickness = 0.8.dp)
 
-                // Row 2: Past records from history array
                 if (historyList.isNotEmpty()) {
                     historyList.forEach { hist ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = tokens.screenPadding, vertical = gap * 0.7f),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -4344,7 +4709,7 @@ private fun CareerHistorySubTabContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = tokens.screenPadding, vertical = gap * 0.7f),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -4355,13 +4720,12 @@ private fun CareerHistorySubTabContent(
                     HorizontalDivider(color = grey_border, thickness = 0.8.dp)
                 }
 
-                // Table Audit Footer
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(light_grey.copy(alpha = 0.4f))
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                        .padding(tokens.screenPadding),
+                    verticalArrangement = Arrangement.spacedBy(gap * 0.2f)
                 ) {
                     Text(
                         text = "Official HR Verification Status: Audit Compliant",
@@ -4381,16 +4745,16 @@ private fun CareerHistorySubTabContent(
 }
 
 // =========================================================================
-// TEAM DASHBOARD VIEW - MATCHING EXACT MOBILE SCREENSHOT DESIGN
+// TEAM DASHBOARD VIEW
 // =========================================================================
 
 @Composable
 private fun TeamSpaceContent(
-    teamData: com.cuso.tailor.model.hr.TeamDashboardData?
+    teamData: TeamDashboardData?
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
-    // State for employee search and filters
     var searchQuery by remember { mutableStateOf("") }
     var selectedDepartmentFilter by remember { mutableStateOf("All") }
     var selectedStatusFilter by remember { mutableStateOf("All") }
@@ -4401,14 +4765,12 @@ private fun TeamSpaceContent(
     val members = teamData?.teamMembers.orEmpty()
     val totalCount = teamData?.summary?.totalTeamMembers ?: members.size
 
-    // Default select first member if available
     LaunchedEffect(members) {
         if (selectedMemberId.isEmpty() && members.isNotEmpty()) {
             selectedMemberId = members.first()._id
         }
     }
 
-    // Filter members based on search query
     val filteredMembers = remember(members, searchQuery) {
         if (searchQuery.isBlank()) {
             members
@@ -4424,100 +4786,50 @@ private fun TeamSpaceContent(
 
     val selectedMember = members.find { it._id == selectedMemberId } ?: members.firstOrNull()
 
+    val teamKpiTiles = listOf(
+        OrgKpiModel("Team Members", "$totalCount", Icons.Default.PeopleOutline, Primary, primary_light),
+        OrgKpiModel("In Office", "0", Icons.Default.Domain, greentext, greenBg),
+        OrgKpiModel("On Leave", "0", Icons.Default.CalendarToday, yellowText, yellowBg),
+        OrgKpiModel("WFH", "0", Icons.Default.Home, blueText, primary_light),
+        OrgKpiModel("Absent", "$totalCount", Icons.Default.PersonOff, redText, redBg),
+        OrgKpiModel("Late Today", "0", Icons.Default.AccessTime, yellowText, yellowBg)
+    )
+
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(gap)
     ) {
-        // ---------------------------------------------------------------------
-        // 1. Top 6 KPI Stat Tiles (2 Columns x 3 Rows)
-        // ---------------------------------------------------------------------
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        // 1. Top 6 KPI Stat Tiles (2 cols on Compact, 3 cols on Tablet)
+        AdaptiveGrid(
+            itemsList = teamKpiTiles,
+            columns = if (tokens.isTablet) 3 else 2,
+            horizontalSpacing = gap * 0.7f,
+            verticalSpacing = gap * 0.7f
+        ) { tile ->
             OrgKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "Team Members",
-                value = "$totalCount",
-                icon = Icons.Default.PeopleOutline,
-                iconTint = Primary,
-                iconBg = primary_light
-            )
-            OrgKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "In Office",
-                value = "0",
-                icon = Icons.Default.Domain,
-                iconTint = greentext,
-                iconBg = greenBg
+                modifier = Modifier.fillMaxWidth(),
+                label = tile.label,
+                value = tile.value,
+                icon = tile.icon,
+                iconTint = tile.iconTint,
+                iconBg = tile.iconBg
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OrgKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "On Leave",
-                value = "0",
-                icon = Icons.Default.CalendarToday,
-                iconTint = yellowText,
-                iconBg = yellowBg
-            )
-            OrgKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "WFH",
-                value = "0",
-                icon = Icons.Default.Home,
-                iconTint = blueText,
-                iconBg = primary_light
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OrgKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "Absent",
-                value = "$totalCount",
-                icon = Icons.Default.PersonOff,
-                iconTint = redText,
-                iconBg = redBg
-            )
-            OrgKpiTile(
-                modifier = Modifier.weight(1f),
-                label = "Late Today",
-                value = "0",
-                icon = Icons.Default.AccessTime,
-                iconTint = yellowText,
-                iconBg = yellowBg
-            )
-        }
-
-        // ---------------------------------------------------------------------
         // 2. Search & Filter Bar
-        // ---------------------------------------------------------------------
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = whiteBg,
             border = BorderStroke(1.dp, sectionBorder)
         ) {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Search Input Box
+            val searchBox: @Composable (Modifier) -> Unit = { boxModifier ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
+                    modifier = boxModifier
                         .height(tokens.fieldHeight)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
                         .background(whiteBg)
-                        .border(1.dp, sectionBorder, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp),
+                        .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                        .padding(horizontal = gap * 0.75f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -4526,13 +4838,13 @@ private fun TeamSpaceContent(
                         tint = mutedText,
                         modifier = Modifier.size(tokens.iconSize)
                     )
-                    Spacer(Modifier.width(8.dp))
-                    androidx.compose.foundation.text.BasicTextField(
+                    Spacer(Modifier.width(gap * 0.6f))
+                    BasicTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(
+                        textStyle = TextStyle(
                             fontSize = tokens.bodySmall,
                             color = TextPrimary
                         ),
@@ -4541,37 +4853,40 @@ private fun TeamSpaceContent(
                                 Text(
                                     text = "Search employee by name or ID...",
                                     fontSize = tokens.bodySmall,
-                                    color = mutedText
+                                    color = mutedText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             innerTextField()
                         }
                     )
                 }
+            }
 
-                // Filter Dropdowns Row
+            val filterControls: @Composable (Modifier) -> Unit = { rowModifier ->
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = rowModifier,
+                    horizontalArrangement = Arrangement.spacedBy(gap * 0.6f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
                         modifier = Modifier
                             .weight(1f)
                             .height(tokens.fieldHeight * 0.9f),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                         border = BorderStroke(1.dp, sectionBorder),
                         color = light_grey
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 10.dp),
+                                .padding(horizontal = gap * 0.7f),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("All Departm...", fontSize = tokens.caption, color = TextPrimary)
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
+                            Text("All Departm...", fontSize = tokens.caption, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(tokens.iconSize * 0.9f))
                         }
                     }
 
@@ -4579,42 +4894,61 @@ private fun TeamSpaceContent(
                         modifier = Modifier
                             .weight(1f)
                             .height(tokens.fieldHeight * 0.9f),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                         border = BorderStroke(1.dp, sectionBorder),
                         color = light_grey
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 10.dp),
+                                .padding(horizontal = gap * 0.7f),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("All Status", fontSize = tokens.caption, color = TextPrimary)
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
+                            Text("All Status", fontSize = tokens.caption, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(tokens.iconSize * 0.9f))
                         }
                     }
 
                     Box(
                         modifier = Modifier
                             .size(tokens.fieldHeight * 0.9f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(1.dp, sectionBorder, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                            .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
                             .background(whiteBg),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Tune, contentDescription = "Filters", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.Tune, contentDescription = "Filters", tint = TextSecondary, modifier = Modifier.size(tokens.iconSize * 0.9f))
                     }
+                }
+            }
+
+            if (tokens.isTablet) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(gap * 0.85f),
+                    horizontalArrangement = Arrangement.spacedBy(gap * 0.7f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    searchBox(Modifier.weight(1.2f))
+                    filterControls(Modifier.weight(1f))
+                }
+            } else {
+                Column(
+                    modifier = Modifier.padding(gap * 0.85f),
+                    verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
+                ) {
+                    searchBox(Modifier.fillMaxWidth())
+                    filterControls(Modifier.fillMaxWidth())
                 }
             }
         }
 
-        // ---------------------------------------------------------------------
         // 3. Employee Carousel Horizontal Card Strip
-        // ---------------------------------------------------------------------
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)
         ) {
             items(filteredMembers) { m ->
                 val isSelected = m._id == selectedMemberId
@@ -4625,17 +4959,17 @@ private fun TeamSpaceContent(
                     color = whiteBg,
                     border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) Primary else sectionBorder),
                     modifier = Modifier
-                        .width(190.dp)
+                        .width(tokens.fieldHeight * 4.6f)
                         .clickable { selectedMemberId = m._id }
                 ) {
                     Row(
-                        modifier = Modifier.padding(10.dp),
+                        modifier = Modifier.padding(gap * 0.7f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(tokens.iconSize * 2.1f)
                                 .clip(CircleShape)
                                 .background(primary_light),
                             contentAlignment = Alignment.Center
@@ -4643,12 +4977,12 @@ private fun TeamSpaceContent(
                             Text(
                                 text = initials,
                                 fontSize = tokens.caption,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = Primary
                             )
                         }
 
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(gap * 0.15f)) {
                             Text(
                                 text = "${m.firstName} ${m.lastName}",
                                 fontSize = tokens.bodySmall,
@@ -4673,11 +5007,15 @@ private fun TeamSpaceContent(
             }
         }
 
-        // ---------------------------------------------------------------------
-        // 8. Selected Employee Detail Card
-        // ---------------------------------------------------------------------
+        // 4. Selected Employee Detail Card
         if (selectedMember != null) {
             val initials = "${selectedMember.firstName.take(1)}${selectedMember.lastName.take(1)}".uppercase().ifBlank { "EM" }
+            val memberTiles = listOf(
+                "CHECK-IN" to "--",
+                "SHIFT" to "General Shift",
+                "WORKING TODAY" to "--",
+                "DEPARTMENT" to (selectedMember.departmentId?.name ?: "Management")
+            )
 
             Surface(
                 shape = RoundedCornerShape(tokens.cardCornerRadius),
@@ -4686,32 +5024,32 @@ private fun TeamSpaceContent(
             ) {
                 Column(
                     modifier = Modifier.padding(tokens.screenPadding),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
                 ) {
-                    // Profile Header
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top
                     ) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.spacedBy(gap * 0.7f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(42.dp)
+                                    .size(tokens.imageDp * 0.7f)
                                     .clip(CircleShape)
                                     .background(primary_light),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(initials, fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = Primary)
+                                Text(initials, fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = Primary)
                             }
                             Column {
                                 Text(
                                     text = "${selectedMember.firstName} ${selectedMember.lastName}",
                                     fontSize = tokens.bodySmall,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = title_color
                                 )
                                 Text(
@@ -4734,58 +5072,23 @@ private fun TeamSpaceContent(
                         )
                     }
 
-                    // 4 Metric Information Tiles (2x2 Grid)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    AdaptiveGrid(
+                        itemsList = memberTiles,
+                        columns = if (tokens.isTablet) 4 else 2,
+                        horizontalSpacing = gap * 0.7f,
+                        verticalSpacing = gap * 0.7f
+                    ) { (label, value) ->
                         Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                             color = light_grey
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text("CHECK-IN", fontSize = tokens.label, color = headerGrey)
-                                Text("--", fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = TextPrimary)
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp),
-                            color = light_grey
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text("SHIFT", fontSize = tokens.label, color = headerGrey)
-                                Text("General Shift", fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = TextPrimary)
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp),
-                            color = light_grey
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text("WORKING TODAY", fontSize = tokens.label, color = headerGrey)
-                                Text("--", fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = TextPrimary)
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp),
-                            color = light_grey
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text("DEPARTMENT", fontSize = tokens.label, color = headerGrey)
+                            Column(modifier = Modifier.padding(gap * 0.7f)) {
+                                Text(label, fontSize = tokens.label, color = headerGrey)
                                 Text(
-                                    text = selectedMember.departmentId?.name ?: "Management",
+                                    text = value,
                                     fontSize = tokens.bodySmall,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = TextPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -4794,32 +5097,31 @@ private fun TeamSpaceContent(
                         }
                     }
 
-                    // Profile Underline Sub-Tabs
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.screenPadding),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp)
+                            .padding(top = gap * 0.3f)
                     ) {
                         items(profileTabs) { tab ->
                             val isTabSelected = selectedProfileTab == tab
                             Column(
                                 modifier = Modifier
                                     .clickable { selectedProfileTab = tab }
-                                    .padding(bottom = 4.dp)
+                                    .padding(bottom = gap * 0.3f)
                             ) {
                                 Text(
                                     text = tab,
                                     fontSize = tokens.caption,
-                                    fontWeight = if (isTabSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontWeight = if (isTabSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (isTabSelected) Primary else TextSecondary
                                 )
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(gap * 0.3f))
                                 if (isTabSelected) {
                                     Box(
                                         modifier = Modifier
-                                            .height(2.dp)
-                                            .width(28.dp)
+                                            .height(gap * 0.18f)
+                                            .width(tokens.fieldHeight * 0.7f)
                                             .background(Primary)
                                     )
                                 }
@@ -4829,22 +5131,21 @@ private fun TeamSpaceContent(
 
                     HorizontalDivider(color = grey_border, thickness = 1.dp)
 
-                    // Sub-Tab Content: Activity Timeline
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.45f)
                     ) {
                         Text(
                             text = "TODAY'S ACTIVITY TIMELINE",
                             fontSize = tokens.caption,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = headerGrey
                         )
 
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 18.dp),
+                                .padding(vertical = tokens.screenPadding),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -4858,9 +5159,7 @@ private fun TeamSpaceContent(
             }
         }
 
-        // ---------------------------------------------------------------------
-        // 4. Today's Team Status Table Card (Horizontally Scrollable)
-        // ---------------------------------------------------------------------
+        // 5. Today's Team Status Table Card (Adaptive width using BoxWithConstraints)
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = whiteBg,
@@ -4868,7 +5167,7 @@ private fun TeamSpaceContent(
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
             ) {
                 Text(
                     text = "Today's Team Status",
@@ -4877,156 +5176,122 @@ private fun TeamSpaceContent(
                     color = title_color
                 )
 
-                // Outer border container with scrollable viewport
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                     color = whiteBg,
                     border = BorderStroke(0.8.dp, sectionBorder)
                 ) {
-                    val tableScrollState = rememberScrollState()
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val minTableWidth = tokens.fieldHeight * 16f
+                        val tableWidth = if (maxWidth > minTableWidth) maxWidth else minTableWidth
+                        val tableScrollState = rememberScrollState()
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(tableScrollState)
-                    ) {
-                        // Table Header Row with aligned column widths
-                        Row(
+                        Column(
                             modifier = Modifier
-                                .width(700.dp)
-                                .background(light_grey)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .fillMaxWidth()
+                                .horizontalScroll(tableScrollState)
                         ) {
-                            Text(
-                                text = "EMPLOYEE",
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Bold,
-                                color = headerGrey,
-                                modifier = Modifier.width(220.dp)
-                            )
-                            Text(
-                                text = "STATUS",
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Bold,
-                                color = headerGrey,
-                                modifier = Modifier.width(90.dp)
-                            )
-                            Text(
-                                text = "CHECK-IN",
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Bold,
-                                color = headerGrey,
-                                modifier = Modifier.width(90.dp)
-                            )
-                            Text(
-                                text = "SHIFT",
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Bold,
-                                color = headerGrey,
-                                modifier = Modifier.width(120.dp)
-                            )
-                            Text(
-                                text = "WORKING HOURS",
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Bold,
-                                color = headerGrey,
-                                modifier = Modifier.width(110.dp)
-                            )
-                        }
-
-                        HorizontalDivider(color = sectionBorder, thickness = 0.8.dp)
-
-                        // Table Data Rows
-                        members.forEachIndexed { index, m ->
-                            val initials = "${m.firstName.take(1)}${m.lastName.take(1)}".uppercase().ifBlank { "EM" }
-
                             Row(
                                 modifier = Modifier
-                                    .width(700.dp)
-                                    .clickable { selectedMemberId = m._id }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .width(tableWidth)
+                                    .background(light_grey)
+                                    .padding(horizontal = gap, vertical = gap * 0.7f),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Column 1: Employee Identity
-                                Row(
-                                    modifier = Modifier.width(220.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(CircleShape)
-                                            .background(primary_light),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = initials,
-                                            fontSize = tokens.caption,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Primary
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${m.firstName} ${m.lastName}",
-                                            fontSize = tokens.bodySmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = title_color,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = m.employeeCode ?: m.memberId ?: "—",
-                                            fontSize = tokens.label,
-                                            color = headerGrey,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
+                                Text("EMPLOYEE", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey, modifier = Modifier.weight(2.2f))
+                                Text("STATUS", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey, modifier = Modifier.weight(1f))
+                                Text("CHECK-IN", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey, modifier = Modifier.weight(1f))
+                                Text("SHIFT", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey, modifier = Modifier.weight(1.2f))
+                                Text("WORKING HOURS", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey, modifier = Modifier.weight(1.1f))
+                            }
 
-                                // Column 2: Status
-                                Box(modifier = Modifier.width(90.dp)) {
-                                    StatusBadge(
-                                        text = "Absent",
-                                        bgColor = redBg,
-                                        textColor = redText
+                            HorizontalDivider(color = sectionBorder, thickness = 0.8.dp)
+
+                            members.forEachIndexed { index, m ->
+                                val initials = "${m.firstName.take(1)}${m.lastName.take(1)}".uppercase().ifBlank { "EM" }
+
+                                Row(
+                                    modifier = Modifier
+                                        .width(tableWidth)
+                                        .clickable { selectedMemberId = m._id }
+                                        .padding(horizontal = gap, vertical = gap * 0.85f),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        modifier = Modifier.weight(2.2f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(tokens.iconSize * 1.85f)
+                                                .clip(CircleShape)
+                                                .background(primary_light),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = initials,
+                                                fontSize = tokens.caption,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Primary
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${m.firstName} ${m.lastName}",
+                                                fontSize = tokens.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = title_color,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = m.employeeCode ?: m.memberId ?: "—",
+                                                fontSize = tokens.label,
+                                                color = headerGrey,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        StatusBadge(
+                                            text = "Absent",
+                                            bgColor = redBg,
+                                            textColor = redText
+                                        )
+                                    }
+
+                                    Text(
+                                        text = "--",
+                                        fontSize = tokens.bodySmall,
+                                        color = TextSecondary,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1
+                                    )
+
+                                    Text(
+                                        text = "General Shift",
+                                        fontSize = tokens.bodySmall,
+                                        color = TextPrimary,
+                                        modifier = Modifier.weight(1.2f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+
+                                    Text(
+                                        text = "--",
+                                        fontSize = tokens.bodySmall,
+                                        color = TextSecondary,
+                                        modifier = Modifier.weight(1.1f),
+                                        maxLines = 1
                                     )
                                 }
 
-                                // Column 3: Check-in Time
-                                Text(
-                                    text = "--",
-                                    fontSize = tokens.bodySmall,
-                                    color = TextSecondary,
-                                    modifier = Modifier.width(90.dp),
-                                    maxLines = 1
-                                )
-
-                                // Column 4: Shift Name
-                                Text(
-                                    text = "General Shift",
-                                    fontSize = tokens.bodySmall,
-                                    color = TextPrimary,
-                                    modifier = Modifier.width(120.dp),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-
-                                // Column 5: Working Hours
-                                Text(
-                                    text = "--",
-                                    fontSize = tokens.bodySmall,
-                                    color = TextSecondary,
-                                    modifier = Modifier.width(110.dp),
-                                    maxLines = 1
-                                )
-                            }
-
-                            if (index < members.lastIndex) {
-                                HorizontalDivider(color = grey_border, thickness = 0.8.dp)
+                                if (index < members.lastIndex) {
+                                    HorizontalDivider(color = grey_border, thickness = 0.8.dp)
+                                }
                             }
                         }
                     }
@@ -5034,9 +5299,7 @@ private fun TeamSpaceContent(
             }
         }
 
-        // ---------------------------------------------------------------------
-        // 5. Weekly Attendance Table Card (Horizontally Scrollable)
-        // ---------------------------------------------------------------------
+        // 6. Weekly Attendance Table Card (Adaptive width using BoxWithConstraints)
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = whiteBg,
@@ -5044,7 +5307,7 @@ private fun TeamSpaceContent(
         ) {
             Column(
                 modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
             ) {
                 Text(
                     text = "Weekly Attendance",
@@ -5053,342 +5316,215 @@ private fun TeamSpaceContent(
                     color = title_color
                 )
 
-                // Outer border container with scrollable viewport
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                     color = whiteBg,
                     border = BorderStroke(0.8.dp, sectionBorder)
                 ) {
-                    val weeklyScrollState = rememberScrollState()
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val minTableWidth = tokens.fieldHeight * 14f
+                        val tableWidth = if (maxWidth > minTableWidth) maxWidth else minTableWidth
+                        val weeklyScrollState = rememberScrollState()
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(weeklyScrollState)
-                    ) {
-                        // Table Header Row with aligned column widths
-                        Row(
+                        Column(
                             modifier = Modifier
-                                .width(560.dp)
-                                .background(light_grey)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .fillMaxWidth()
+                                .horizontalScroll(weeklyScrollState)
                         ) {
-                            Text(
-                                text = "EMPLOYEE",
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Bold,
-                                color = headerGrey,
-                                modifier = Modifier.width(200.dp)
-                            )
-                            Text(
-                                text = "MON",
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Bold,
-                                color = headerGrey,
-                                modifier = Modifier.width(70.dp),
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "TUE",
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Bold,
-                                color = headerGrey,
-                                modifier = Modifier.width(70.dp),
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "WED",
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Bold,
-                                color = headerGrey,
-                                modifier = Modifier.width(70.dp),
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "THU",
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Bold,
-                                color = headerGrey,
-                                modifier = Modifier.width(70.dp),
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "FRI",
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Bold,
-                                color = headerGrey,
-                                modifier = Modifier.width(70.dp),
-                                textAlign = TextAlign.Center
-                            )
-                        }
-
-                        HorizontalDivider(color = sectionBorder, thickness = 0.8.dp)
-
-                        // Table Data Rows
-                        members.forEachIndexed { index, m ->
-                            val initials = "${m.firstName.take(1)}${m.lastName.take(1)}".uppercase().ifBlank { "EM" }
-
                             Row(
                                 modifier = Modifier
-                                    .width(560.dp)
-                                    .clickable { selectedMemberId = m._id }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .width(tableWidth)
+                                    .background(light_grey)
+                                    .padding(horizontal = gap, vertical = gap * 0.7f),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Column 1: Employee Identity
+                                Text("EMPLOYEE", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey, modifier = Modifier.weight(2.2f))
+                                listOf("MON", "TUE", "WED", "THU", "FRI").forEach { day ->
+                                    Text(day, fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                                }
+                            }
+
+                            HorizontalDivider(color = sectionBorder, thickness = 0.8.dp)
+
+                            members.forEachIndexed { index, m ->
+                                val initials = "${m.firstName.take(1)}${m.lastName.take(1)}".uppercase().ifBlank { "EM" }
+
                                 Row(
-                                    modifier = Modifier.width(200.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    modifier = Modifier
+                                        .width(tableWidth)
+                                        .clickable { selectedMemberId = m._id }
+                                        .padding(horizontal = gap, vertical = gap * 0.85f),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .clip(CircleShape)
-                                            .background(primary_light),
-                                        contentAlignment = Alignment.Center
+                                    Row(
+                                        modifier = Modifier.weight(2.2f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)
                                     ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(tokens.iconSize * 1.65f)
+                                                .clip(CircleShape)
+                                                .background(primary_light),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = initials,
+                                                fontSize = tokens.label,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Primary
+                                            )
+                                        }
                                         Text(
-                                            text = initials,
-                                            fontSize = tokens.label,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Primary
+                                            text = "${m.firstName} ${m.lastName}",
+                                            fontSize = tokens.bodySmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = title_color,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    Text(
-                                        text = "${m.firstName} ${m.lastName}",
-                                        fontSize = tokens.bodySmall,
-                                        fontWeight = FontWeight.Medium,
-                                        color = title_color,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+
+                                    listOf("--", "A", "--", "--", "--").forEach { cell ->
+                                        val isAbsent = cell == "A"
+                                        Box(
+                                            modifier = Modifier.weight(1f),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(tokens.iconSize * 2f)
+                                                    .height(tokens.iconSize * 1.45f)
+                                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                                                    .background(if (isAbsent) redBg else light_grey),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = cell,
+                                                    fontSize = tokens.caption,
+                                                    fontWeight = if (isAbsent) FontWeight.SemiBold else FontWeight.Normal,
+                                                    color = if (isAbsent) redText else mutedText
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (index < members.lastIndex) {
+                                    HorizontalDivider(color = grey_border, thickness = 0.8.dp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7 & 8. Team Shift Distribution + Pending Team Requests (2 columns on tablet)
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap)
+                    ) {
+                        Text(
+                            text = "Team Shift Distribution",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = title_color
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(tokens.screenPadding)
+                        ) {
+                            Box(
+                                modifier = Modifier.size(tokens.cardHeight * 0.9f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    drawArc(
+                                        color = Primary,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f,
+                                        useCenter = false,
+                                        style = Stroke(width = tokens.extraPadding.toPx() * 0.85f, cap = StrokeCap.Round)
                                     )
                                 }
-
-                                // Column 2: MON
-                                Box(
-                                    modifier = Modifier.width(70.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(36.dp)
-                                            .height(26.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(light_grey),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "--",
-                                            fontSize = tokens.caption,
-                                            color = mutedText
-                                        )
-                                    }
-                                }
-
-                                // Column 3: TUE (Absent Marker)
-                                Box(
-                                    modifier = Modifier.width(70.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(36.dp)
-                                            .height(26.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(redBg),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "A",
-                                            fontSize = tokens.caption,
-                                            fontWeight = FontWeight.Bold,
-                                            color = redText
-                                        )
-                                    }
-                                }
-
-                                // Column 4: WED
-                                Box(
-                                    modifier = Modifier.width(70.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(36.dp)
-                                            .height(26.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(light_grey),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "--",
-                                            fontSize = tokens.caption,
-                                            color = mutedText
-                                        )
-                                    }
-                                }
-
-                                // Column 5: THU
-                                Box(
-                                    modifier = Modifier.width(70.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(36.dp)
-                                            .height(26.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(light_grey),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "--",
-                                            fontSize = tokens.caption,
-                                            color = mutedText
-                                        )
-                                    }
-                                }
-
-                                // Column 6: FRI
-                                Box(
-                                    modifier = Modifier.width(70.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(36.dp)
-                                            .height(26.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(light_grey),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "--",
-                                            fontSize = tokens.caption,
-                                            color = mutedText
-                                        )
-                                    }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = "$totalCount",
+                                        fontSize = tokens.bodyLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = title_color
+                                    )
+                                    Text(
+                                        text = "Total",
+                                        fontSize = tokens.label,
+                                        color = headerGrey
+                                    )
                                 }
                             }
 
-                            if (index < members.lastIndex) {
-                                HorizontalDivider(color = grey_border, thickness = 0.8.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(gap * 0.45f)
+                            ) {
+                                Box(modifier = Modifier.size(gap * 0.55f).clip(CircleShape).background(Primary))
+                                Text(
+                                    text = "General Shift (100%)",
+                                    fontSize = tokens.caption,
+                                    color = TextSecondary
+                                )
                             }
                         }
                     }
                 }
-            }
-        }
-
-        // ---------------------------------------------------------------------
-        // 6. Team Shift Distribution
-        // ---------------------------------------------------------------------
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    text = "Team Shift Distribution",
-                    fontSize = tokens.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = title_color
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    // Gauge with Total Count
-                    Box(
-                        modifier = Modifier.size(96.dp),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawArc(
-                                color = Primary,
-                                startAngle = -90f,
-                                sweepAngle = 360f,
-                                useCenter = false,
-                                style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "$totalCount",
-                                fontSize = tokens.bodyLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = title_color
-                            )
-                            Text(
-                                text = "Total",
-                                fontSize = tokens.label,
-                                color = headerGrey
-                            )
-                        }
-                    }
-
-                    // Shift Legend
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Primary))
                         Text(
-                            text = "General Shift (100%)",
-                            fontSize = tokens.caption,
-                            color = TextSecondary
+                            text = "Pending Team Requests",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = title_color
                         )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = tokens.screenPadding * 1.4f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No pending team requests",
+                                fontSize = tokens.caption,
+                                color = mutedText
+                            )
+                        }
                     }
                 }
             }
-        }
+        )
 
-        // ---------------------------------------------------------------------
-        // 7. Pending Team Requests
-        // ---------------------------------------------------------------------
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Pending Team Requests",
-                    fontSize = tokens.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = title_color
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No pending team requests",
-                        fontSize = tokens.caption,
-                        color = mutedText
-                    )
-                }
-            }
-        }
-
-
-
-        // ---------------------------------------------------------------------
         // 9. Leave Balance Card
-        // ---------------------------------------------------------------------
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = whiteBg,
@@ -5418,6 +5554,10 @@ private fun TeamSpaceContent(
     }
 }
 
+// =========================================================================
+// SHARED HELPER COMPOSABLES
+// =========================================================================
+
 @Composable
 private fun MetricBox(
     modifier: Modifier = Modifier,
@@ -5430,9 +5570,9 @@ private fun MetricBox(
         modifier = modifier
             .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
             .background(light_grey)
-            .padding(10.dp)
+            .padding(tokens.extraPadding * 0.7f)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.2f)) {
             Text(
                 text = title,
                 fontSize = tokens.caption,
@@ -5443,7 +5583,7 @@ private fun MetricBox(
             Text(
                 text = value,
                 fontSize = tokens.bodyMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = valueColor
             )
         }
@@ -5478,12 +5618,12 @@ private fun RequestItemRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
             .background(light_grey)
-            .padding(10.dp),
+            .padding(tokens.extraPadding * 0.7f),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(imageVector = icon, contentDescription = null, tint = Primary, modifier = Modifier.size(tokens.iconSize))
@@ -5496,6 +5636,14 @@ private fun RequestItemRow(
     }
 }
 
+private data class OverviewKpiModel(
+    val title: String,
+    val value: String,
+    val subLabel: String?,
+    val subLabelColor: Color,
+    val icon: ImageVector
+)
+
 @Composable
 private fun OverviewSectionContent(
     orgData: OrgDashboardData?,
@@ -5504,365 +5652,357 @@ private fun OverviewSectionContent(
     onNavigateToShift: () -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     val totalEmp = orgData?.overview?.totalEmployees ?: 4
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val overviewKpis = listOf(
+        OverviewKpiModel("Total Employees", "$totalEmp", "Active workforce", headerGrey, Icons.Default.PeopleOutline),
+        OverviewKpiModel("Present Today", "0", "0% of total", greentext, Icons.Default.CheckCircleOutline),
+        OverviewKpiModel("On Leave", "0", "0% of total", redText, Icons.Default.CalendarToday),
+        OverviewKpiModel("Pending Approvals", "0", "Across modules", TextSecondary, Icons.Default.AssignmentTurnedIn),
+        OverviewKpiModel("Payroll This Month", "${formatCurrency()} 0", "Processed payout", headerGrey, Icons.Default.AccountBalanceWallet),
+        OverviewKpiModel("Training Due", "0", "Employees", greentext, Icons.Default.School),
+        OverviewKpiModel("Open Exit Cases", "1", "In progress", yellowText, Icons.AutoMirrored.Filled.Logout)
+    )
 
-        // 7 KPI Stat Tiles (Equal 2-Column Grid Alignment)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+    val quickActions = listOf(
+        Triple("Apply Leave", Icons.Default.FlightTakeoff, redBg),
+        Triple("Regularize", Icons.Default.Autorenew, yellowBg),
+        Triple("Encashment", Icons.Default.Description, primary_light),
+        Triple("Muster", Icons.Default.PersonAddAlt1, greenBg),
+        Triple("Expense", Icons.Default.AccountBalanceWallet, redBg),
+        Triple("Raise Debit", Icons.AutoMirrored.Filled.ReceiptLong, yellowBg),
+        Triple("Requisition", Icons.Default.Build, yellowBg),
+        Triple("Helpdesk", Icons.Default.SupportAgent, primary_light)
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        // 7 KPI Stat Tiles (2 cols on Compact, 3 cols on Medium, 4 cols on Expanded)
+        AdaptiveGrid(
+            itemsList = overviewKpis,
+            columns = tokens.gridColumns,
+            horizontalSpacing = gap * 0.7f,
+            verticalSpacing = gap * 0.7f
+        ) { kpi ->
             KpiStatCard(
-                modifier = Modifier.weight(1f),
-                title = "Total Employees",
-                value = "$totalEmp",
-                subLabel = "Active workforce",
-                subLabelColor = headerGrey,
-                icon = Icons.Default.PeopleOutline
-            )
-            KpiStatCard(
-                modifier = Modifier.weight(1f),
-                title = "Present Today",
-                value = "0",
-                subLabel = "0% of total",
-                subLabelColor = greentext,
-                icon = Icons.Default.CheckCircleOutline
+                modifier = Modifier.fillMaxWidth(),
+                title = kpi.title,
+                value = kpi.value,
+                subLabel = kpi.subLabel,
+                subLabelColor = kpi.subLabelColor,
+                icon = kpi.icon
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            KpiStatCard(
-                modifier = Modifier.weight(1f),
-                title = "On Leave",
-                value = "0",
-                subLabel = "0% of total",
-                subLabelColor = redText,
-                icon = Icons.Default.CalendarToday
-            )
-            KpiStatCard(
-                modifier = Modifier.weight(1f),
-                title = "Pending Approvals",
-                value = "0",
-                subLabel = "Across modules",
-                subLabelColor = TextSecondary,
-                icon = Icons.Default.AssignmentTurnedIn
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            KpiStatCard(
-                modifier = Modifier.weight(1f),
-                title = "Payroll This Month",
-                value = "${formatCurrency()} 0",
-                subLabel = "Processed payout",
-                subLabelColor = headerGrey,
-                icon = Icons.Default.AccountBalanceWallet
-            )
-            KpiStatCard(
-                modifier = Modifier.weight(1f),
-                title = "Training Due",
-                value = "0",
-                subLabel = "Employees",
-                subLabelColor = greentext,
-                icon = Icons.Default.School
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            KpiStatCard(
-                modifier = Modifier.weight(1f),
-                title = "Open Exit Cases",
-                value = "1",
-                subLabel = "In progress",
-                subLabelColor = yellowText,
-                icon = Icons.AutoMirrored.Filled.Logout
-            )
-            Spacer(modifier = Modifier.weight(1f))
-        }
-
-        // Reporting To Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("REPORTING TO", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = headerGrey)
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center
+        // Reporting To + My Team (2 columns on tablet)
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    Text("Not assigned", fontSize = tokens.bodySmall, color = mutedText)
-                }
-            }
-        }
-
-        // My Team Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("MY TEAM", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = title_color)
-                    Text("View All →", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = Primary)
-                }
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("No team members", fontSize = tokens.bodySmall, color = mutedText)
-                }
-            }
-        }
-
-        // My Reportees Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("MY REPORTEES", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = title_color)
-                    Text("View All →", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = Primary)
-                }
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("No reportees", fontSize = tokens.bodySmall, color = mutedText)
-                }
-            }
-        }
-
-        // HR Modules Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("HR MODULES", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = title_color)
-                    Text("View All Modules →", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = Primary)
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp),
-                        color = light_grey
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
                     ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Icon(Icons.Default.PeopleOutline, contentDescription = null, tint = Primary, modifier = Modifier.size(tokens.iconSize))
-                            Text("4", fontSize = tokens.bodyLarge, fontWeight = FontWeight.Bold, color = title_color)
-                            Text("Employee", fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = title_color)
-                            Text("Total Employees", fontSize = tokens.label, color = headerGrey)
-                        }
-                    }
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp),
-                        color = light_grey
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Icon(Icons.Default.Domain, contentDescription = null, tint = Primary, modifier = Modifier.size(tokens.iconSize))
-                            Text("1", fontSize = tokens.bodyLarge, fontWeight = FontWeight.Bold, color = title_color)
-                            Text("Organization", fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = title_color)
-                            Text("Departments", fontSize = tokens.label, color = headerGrey)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Leave Balance & Utilization Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("LEAVE BALANCE & UTILIZATION", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = headerGrey)
-                    Text(
-                        "View Balances →",
-                        fontSize = tokens.caption,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Primary,
-                        modifier = Modifier.clickable { onNavigateToLeave() }
-                    )
-                }
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("ⓘ No leave balance records assigned.", fontSize = tokens.bodySmall, color = mutedText)
-                }
-            }
-        }
-
-        // Weekly Attendance Calendar Strip
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("WEEKLY ATTENDANCE", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = headerGrey)
-                    Text("This Week ", fontSize = tokens.caption, color = TextSecondary)
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    val days = listOf("MON" to "9", "TUE" to "10", "WED" to "11", "THU" to "12", "FRI" to "13", "SAT" to "14", "SUN" to "15")
-                    days.forEach { (day, num) ->
-                        val isToday = day == "TUE"
+                        Text("REPORTING TO", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey)
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(
-                                    if (isToday) 1.5.dp else 0.dp,
-                                    if (isToday) Primary else Color.Transparent,
-                                    RoundedCornerShape(8.dp)
-                                )
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                .fillMaxWidth()
+                                .padding(vertical = gap * 0.9f),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(day, fontSize = tokens.label, color = if (isToday) Primary else headerGrey)
-                                Text(num, fontSize = tokens.bodySmall, fontWeight = FontWeight.Bold, color = title_color)
-                                Box(
-                                    modifier = Modifier
-                                        .padding(top = 4.dp)
-                                        .size(4.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isToday) redText else Color.Transparent)
-                                )
+                            Text("Not assigned", fontSize = tokens.bodySmall, color = mutedText)
+                        }
+                    }
+                }
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("MY TEAM", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = title_color)
+                            Text("View All →", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = Primary)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = gap),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("No team members", fontSize = tokens.bodySmall, color = mutedText)
+                        }
+                    }
+                }
+            }
+        )
+
+        // My Reportees + HR Modules (2 columns on tablet)
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("MY REPORTEES", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = title_color)
+                            Text("View All →", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = Primary)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = gap),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("No reportees", fontSize = tokens.bodySmall, color = mutedText)
+                        }
+                    }
+                }
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.7f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("HR MODULES", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = title_color)
+                            Text("View All Modules →", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = Primary)
+                        }
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)) {
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                                color = light_grey
+                            ) {
+                                Column(modifier = Modifier.padding(gap * 0.7f), verticalArrangement = Arrangement.spacedBy(gap * 0.2f)) {
+                                    Icon(Icons.Default.PeopleOutline, contentDescription = null, tint = Primary, modifier = Modifier.size(tokens.iconSize))
+                                    Text("4", fontSize = tokens.bodyLarge, fontWeight = FontWeight.SemiBold, color = title_color)
+                                    Text("Employee", fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = title_color)
+                                    Text("Total Employees", fontSize = tokens.label, color = headerGrey)
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                                color = light_grey
+                            ) {
+                                Column(modifier = Modifier.padding(gap * 0.7f), verticalArrangement = Arrangement.spacedBy(gap * 0.2f)) {
+                                    Icon(Icons.Default.Domain, contentDescription = null, tint = Primary, modifier = Modifier.size(tokens.iconSize))
+                                    Text("1", fontSize = tokens.bodyLarge, fontWeight = FontWeight.SemiBold, color = title_color)
+                                    Text("Organization", fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = title_color)
+                                    Text("Departments", fontSize = tokens.label, color = headerGrey)
+                                }
                             }
                         }
                     }
                 }
             }
-        }
+        )
 
-        // Quick Actions Grid
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("QUICK ACTIONS", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = headerGrey)
-
-                val actionsRow1 = listOf(
-                    Triple("Apply Leave", Icons.Default.FlightTakeoff, redBg),
-                    Triple("Regularize", Icons.Default.Autorenew, yellowBg),
-                    Triple("Encashment", Icons.Default.Description, primary_light),
-                    Triple("Muster", Icons.Default.PersonAddAlt1, greenBg)
-                )
-                val actionsRow2 = listOf(
-                    Triple("Expense", Icons.Default.AccountBalanceWallet, redBg),
-                    Triple("Raise Debit", Icons.AutoMirrored.Filled.ReceiptLong, yellowBg),
-                    Triple("Requisition", Icons.Default.Build, yellowBg),
-                    Triple("Helpdesk", Icons.Default.SupportAgent, primary_light)
-                )
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    actionsRow1.forEach { (label, icon, bg) ->
-                        QuickActionItem(label = label, icon = icon, bg = bg)
+        // Leave Balance & Utilization + Weekly Attendance (2 columns on tablet)
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("LEAVE BALANCE & UTILIZATION", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey)
+                            Text(
+                                text = "View Balances →",
+                                fontSize = tokens.caption,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Primary,
+                                modifier = Modifier.clickable { onNavigateToLeave() }
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = tokens.screenPadding),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = mutedText,
+                                modifier = Modifier.size(tokens.iconSize * 0.85f)
+                            )
+                            Spacer(Modifier.width(gap * 0.4f))
+                            Text("No leave balance records assigned.", fontSize = tokens.bodySmall, color = mutedText)
+                        }
                     }
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    actionsRow2.forEach { (label, icon, bg) ->
-                        QuickActionItem(label = label, icon = icon, bg = bg)
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("WEEKLY ATTENDANCE", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey)
+                            Text("This Week ", fontSize = tokens.caption, color = TextSecondary)
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            val days = listOf("MON" to "9", "TUE" to "10", "WED" to "11", "THU" to "12", "FRI" to "13", "SAT" to "14", "SUN" to "15")
+                            days.forEach { (day, num) ->
+                                val isToday = day == "TUE"
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                        .border(
+                                            if (isToday) 1.5.dp else 0.dp,
+                                            if (isToday) Primary else Color.Transparent,
+                                            RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                                        )
+                                        .padding(vertical = gap * 0.45f),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(day, fontSize = tokens.label, color = if (isToday) Primary else headerGrey)
+                                        Text(num, fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = title_color)
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(top = gap * 0.3f)
+                                                .size(gap * 0.35f)
+                                                .clip(CircleShape)
+                                                .background(if (isToday) redText else Color.Transparent)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
+        )
 
-        // Company Announcements Card
-        Surface(
-            shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = whiteBg,
-            border = BorderStroke(1.dp, sectionBorder)
-        ) {
-            Column(
-                modifier = Modifier.padding(tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        // Quick Actions + Company Announcements (2 columns on tablet)
+        AdaptiveTwoColumnRow(
+            isTwoColumn = tokens.isTablet,
+            spacing = gap,
+            first = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    Text("COMPANY ANNOUNCEMENTS", fontSize = tokens.label, fontWeight = FontWeight.Bold, color = title_color)
-                    Text("View All →", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = Primary)
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.85f)
+                    ) {
+                        Text("QUICK ACTIONS", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = headerGrey)
+
+                        AdaptiveGrid(
+                            itemsList = quickActions,
+                            columns = 4,
+                            horizontalSpacing = gap * 0.45f,
+                            verticalSpacing = gap * 0.8f
+                        ) { (label, icon, bg) ->
+                            QuickActionItem(label = label, icon = icon, bg = bg)
+                        }
+                    }
                 }
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                    contentAlignment = Alignment.Center
+            },
+            second = {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
                 ) {
-                    Text("No announcements", fontSize = tokens.bodySmall, color = mutedText)
+                    Column(
+                        modifier = Modifier.padding(tokens.screenPadding),
+                        verticalArrangement = Arrangement.spacedBy(gap * 0.6f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("COMPANY ANNOUNCEMENTS", fontSize = tokens.label, fontWeight = FontWeight.SemiBold, color = title_color)
+                            Text("View All →", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = Primary)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = tokens.screenPadding),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("No announcements", fontSize = tokens.bodySmall, color = mutedText)
+                        }
+                    }
                 }
             }
-        }
+        )
     }
 }
 
@@ -5879,7 +6019,7 @@ private fun KpiStatCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(tokens.cardHeight * 0.95f), // Fixed equal height according to design token
+            .height(tokens.cardHeight * 0.95f),
         shape = RoundedCornerShape(tokens.cardCornerRadius * 0.7f),
         color = whiteBg,
         border = BorderStroke(1.dp, sectionBorder)
@@ -5887,10 +6027,9 @@ private fun KpiStatCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = tokens.extraPadding, vertical = tokens.extraPadding * 0.85f),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Row: Title + Icon
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -5905,7 +6044,7 @@ private fun KpiStatCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(tokens.extraPadding * 0.45f))
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
@@ -5914,16 +6053,17 @@ private fun KpiStatCard(
                 )
             }
 
-            // Bottom Section: Big Value + SubLabel (Always takes same vertical space)
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.2f)) {
                 Text(
                     text = value,
                     fontSize = tokens.bodyLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = title_color
+                    fontWeight = FontWeight.SemiBold,
+                    color = title_color,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (!subLabel.isNullOrBlank()) subLabel else " ", // Invisible space to preserve exact uniform height
+                    text = if (!subLabel.isNullOrBlank()) subLabel else " ",
                     fontSize = tokens.label,
                     color = subLabelColor,
                     maxLines = 1,
@@ -5943,12 +6083,12 @@ private fun QuickActionItem(
     val tokens = LocalAppTokens.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.width(68.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.35f),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(tokens.fieldHeight * 1.1f)
                 .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
                 .background(bg),
             contentAlignment = Alignment.Center
@@ -5960,7 +6100,8 @@ private fun QuickActionItem(
             fontSize = tokens.label,
             color = title_color,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
         )
     }
 }

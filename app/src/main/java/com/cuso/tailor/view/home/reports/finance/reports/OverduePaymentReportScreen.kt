@@ -121,7 +121,7 @@ fun OverduePaymentReportScreen(
         metrics = metrics,
         pagingState = pagingState,
         filteredItems = filteredList,
-        itemKey = { it.id.ifBlank { it.documentId.ifBlank { it.documentNumber } } },
+        itemKey = { "${it.partyType}_${it.invoiceId.ifBlank { it.billId.ifBlank { it.documentNumber } }}" },
         filterSections = filterSections,
         activeFilterCount = activeFilterCount,
         onApplyFilters = { updated ->
@@ -142,8 +142,15 @@ fun OverduePaymentReportScreen(
         onClose = onClose,
         emptyMessage = "All invoices and supplier bills are settled or within statutory due dates."
     ) { item ->
+        val docNumber = item.documentNumber.ifBlank {
+            item.invoiceNumber.ifBlank { item.billNumber }
+        }.ifBlank { "--" }
+        val docDate = item.invoiceDate ?: item.billDate
         val partyName = item.partyName.ifBlank {
             item.customer?.customerName ?: item.supplier?.supplierName.orEmpty()
+        }.ifBlank { "--" }
+        val partyCode = item.partyCode.ifBlank {
+            item.customer?.customerCode ?: item.supplier?.supplierCode.orEmpty()
         }.ifBlank { "--" }
         val partyPhone = item.mobileNumber.ifBlank {
             item.customer?.mobileNumber ?: item.supplier?.mobileNumber.orEmpty()
@@ -153,7 +160,7 @@ fun OverduePaymentReportScreen(
         DataCard(
             item = item,
             title = partyName,
-            subtitle = item.documentNumber.ifBlank { "--" },
+            subtitle = docNumber,
             topBadgeText = badgeLabel,
             topBadgeTextColor = redText,
             topBadgeBgColor = redBg,
@@ -180,19 +187,20 @@ fun OverduePaymentReportScreen(
                     ReportDetailGridBox(
                         rows = listOf(
                             listOf(
+                                ReportGridCell("Doc Date", viewModel.formatDate(docDate)),
                                 ReportGridCell("Due Date", viewModel.formatDate(item.dueDate)),
-                                ReportGridCell("Days Overdue", item.daysOverdue.toString()),
-                                ReportGridCell("Grand Total", viewModel.formatCurrency(item.grandTotal))
+                                ReportGridCell("Days Overdue", item.daysOverdue.toString())
                             ),
                             listOf(
                                 ReportGridCell("Party Type", item.partyType.ifBlank { "Receivable" }),
+                                ReportGridCell("Grand Total", viewModel.formatCurrency(item.grandTotal)),
                                 ReportGridCell("Balance Due", viewModel.formatCurrency(item.balanceDue))
                             )
                         )
                     )
 
                     Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Party code: ${item.partyCode.ifBlank { "--" }}")
+                    ReportCardFooterCaption(text = "Party code: $partyCode")
                 }
             }
         )

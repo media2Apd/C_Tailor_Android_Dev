@@ -1,98 +1,421 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="288dp"
     android:height="288dp"
     android:viewportWidth="768"
-    android:viewportHeight="768"
-    tools:ignore="VectorRaster">
+    android:viewportHeight="768">
 
-    <!-- Center 512x512 logo inside the 768x768 Android 12 splash safe zone -->
+    <!-- Keeps 512x512 PageLoader artwork centered inside Android 12+ 2/3 safe circle -->
     <group
         android:translateX="128"
         android:translateY="128">
 
-        <!-- Blue top diamond -->
+        <!-- Soft floor shadow (.pl-floor) -->
+        <group
+            android:pivotX="256"
+            android:pivotY="510"
+            android:scaleX="1.0"
+            android:scaleY="0.15">
+            <path android:pathData="M 116,510 A 140,140 0 1,0 396,510 A 140,140 0 1,0 116,510 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:centerX="256"
+                        android:centerY="510"
+                        android:gradientRadius="140"
+                        android:type="radial">
+                        <item android:color="#4D0F172A" android:offset="0.0" />
+                        <item android:color="#000F172A" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+
+        <!-- ==================== 1. FOUR-DIAMOND MARK ==================== -->
+
+        <!-- BLUE (top) - lifts -->
         <group
             android:name="blue_diamond"
             android:translateX="256"
             android:translateY="130">
             <path
-                android:fillColor="#2974C2"
-                android:pathData="M -22.63,-103.37 A 32,32 0 0,1 22.63,-103.37 L 126,0 L 0,126 L -126,0 Z" />
+                android:fillColor="#1A0B1220"
+                android:pathData="M -22.63,-96.37 A 32,32 0 0,1 22.63,-96.37 L 126,7 L 0,133 L -126,7 Z" />
+            <path
+                android:fillColor="#290B1220"
+                android:pathData="M -22.63,-98.37 A 32,32 0 0,1 22.63,-98.37 L 126,5 L 0,131 L -126,5 Z" />
+            <path android:pathData="M -22.63,-103.37 A 32,32 0 0,1 22.63,-103.37 L 126,0 L 0,126 L -126,0 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="0"
+                        android:endY="126"
+                        android:startX="0"
+                        android:startY="-112.75"
+                        android:type="linear">
+                        <item android:color="#FF3D93E6" android:offset="0.0" />
+                        <item android:color="#FF1757A0" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path android:pathData="M -22.63,-103.37 A 32,32 0 0,1 22.63,-103.37 L 126,0 L 0,126 L -126,0 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="126"
+                        android:endY="126"
+                        android:startX="-126"
+                        android:startY="-112.75"
+                        android:type="linear">
+                        <item android:color="#42FFFFFF" android:offset="0.0" />
+                        <item android:color="#0AFFFFFF" android:offset="0.55" />
+                        <item android:color="#0F000000" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
         </group>
 
-        <!-- Yellow left diamond -->
+        <!-- YELLOW (left) -->
         <group
-            android:rotation="270"
             android:translateX="130"
             android:translateY="256">
             <path
-                android:fillColor="#F3B32E"
-                android:pathData="M -22.63,-103.37 A 32,32 0 0,1 22.63,-103.37 L 126,0 L 0,126 L -126,0 Z" />
+                android:fillColor="#1A0B1220"
+                android:pathData="M -103.37,29.63 A 32,32 0 0,1 -103.37,-15.63 L 0,-119 L 126,7 L 0,133 Z" />
+            <path
+                android:fillColor="#290B1220"
+                android:pathData="M -103.37,27.63 A 32,32 0 0,1 -103.37,-17.63 L 0,-121 L 126,5 L 0,131 Z" />
+            <path android:pathData="M -103.37,22.63 A 32,32 0 0,1 -103.37,-22.63 L 0,-126 L 126,0 L 0,126 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="0"
+                        android:endY="126"
+                        android:startX="0"
+                        android:startY="-126"
+                        android:type="linear">
+                        <item android:color="#FFFFCF55" android:offset="0.0" />
+                        <item android:color="#FFE79709" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path android:pathData="M -103.37,22.63 A 32,32 0 0,1 -103.37,-22.63 L 0,-126 L 126,0 L 0,126 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="126"
+                        android:endY="126"
+                        android:startX="-112.75"
+                        android:startY="-126"
+                        android:type="linear">
+                        <item android:color="#42FFFFFF" android:offset="0.0" />
+                        <item android:color="#0AFFFFFF" android:offset="0.55" />
+                        <item android:color="#0F000000" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
         </group>
 
-        <!-- Red right diamond -->
+        <!-- RED (right) -->
         <group
-            android:rotation="90"
             android:translateX="382"
             android:translateY="256">
             <path
-                android:fillColor="#E13E3D"
-                android:pathData="M -22.63,-103.37 A 32,32 0 0,1 22.63,-103.37 L 126,0 L 0,126 L -126,0 Z" />
+                android:fillColor="#1A0B1220"
+                android:pathData="M 103.37,-15.63 A 32,32 0 0,1 103.37,29.63 L 0,133 L -126,7 L 0,-119 Z" />
+            <path
+                android:fillColor="#290B1220"
+                android:pathData="M 103.37,-17.63 A 32,32 0 0,1 103.37,27.63 L 0,131 L -126,5 L 0,-121 Z" />
+            <path android:pathData="M 103.37,-22.63 A 32,32 0 0,1 103.37,22.63 L 0,126 L -126,0 L 0,-126 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="0"
+                        android:endY="126"
+                        android:startX="0"
+                        android:startY="-126"
+                        android:type="linear">
+                        <item android:color="#FFFF6259" android:offset="0.0" />
+                        <item android:color="#FFC41B22" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path android:pathData="M 103.37,-22.63 A 32,32 0 0,1 103.37,22.63 L 0,126 L -126,0 L 0,-126 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="112.75"
+                        android:endY="126"
+                        android:startX="-126"
+                        android:startY="-126"
+                        android:type="linear">
+                        <item android:color="#42FFFFFF" android:offset="0.0" />
+                        <item android:color="#0AFFFFFF" android:offset="0.55" />
+                        <item android:color="#0F000000" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
         </group>
 
-        <!-- Green bottom diamond -->
+        <!-- GREEN (bottom) -->
         <group
-            android:rotation="180"
             android:translateX="256"
             android:translateY="382">
             <path
-                android:fillColor="#278142"
-                android:pathData="M -22.63,-103.37 A 32,32 0 0,1 22.63,-103.37 L 126,0 L 0,126 L -126,0 Z" />
+                android:fillColor="#1A0B1220"
+                android:pathData="M 22.63,110.37 A 32,32 0 0,1 -22.63,110.37 L -126,7 L 0,-119 L 126,7 Z" />
+            <path
+                android:fillColor="#290B1220"
+                android:pathData="M 22.63,108.37 A 32,32 0 0,1 -22.63,108.37 L -126,5 L 0,-121 L 126,5 Z" />
+            <path android:pathData="M 22.63,103.37 A 32,32 0 0,1 -22.63,103.37 L -126,0 L 0,-126 L 126,0 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="0"
+                        android:endY="112.75"
+                        android:startX="0"
+                        android:startY="-126"
+                        android:type="linear">
+                        <item android:color="#FF34A357" android:offset="0.0" />
+                        <item android:color="#FF1A5F2E" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path android:pathData="M 22.63,103.37 A 32,32 0 0,1 -22.63,103.37 L -126,0 L 0,-126 L 126,0 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="126"
+                        android:endY="112.75"
+                        android:startX="-126"
+                        android:startY="-126"
+                        android:type="linear">
+                        <item android:color="#42FFFFFF" android:offset="0.0" />
+                        <item android:color="#0AFFFFFF" android:offset="0.55" />
+                        <item android:color="#0F000000" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
         </group>
 
-        <!-- Scissors -->
+        <!-- Shimmer sweep clipped to all 4 diamonds -->
+        <group
+            android:translateX="256"
+            android:translateY="256">
+            <clip-path android:pathData="M -22.63,-229.37 A 32,32 0 0,1 22.63,-229.37 L 126,-126 L 0,0 L -126,-126 Z M -229.37,22.63 A 32,32 0 0,1 -229.37,-22.63 L -126,-126 L 0,0 L -126,126 Z M 229.37,-22.63 A 32,32 0 0,1 229.37,22.63 L 126,126 L 0,0 L 126,-126 Z M 22.63,229.37 A 32,32 0 0,1 -22.63,229.37 L -126,126 L 0,0 L 126,126 Z" />
+            <group
+                android:name="shimmer_sweep"
+                android:translateX="-520">
+                <path android:pathData="M 131.03,-360 L 221.03,-360 L -40.97,360 L -130.97,360 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:endX="79.47"
+                            android:endY="-28.93"
+                            android:startX="0"
+                            android:startY="0"
+                            android:type="linear">
+                            <item android:color="#00FFFFFF" android:offset="0.0" />
+                            <item android:color="#99FFFFFF" android:offset="0.5" />
+                            <item android:color="#00FFFFFF" android:offset="1.0" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+            </group>
+        </group>
+
+        <!-- ==================== 2. SCISSORS ==================== -->
         <group
             android:translateX="257"
             android:translateY="276">
+            <group android:name="scissor_thrust">
 
-            <!-- Blade B (mirrored) -->
-            <group
-                android:name="blade_b"
-                android:rotation="44"
-                android:scaleX="-1">
+                <!-- BLADE B (mirrored) -->
+                <group
+                    android:name="blade_b"
+                    android:rotation="44">
+                    <group android:scaleX="-1">
+                        <!-- Drop shadow -->
+                        <path
+                            android:fillColor="#260B1220"
+                            android:fillType="evenOdd"
+                            android:pathData="M 0,-182 C 12,-122 20,-62 18,-14 C 17,2 12,16 10,34 C 9,56 12,72 24,88 C 40,98 46,118 46,140 C 46,168 26,190 0,190 C -26,190 -46,168 -46,140 C -46,118 -40,98 -24,88 C -12,72 -12,56 -12,34 C -14,16 -22,2 -26,-22 C -28,-62 -16,-122 0,-182 Z M -28,140 A 28,33 0 1,0 28,140 A 28,33 0 1,0 -28,140 Z" />
+                        <path
+                            android:fillColor="#380B1220"
+                            android:fillType="evenOdd"
+                            android:pathData="M 0,-184 C 12,-124 20,-64 18,-16 C 17,0 12,14 10,32 C 9,54 12,70 24,86 C 40,96 46,116 46,138 C 46,166 26,188 0,188 C -26,188 -46,166 -46,138 C -46,116 -40,96 -24,86 C -12,70 -12,54 -12,32 C -14,14 -22,0 -26,-24 C -28,-64 -16,-124 0,-184 Z M -28,138 A 28,33 0 1,0 28,138 A 28,33 0 1,0 -28,138 Z" />
+                        <!-- Finger hole subtle inner reflection -->
+                        <path android:pathData="M -29,132 A 29,34 0 1,0 29,132 A 29,34 0 1,0 -29,132 Z">
+                            <aapt:attr name="android:fillColor">
+                                <gradient
+                                    android:centerX="0"
+                                    android:centerY="125.2"
+                                    android:gradientRadius="47.6"
+                                    android:type="radial">
+                                    <item android:color="#FFFFFFFF" android:offset="0.0" />
+                                    <item android:color="#FFDFE4EC" android:offset="1.0" />
+                                </gradient>
+                            </aapt:attr>
+                        </path>
+                        <!-- Steel blade + handle -->
+                        <path
+                            android:fillType="evenOdd"
+                            android:pathData="M 0,-190 C 12,-130 20,-70 18,-22 C 17,-6 12,8 10,26 C 9,48 12,64 24,80 C 40,90 46,110 46,132 C 46,160 26,182 0,182 C -26,182 -46,160 -46,132 C -46,110 -40,90 -24,80 C -12,64 -12,48 -12,26 C -14,8 -22,-6 -26,-30 C -28,-70 -16,-130 0,-190 Z M -28,132 A 28,33 0 1,0 28,132 A 28,33 0 1,0 -28,132 Z"
+                            android:strokeColor="#FF1B2230"
+                            android:strokeLineJoin="round"
+                            android:strokeWidth="2.2">
+                            <aapt:attr name="android:fillColor">
+                                <gradient
+                                    android:endX="46"
+                                    android:endY="0"
+                                    android:startX="-46"
+                                    android:startY="0"
+                                    android:type="linear">
+                                    <item android:color="#FFA9B2C0" android:offset="0.0" />
+                                    <item android:color="#FFEEF2F7" android:offset="0.3" />
+                                    <item android:color="#FFFFFFFF" android:offset="0.55" />
+                                    <item android:color="#FFDDE2EA" android:offset="0.8" />
+                                    <item android:color="#FFA5AEBD" android:offset="1.0" />
+                                </gradient>
+                            </aapt:attr>
+                        </path>
+                        <!-- Bevel highlights -->
+                        <path
+                            android:pathData="M 1,-184 C 12,-130 19,-70 17,-24"
+                            android:strokeColor="#F2FFFFFF"
+                            android:strokeLineCap="round"
+                            android:strokeWidth="1.6" />
+                        <path
+                            android:pathData="M -3,-170 C 4,-112 6,-62 4,-24"
+                            android:strokeColor="#526F7A8D"
+                            android:strokeLineCap="round"
+                            android:strokeWidth="1" />
+                        <!-- Ring rims -->
+                        <path
+                            android:pathData="M -28,132 A 28,33 0 1,0 28,132 A 28,33 0 1,0 -28,132 Z"
+                            android:strokeColor="#801B2230"
+                            android:strokeWidth="1.4" />
+                        <path
+                            android:pathData="M -38,132 A 38,44 0 1,0 38,132 A 38,44 0 1,0 -38,132 Z"
+                            android:strokeColor="#BFFFFFFF"
+                            android:strokeWidth="1.6" />
+                    </group>
+                </group>
+
+                <!-- BLADE A -->
+                <group
+                    android:name="blade_a"
+                    android:rotation="-44">
+                    <!-- Drop shadow -->
+                    <path
+                        android:fillColor="#260B1220"
+                        android:fillType="evenOdd"
+                        android:pathData="M 0,-182 C 12,-122 20,-62 18,-14 C 17,2 12,16 10,34 C 9,56 12,72 24,88 C 40,98 46,118 46,140 C 46,168 26,190 0,190 C -26,190 -46,168 -46,140 C -46,118 -40,98 -24,88 C -12,72 -12,56 -12,34 C -14,16 -22,2 -26,-22 C -28,-62 -16,-122 0,-182 Z M -28,140 A 28,33 0 1,0 28,140 A 28,33 0 1,0 -28,140 Z" />
+                    <path
+                        android:fillColor="#380B1220"
+                        android:fillType="evenOdd"
+                        android:pathData="M 0,-184 C 12,-124 20,-64 18,-16 C 17,0 12,14 10,32 C 9,54 12,70 24,86 C 40,96 46,116 46,138 C 46,166 26,188 0,188 C -26,188 -46,166 -46,138 C -46,116 -40,96 -24,86 C -12,70 -12,54 -12,32 C -14,14 -22,0 -26,-24 C -28,-64 -16,-124 0,-184 Z M -28,138 A 28,33 0 1,0 28,138 A 28,33 0 1,0 -28,138 Z" />
+                    <!-- Finger hole subtle inner reflection -->
+                    <path android:pathData="M -29,132 A 29,34 0 1,0 29,132 A 29,34 0 1,0 -29,132 Z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:centerX="0"
+                                android:centerY="125.2"
+                                android:gradientRadius="47.6"
+                                android:type="radial">
+                                <item android:color="#FFFFFFFF" android:offset="0.0" />
+                                <item android:color="#FFDFE4EC" android:offset="1.0" />
+                            </gradient>
+                        </aapt:attr>
+                    </path>
+                    <!-- Steel blade + handle -->
+                    <path
+                        android:fillType="evenOdd"
+                        android:pathData="M 0,-190 C 12,-130 20,-70 18,-22 C 17,-6 12,8 10,26 C 9,48 12,64 24,80 C 40,90 46,110 46,132 C 46,160 26,182 0,182 C -26,182 -46,160 -46,132 C -46,110 -40,90 -24,80 C -12,64 -12,48 -12,26 C -14,8 -22,-6 -26,-30 C -28,-70 -16,-130 0,-190 Z M -28,132 A 28,33 0 1,0 28,132 A 28,33 0 1,0 -28,132 Z"
+                        android:strokeColor="#FF1B2230"
+                        android:strokeLineJoin="round"
+                        android:strokeWidth="2.2">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:endX="46"
+                                android:endY="0"
+                                android:startX="-46"
+                                android:startY="0"
+                                android:type="linear">
+                                <item android:color="#FFA9B2C0" android:offset="0.0" />
+                                <item android:color="#FFEEF2F7" android:offset="0.3" />
+                                <item android:color="#FFFFFFFF" android:offset="0.55" />
+                                <item android:color="#FFDDE2EA" android:offset="0.8" />
+                                <item android:color="#FFA5AEBD" android:offset="1.0" />
+                            </gradient>
+                        </aapt:attr>
+                    </path>
+                    <!-- Bevel highlights -->
+                    <path
+                        android:pathData="M 1,-184 C 12,-130 19,-70 17,-24"
+                        android:strokeColor="#F2FFFFFF"
+                        android:strokeLineCap="round"
+                        android:strokeWidth="1.6" />
+                    <path
+                        android:pathData="M -3,-170 C 4,-112 6,-62 4,-24"
+                        android:strokeColor="#526F7A8D"
+                        android:strokeLineCap="round"
+                        android:strokeWidth="1" />
+                    <!-- Ring rims -->
+                    <path
+                        android:pathData="M -28,132 A 28,33 0 1,0 28,132 A 28,33 0 1,0 -28,132 Z"
+                        android:strokeColor="#801B2230"
+                        android:strokeWidth="1.4" />
+                    <path
+                        android:pathData="M -38,132 A 38,44 0 1,0 38,132 A 38,44 0 1,0 -38,132 Z"
+                        android:strokeColor="#BFFFFFFF"
+                        android:strokeWidth="1.6" />
+                </group>
+
+                <!-- Center screw -->
                 <path
-                    android:fillColor="#EEF2F7"
-                    android:fillType="evenOdd"
-                    android:pathData="M 0,-190 C 12,-130 20,-70 18,-22 C 17,-6 12,8 10,26 C 9,48 12,64 24,80 C 40,90 46,110 46,132 C 46,160 26,182 0,182 C -26,182 -46,160 -46,132 C -46,110 -40,90 -24,80 C -12,64 -12,48 -12,26 C -14,8 -22,-6 -26,-30 C -28,-70 -16,-130 0,-190 Z M -28,132 A 28,33 0 1,0 28,132 A 28,33 0 1,0 -28,132 Z"
-                    android:strokeWidth="2.2"
-                    android:strokeColor="#1B2230"
-                    android:strokeLineJoin="round" />
-            </group>
-
-            <!-- Blade A -->
-            <group
-                android:name="blade_a"
-                android:rotation="-44">
+                    android:fillColor="#590B1220"
+                    android:pathData="M -10,3 A 10,10 0 1,0 10,3 A 10,10 0 1,0 -10,3 Z" />
                 <path
-                    android:fillColor="#EEF2F7"
-                    android:fillType="evenOdd"
-                    android:pathData="M 0,-190 C 12,-130 20,-70 18,-22 C 17,-6 12,8 10,26 C 9,48 12,64 24,80 C 40,90 46,110 46,132 C 46,160 26,182 0,182 C -26,182 -46,160 -46,132 C -46,110 -40,90 -24,80 C -12,64 -12,48 -12,26 C -14,8 -22,-6 -26,-30 C -28,-70 -16,-130 0,-190 Z M -28,132 A 28,33 0 1,0 28,132 A 28,33 0 1,0 -28,132 Z"
-                    android:strokeWidth="2.2"
-                    android:strokeColor="#1B2230"
-                    android:strokeLineJoin="round" />
-            </group>
+                    android:pathData="M -10,0 A 10,10 0 1,0 10,0 A 10,10 0 1,0 -10,0 Z"
+                    android:strokeColor="#FF1B2230"
+                    android:strokeWidth="2">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:centerX="-3"
+                            android:centerY="-4"
+                            android:gradientRadius="16"
+                            android:type="radial">
+                            <item android:color="#FFFFFFFF" android:offset="0.0" />
+                            <item android:color="#FFAAB3C1" android:offset="1.0" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+                <path
+                    android:fillColor="#FF68738A"
+                    android:pathData="M -3.4,0 A 3.4,3.4 0 1,0 3.4,0 A 3.4,3.4 0 1,0 -3.4,0 Z" />
+                <path
+                    android:fillColor="#E6FFFFFF"
+                    android:pathData="M -4.2,-3 A 1.6,1.6 0 1,0 -1,-3 A 1.6,1.6 0 1,0 -4.2,-3 Z" />
 
-            <!-- Center screw -->
-            <path
-                android:fillColor="#DCE1E9"
-                android:pathData="M -10,0 A 10,10 0 1,0 10,0 A 10,10 0 1,0 -10,0 Z"
-                android:strokeWidth="2"
-                android:strokeColor="#1B2230" />
-            <path
-                android:fillColor="#68738A"
-                android:pathData="M -3.4,0 A 3.4,3.4 0 1,0 3.4,0 A 3.4,3.4 0 1,0 -3.4,0 Z" />
+                <!-- Glint sparks at (0, -168) -->
+                <group
+                    android:name="spark_group"
+                    android:scaleX="0"
+                    android:scaleY="0"
+                    android:translateX="0"
+                    android:translateY="-168">
+                    <path
+                        android:name="spark_main"
+                        android:fillAlpha="0"
+                        android:fillColor="#FFFFFFFF"
+                        android:pathData="M 0,-15 C 1.6,-4 4,-1.6 15,0 C 4,1.6 1.6,4 0,15 C -1.6,4 -4,1.6 -15,0 C -4,-1.6 -1.6,-4 0,-15 Z" />
+                    <group
+                        android:scaleX="0.5"
+                        android:scaleY="0.5"
+                        android:translateX="24"
+                        android:translateY="-16">
+                        <path
+                            android:name="spark_mini"
+                            android:fillAlpha="0"
+                            android:fillColor="#FFFFFFFF"
+                            android:pathData="M 0,-15 C 1.6,-4 4,-1.6 15,0 C 4,1.6 1.6,4 0,15 C -1.6,4 -4,1.6 -15,0 C -4,-1.6 -1.6,-4 0,-15 Z" />
+                    </group>
+                </group>
+
+            </group>
         </group>
+
     </group>
 </vector>

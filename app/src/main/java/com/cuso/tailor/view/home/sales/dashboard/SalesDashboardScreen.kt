@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -74,25 +75,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
-import com.cuso.tailor.ui.theme.BorderGray
-import com.cuso.tailor.ui.theme.Primary
-import com.cuso.tailor.ui.theme.TextPrimary
-import com.cuso.tailor.ui.theme.greentext
-import com.cuso.tailor.ui.theme.grey_border
-import com.cuso.tailor.ui.theme.headerBg
-import com.cuso.tailor.ui.theme.headerGrey
-import com.cuso.tailor.ui.theme.iconMuted
-import com.cuso.tailor.ui.theme.light_grey
-import com.cuso.tailor.ui.theme.mutedText
-import com.cuso.tailor.ui.theme.whiteBg
-
+import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.formatCurrency
-import com.cuso.tailor.view.composable.PageLoader
+import com.cuso.tailor.view.composable.OrderStatusMixSkeletonContent
 import com.cuso.tailor.view.composable.SalesDashboardSkeleton
 import com.cuso.tailor.view.home.formatIndianNumber
 import com.cuso.tailor.viewmodel.SalesViewModel
@@ -103,18 +92,18 @@ import kotlin.math.log10
 import kotlin.math.pow
 
 // =============================================================
-// ACCENT PALETTE (taken from the reference design)
+// ACCENT PALETTE (from Color.kt)
 // =============================================================
 
-private val Indigo = Color(0xFF4F46E5)
-private val IndigoTrack = Color(0xFFEEF0F6)
-private val Emerald = Color(0xFF10B981)
-private val Blue = Color(0xFF3B82F6)
-private val Amber = Color(0xFFF59E0B)
-private val Red = Color(0xFFEF4444)
-private val Purple = Color(0xFFA855F7)
+private val Indigo = chartIndigo
+private val IndigoTrack = light_grey
+private val Emerald = chartEmerald
+private val Blue = chartBlue
+private val Amber = chartAmber
+private val Red = redText
+private val Purple = chartViolet
 
-private val PageSubtitle = Color(0xFF94A3B8)
+private val PageSubtitle = iconMuted
 
 // =============================================================
 // UI MODELS (single adapter layer between API models and composables)
@@ -122,11 +111,11 @@ private val PageSubtitle = Color(0xFF94A3B8)
 
 private data class KpiAccent(val bg: Color, val tint: Color, val spark: Color)
 
-private val AccentBlue = KpiAccent(Color(0xFFEAF0FF), Color(0xFF4F6BED), Color(0xFF3B6FE0))
-private val AccentGreen = KpiAccent(Color(0xFFE6F8F0), Emerald, Emerald)
-private val AccentAmber = KpiAccent(Color(0xFFFFF3E0), Amber, Amber)
-private val AccentSky = KpiAccent(Color(0xFFE5F3FD), Color(0xFF0EA5E9), Color(0xFF0EA5E9))
-private val AccentRed = KpiAccent(Color(0xFFFDECEF), Red, Red)
+private val AccentBlue = KpiAccent(primary_light, chartIndigo, chartBlue)
+private val AccentGreen = KpiAccent(greenBg, Emerald, Emerald)
+private val AccentAmber = KpiAccent(yellowBg, Amber, Amber)
+private val AccentSky = KpiAccent(cyanBg, chartCyan, chartCyan)
+private val AccentRed = KpiAccent(redBg, Red, Red)
 
 private data class KpiUi(
     val icon: ImageVector,
@@ -163,6 +152,7 @@ fun SalesDashboardScreen(
     viewModel: SalesViewModel = hiltViewModel()
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     // Filter state, initialized from the current device date
     val now = remember { Calendar.getInstance() }
@@ -172,6 +162,7 @@ fun SalesDashboardScreen(
 
     // True while only the Order Status Mix card should show its skeleton (month or year changed)
     var statusOnlyReload by remember { mutableStateOf(false) }
+
     // Live API observers
     val kpiMetrics by viewModel.kpiMetrics.collectAsStateWithLifecycle()
     val chartsData by viewModel.chartsData.collectAsStateWithLifecycle()
@@ -180,6 +171,7 @@ fun SalesDashboardScreen(
     val recentOrders by viewModel.recentOrders.collectAsStateWithLifecycle()
     val recentOpportunities by viewModel.recentOpportunities.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoadingDashboard.collectAsStateWithLifecycle()
+
     // Clear the card-only flag once the fetch has finished
     LaunchedEffect(isLoading) {
         if (!isLoading) statusOnlyReload = false
@@ -189,6 +181,7 @@ fun SalesDashboardScreen(
     val globalLoading = isLoading && !statusOnlyReload
     // Order Status Mix shows its skeleton for any load
     val statusLoading = isLoading || statusOnlyReload
+
     // Refetch whenever a filter changes
     LaunchedEffect(selectedMonth, selectedYear, selectedPeriod) {
         viewModel.fetchSalesDashboardData(
@@ -323,7 +316,6 @@ fun SalesDashboardScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         if (globalLoading) {
-            // Show full-screen PageLoader during initial load and period changes
             SalesDashboardSkeleton()
         } else {
             Column(
@@ -332,7 +324,7 @@ fun SalesDashboardScreen(
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = tokens.screenPadding, vertical = tokens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(gap * 1.15f)
             ) {
                 // Top bar: title on the left, period dropdown on the right
                 DashboardTopBar(
@@ -345,44 +337,111 @@ fun SalesDashboardScreen(
                     }
                 )
 
-                // KPI grid, two cards per row
-                kpiItems.chunked(2).forEach { pair ->
+                // Adaptive KPI grid (2 cards per row on mobile, 3 cards per row on tablet)
+                val kpiColumns = if (tokens.isTablet) 3 else 2
+                kpiItems.chunked(kpiColumns).forEach { rowItems ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(gap)
                     ) {
-                        pair.forEach { item ->
+                        rowItems.forEach { item ->
                             KpiCard(item = item, isLoading = globalLoading, modifier = Modifier.weight(1f))
+                        }
+                        repeat(kpiColumns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
 
-                RevenueOrdersTrendCard(
-                    points = trendPoints,
-                    activeMonthIndex = selectedMonth - 1,
-                    year = selectedYear,
-                    isLoading = globalLoading
-                )
+                // Revenue Trend & Pipeline Health (Side-by-side on tablet, stacked on mobile)
+                if (tokens.isTablet) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 1.15f)
+                    ) {
+                        RevenueOrdersTrendCard(
+                            points = trendPoints,
+                            activeMonthIndex = selectedMonth - 1,
+                            year = selectedYear,
+                            isLoading = globalLoading,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                        PipelineHealthCard(
+                            rows = healthRows,
+                            isLoading = globalLoading,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                } else {
+                    RevenueOrdersTrendCard(
+                        points = trendPoints,
+                        activeMonthIndex = selectedMonth - 1,
+                        year = selectedYear,
+                        isLoading = globalLoading
+                    )
+                    PipelineHealthCard(rows = healthRows, isLoading = globalLoading)
+                }
 
-                PipelineHealthCard(rows = healthRows, isLoading = globalLoading)
-
-                OrderStatusMixCard(
-                    slices = statusSlices,
-                    totalOrders = totalOrders,
-                    selectedMonth = selectedMonth,
-                    selectedYear = selectedYear,
-                    onMonthChanged = {
-                        statusOnlyReload = true
-                        selectedMonth = it
-                    },
-                    onYearChanged = {
-                        statusOnlyReload = true
-                        selectedYear = it
-                    },
-                    isLoading = statusLoading
-                )
-
-                RevenueByCategoryCard(rows = categoryRows, isLoading = globalLoading)
+                // Order Status Mix & Revenue by Category (Side-by-side on tablet, stacked on mobile)
+                if (tokens.isTablet) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(gap * 1.15f)
+                    ) {
+                        OrderStatusMixCard(
+                            slices = statusSlices,
+                            totalOrders = totalOrders,
+                            selectedMonth = selectedMonth,
+                            selectedYear = selectedYear,
+                            onMonthChanged = {
+                                statusOnlyReload = true
+                                selectedMonth = it
+                            },
+                            onYearChanged = {
+                                statusOnlyReload = true
+                                selectedYear = it
+                            },
+                            isLoading = statusLoading,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                        RevenueByCategoryCard(
+                            rows = categoryRows,
+                            isLoading = globalLoading,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                } else {
+                    OrderStatusMixCard(
+                        slices = statusSlices,
+                        totalOrders = totalOrders,
+                        selectedMonth = selectedMonth,
+                        selectedYear = selectedYear,
+                        onMonthChanged = {
+                            statusOnlyReload = true
+                            selectedMonth = it
+                        },
+                        onYearChanged = {
+                            statusOnlyReload = true
+                            selectedYear = it
+                        },
+                        isLoading = statusLoading
+                    )
+                    RevenueByCategoryCard(rows = categoryRows, isLoading = globalLoading)
+                }
 
                 RecentSalesOrdersCard(rows = orderRows, isLoading = globalLoading, onViewAll = onNavigateToOrders)
 
@@ -404,9 +463,10 @@ fun SalesDashboardScreen(
 @Composable
 private fun KpiCard(item: KpiUi, isLoading: Boolean, modifier: Modifier = Modifier) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     val trendColor = if (item.trendUp) Emerald else Red
 
-    DashboardCard(modifier = modifier.fillMaxHeight(), contentPadding = 14.dp) {
+    DashboardCard(modifier = modifier.fillMaxHeight(), contentPadding = gap * 1.15f) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -415,32 +475,33 @@ private fun KpiCard(item: KpiUi, isLoading: Boolean, modifier: Modifier = Modifi
             IconBox(icon = item.icon, bg = item.accent.bg, tint = item.accent.tint)
             Sparkline(points = item.spark, color = item.accent.spark)
         }
-        Spacer(Modifier.height(14.dp))
-        Text(text = item.title, fontSize = tokens.bodySmall, color = headerGrey, maxLines = 1)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(gap * 1.15f))
+        Text(text = item.title, fontSize = tokens.bodySmall, color = headerGrey, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(gap * 0.35f))
         Text(
             text = item.value,
             fontSize = tokens.bodyLarge,
             fontWeight = FontWeight.Medium,
             color = TextPrimary,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(gap * 0.5f))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = if (item.trendUp) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
                 contentDescription = null,
                 tint = trendColor,
-                modifier = Modifier.size(12.dp)
+                modifier = Modifier.size(tokens.iconSize * 0.68f)
             )
-            Spacer(Modifier.width(2.dp))
+            Spacer(Modifier.width(gap * 0.2f))
             Text(
                 text = item.trend.trimStart('+', '-'),
                 fontSize = tokens.caption,
                 fontWeight = FontWeight.Medium,
                 color = trendColor
             )
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.width(gap * 0.45f))
             Text(text = "vs last mo", fontSize = tokens.caption, color = iconMuted, maxLines = 1)
         }
     }
@@ -448,9 +509,11 @@ private fun KpiCard(item: KpiUi, isLoading: Boolean, modifier: Modifier = Modifi
 
 @Composable
 private fun Sparkline(points: List<Float>, color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(width = 64.dp, height = 26.dp)) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    Canvas(modifier = modifier.size(width = tokens.fieldHeight * 1.6f, height = tokens.iconSize * 1.4f)) {
         if (points.size < 2) return@Canvas
-        val pad = 2.dp.toPx()
+        val pad = (gap * 0.18f).toPx()
         val innerH = size.height - pad * 2
         val min = points.minOrNull() ?: 0f
         val max = points.maxOrNull() ?: 1f
@@ -459,7 +522,7 @@ private fun Sparkline(points: List<Float>, color: Color, modifier: Modifier = Mo
         val offsets = points.mapIndexed { i, v ->
             Offset(i * step, pad + innerH * (1f - (v - min) / range))
         }
-        drawPath(smoothPath(offsets), color = color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(smoothPath(offsets), color = color, style = Stroke((gap * 0.18f).toPx(), cap = StrokeCap.Round))
     }
 }
 
@@ -472,9 +535,11 @@ private fun RevenueOrdersTrendCard(
     points: List<TrendUi>,
     activeMonthIndex: Int,
     year: Int,
-    isLoading: Boolean
+    isLoading: Boolean,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
 
     val maxRevenue = points.maxOfOrNull { it.revenue }?.coerceAtLeast(1.0) ?: 1.0
     val maxOrders = points.maxOfOrNull { it.orders }?.coerceAtLeast(1f) ?: 1f
@@ -494,7 +559,7 @@ private fun RevenueOrdersTrendCard(
     val activeIdx = points.indexOfFirst { it.label.startsWith(activeName ?: "#", ignoreCase = true) }
     val yy = (year % 100).toString().padStart(2, '0')
 
-    DashboardCard {
+    DashboardCard(modifier = modifier) {
         CardHeader(
             title = "Revenue & Orders Trend",
             trailing = {
@@ -506,15 +571,15 @@ private fun RevenueOrdersTrendCard(
             }
         )
         SectionDivider()
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(tokens.screenPadding), verticalAlignment = Alignment.CenterVertically) {
             LegendDot(color = Indigo, label = "Revenue (${formatCurrency()} $unit)")
             LegendDot(color = Emerald, label = "Orders")
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(tokens.screenPadding))
 
-        Row(modifier = Modifier.fillMaxWidth().height(190.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(tokens.cardHeight * 1.9f)) {
             Column(
-                modifier = Modifier.width(40.dp).fillMaxHeight(),
+                modifier = Modifier.width(tokens.fieldHeight).fillMaxHeight(),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 axisLabels.forEach { Text(text = it, fontSize = tokens.label, color = iconMuted) }
@@ -535,19 +600,21 @@ private fun RevenueOrdersTrendCard(
                 val ordersOffsets = toOffsets(ordersNorm)
                 val revenueOffsets = toOffsets(revenueNorm)
                 if (n > 1) {
-                    drawPath(smoothPath(ordersOffsets), Emerald, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-                    drawPath(smoothPath(revenueOffsets), Indigo, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(smoothPath(ordersOffsets), Emerald, style = Stroke((gap * 0.25f).toPx(), cap = StrokeCap.Round))
+                    drawPath(smoothPath(revenueOffsets), Indigo, style = Stroke((gap * 0.25f).toPx(), cap = StrokeCap.Round))
                 }
                 if (activeIdx in 0 until n) {
-                    drawCircle(Color.White, 6.dp.toPx(), ordersOffsets[activeIdx])
-                    drawCircle(Emerald, 4.dp.toPx(), ordersOffsets[activeIdx])
-                    drawCircle(Color.White, 6.dp.toPx(), revenueOffsets[activeIdx])
-                    drawCircle(Indigo, 4.dp.toPx(), revenueOffsets[activeIdx])
+                    val outerPx = (gap * 0.5f).toPx()
+                    val innerPx = (gap * 0.35f).toPx()
+                    drawCircle(whiteBg, outerPx, ordersOffsets[activeIdx])
+                    drawCircle(Emerald, innerPx, ordersOffsets[activeIdx])
+                    drawCircle(whiteBg, outerPx, revenueOffsets[activeIdx])
+                    drawCircle(Indigo, innerPx, revenueOffsets[activeIdx])
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth().padding(start = 40.dp)) {
+        Spacer(Modifier.height(gap * 0.7f))
+        Row(modifier = Modifier.fillMaxWidth().padding(start = tokens.fieldHeight)) {
             points.forEachIndexed { i, p ->
                 val text = if (i == 0 || i == activeIdx) "${p.label} '$yy" else p.label
                 Text(
@@ -568,21 +635,26 @@ private fun RevenueOrdersTrendCard(
 // =============================================================
 
 @Composable
-private fun PipelineHealthCard(rows: List<HealthUi>, isLoading: Boolean) {
+private fun PipelineHealthCard(
+    rows: List<HealthUi>,
+    isLoading: Boolean,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
-    DashboardCard {
+    val gap = tokens.extraPadding
+    DashboardCard(modifier = modifier) {
         CardHeader(
             title = "Pipeline & Target Health",
-            trailing = { Text(text = "STATUS", fontSize = tokens.label, color = iconMuted, letterSpacing = 0.6.sp) }
+            trailing = { Text(text = "STATUS", fontSize = tokens.label, color = iconMuted) }
         )
         SectionDivider()
         if (rows.isEmpty()) {
             EmptyText("No pipeline data available")
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 1.15f)) {
                 rows.forEach { row ->
                     val status = healthStatus(row.percent)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(gap * 0.65f)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -600,13 +672,13 @@ private fun PipelineHealthCard(rows: List<HealthUi>, isLoading: Boolean) {
                             Text(
                                 text = "${row.percent.toInt()}%",
                                 fontSize = tokens.bodySmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
                             )
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(gap * 0.85f))
                             StatusPill(text = status)
                         }
-                        ProgressBar(progress = row.percent / 100f, color = Indigo, height = 8.dp)
+                        ProgressBar(progress = row.percent / 100f, color = Indigo, height = gap * 0.65f)
                     }
                 }
             }
@@ -626,12 +698,14 @@ private fun OrderStatusMixCard(
     selectedYear: Int,
     onMonthChanged: (Int) -> Unit,
     onYearChanged: (Int) -> Unit,
-    isLoading: Boolean
+    isLoading: Boolean,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
-    DashboardCard {
+    val gap = tokens.extraPadding
+    DashboardCard(modifier = modifier) {
         CardHeader(title = "Order Status Mix")
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(gap))
         // Reusable month and year picker, aligned to the right side of the card
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             MonthYearPicker(
@@ -643,31 +717,29 @@ private fun OrderStatusMixCard(
         }
         SectionDivider()
         if (isLoading) {
-            // Show PageLoader inside the card when month or year filter changes
-            PageLoader(
-                label = "Loading order status",
-                messages = listOf("Fetching status mix", "Updating chart", "Almost done"),
-                size = 96.dp,
-                fullScreen = false
-            )
+            OrderStatusMixSkeletonContent()
         } else {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                DonutChart(segments = slices.map { DonutSegment(it.amount, it.color) }) {
+                DonutChart(
+                    segments = slices.map { DonutSegment(it.amount, it.color) },
+                    diameter = tokens.cardHeight * 1.45f,
+                    strokeWidth = gap * 1.85f
+                ) {
                     Text(
                         text = formatIndianNumber(totalOrders.toLong()),
                         fontSize = tokens.bodyLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = TextPrimary
                     )
                     Text(text = "TOTAL ORDERS", fontSize = tokens.label, color = iconMuted)
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.height(tokens.cardPadding))
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                 slices.forEach { slice ->
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(slice.color))
-                        Spacer(Modifier.width(12.dp))
+                        Box(modifier = Modifier.size(gap * 0.85f).clip(CircleShape).background(slice.color))
+                        Spacer(Modifier.width(gap))
                         Text(
                             text = slice.label,
                             fontSize = tokens.bodySmall,
@@ -677,13 +749,13 @@ private fun OrderStatusMixCard(
                             modifier = Modifier.weight(1f)
                         )
                         Text(text = slice.valueText, fontSize = tokens.bodySmall, color = TextPrimary)
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(gap))
                         Text(
                             text = slice.percentText,
                             fontSize = tokens.caption,
                             color = iconMuted,
                             textAlign = TextAlign.End,
-                            modifier = Modifier.width(52.dp)
+                            modifier = Modifier.width(tokens.fieldHeight * 1.3f)
                         )
                     }
                 }
@@ -695,8 +767,8 @@ private fun OrderStatusMixCard(
 @Composable
 private fun DonutChart(
     segments: List<DonutSegment>,
-    diameter: Dp = 150.dp,
-    strokeWidth: Dp = 22.dp,
+    diameter: Dp = LocalAppTokens.current.cardHeight * 1.45f,
+    strokeWidth: Dp = LocalAppTokens.current.extraPadding * 1.85f,
     center: @Composable ColumnScope.() -> Unit
 ) {
     val progress = remember(segments) { Animatable(0f) }
@@ -760,9 +832,14 @@ private fun DonutChart(
 // =============================================================
 
 @Composable
-private fun RevenueByCategoryCard(rows: List<CategoryUi>, isLoading: Boolean) {
+private fun RevenueByCategoryCard(
+    rows: List<CategoryUi>,
+    isLoading: Boolean,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalAppTokens.current
-    DashboardCard {
+    val gap = tokens.extraPadding
+    DashboardCard(modifier = modifier) {
         CardHeader(
             title = "Revenue by Sales Category",
             trailing = {
@@ -777,9 +854,9 @@ private fun RevenueByCategoryCard(rows: List<CategoryUi>, isLoading: Boolean) {
         if (rows.isEmpty()) {
             EmptyText("No revenue data available")
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 1.15f)) {
                 rows.forEach { row ->
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -796,7 +873,7 @@ private fun RevenueByCategoryCard(rows: List<CategoryUi>, isLoading: Boolean) {
                             Text(text = row.valueText, fontSize = tokens.bodySmall, color = TextPrimary)
                             Text(text = "(${formatPercent(row.percent)}%)", fontSize = tokens.caption, color = iconMuted)
                         }
-                        ProgressBar(progress = row.percent / 100f, color = Indigo, height = 6.dp)
+                        ProgressBar(progress = row.percent / 100f, color = Indigo, height = gap * 0.5f)
                     }
                 }
             }
@@ -812,11 +889,11 @@ private fun RevenueByCategoryCard(rows: List<CategoryUi>, isLoading: Boolean) {
 private fun RecentSalesOrdersCard(rows: List<OrderRowUi>, isLoading: Boolean, onViewAll: () -> Unit) {
     val tokens = LocalAppTokens.current
     val columns = listOf(
-        TableColumn("ORDER ID", 140.dp),
-        TableColumn("CUSTOMER", 170.dp),
-        TableColumn("OWNER", 100.dp),
-        TableColumn("STATUS", 130.dp),
-        TableColumn("AMOUNT", 120.dp, alignEnd = true)
+        TableColumn("ORDER ID", tokens.fieldHeight * 3.5f),
+        TableColumn("CUSTOMER", tokens.fieldHeight * 4.25f),
+        TableColumn("OWNER", tokens.fieldHeight * 2.5f),
+        TableColumn("STATUS", tokens.fieldHeight * 3.25f),
+        TableColumn("AMOUNT", tokens.fieldHeight * 3f, alignEnd = true)
     )
     TableCard(
         title = "Recent Sales Orders",
@@ -833,7 +910,7 @@ private fun RecentSalesOrdersCard(rows: List<OrderRowUi>, isLoading: Boolean, on
                     Text(
                         text = "${formatCurrency()}${formatIndianNumber(row.amount)}",
                         fontSize = tokens.bodySmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = TextPrimary,
                         maxLines = 1
                     )
@@ -856,10 +933,10 @@ private fun TopPerformersCard(
 ) {
     val tokens = LocalAppTokens.current
     val columns = listOf(
-        TableColumn("LEAD / CUSTOMER", 190.dp),
-        TableColumn("STAGE", 130.dp),
-        TableColumn("PRIORITY", 100.dp),
-        TableColumn("ACTION", 130.dp, alignEnd = true)
+        TableColumn("LEAD / CUSTOMER", tokens.fieldHeight * 4.75f),
+        TableColumn("STAGE", tokens.fieldHeight * 3.25f),
+        TableColumn("PRIORITY", tokens.fieldHeight * 2.5f),
+        TableColumn("ACTION", tokens.fieldHeight * 3.25f, alignEnd = true)
     )
     TableCard(
         title = "Top Performers & Follow-ups",
@@ -880,13 +957,14 @@ private fun TopPerformersCard(
 @Composable
 private fun FollowUpButton(onClick: () -> Unit) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .border(1.dp, Color(0xFFC7CCF5), RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.65f))
+            .border(1.dp, disabled, RoundedCornerShape(tokens.cardCornerRadius * 0.65f))
             .background(whiteBg)
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .padding(horizontal = gap * 1.15f, vertical = gap * 0.6f)
     ) {
         Text(text = "Follow Up", fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = Indigo, maxLines = 1)
     }
@@ -906,7 +984,7 @@ private fun TableCard(
 ) {
     val tokens = LocalAppTokens.current
     DashboardCard(contentPadding = 0.dp) {
-        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+        Column(modifier = Modifier.padding(start = tokens.screenPadding, end = tokens.screenPadding, top = tokens.screenPadding)) {
             CardHeader(
                 title = title,
                 trailing = {
@@ -922,7 +1000,7 @@ private fun TableCard(
             SectionDivider()
         }
         when {
-            rows.isEmpty() -> Box(modifier = Modifier.padding(16.dp)) { EmptyText("No records found") }
+            rows.isEmpty() -> Box(modifier = Modifier.padding(tokens.screenPadding)) { EmptyText("No records found") }
             else -> DashboardTable(columns = columns, rows = rows)
         }
     }
@@ -931,42 +1009,56 @@ private fun TableCard(
 @Composable
 private fun DashboardTable(columns: List<TableColumn>, rows: List<List<@Composable () -> Unit>>) {
     val tokens = LocalAppTokens.current
-    val totalWidth = columns.fold(0.dp) { acc, c -> acc + c.width }
+    val gap = tokens.extraPadding
+    val minTotalWidth = columns.fold(0.dp) { acc, c -> acc + c.width }
 
-    Column(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-        Row(
-            modifier = Modifier.width(totalWidth).background(headerBg),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            columns.forEach { col ->
-                Box(
-                    modifier = Modifier.width(col.width).padding(horizontal = 14.dp, vertical = 12.dp),
-                    contentAlignment = if (col.alignEnd) Alignment.CenterEnd else Alignment.CenterStart
-                ) {
-                    Text(
-                        text = col.header,
-                        fontSize = tokens.label,
-                        fontWeight = FontWeight.Medium,
-                        color = iconMuted,
-                        letterSpacing = 0.6.sp,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-        HorizontalDivider(modifier = Modifier.width(totalWidth), color = grey_border)
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val totalWidth = if (maxWidth > minTotalWidth) maxWidth else minTotalWidth
+        val scale = if (minTotalWidth > 0.dp) totalWidth / minTotalWidth else 1f
 
-        rows.forEachIndexed { index, rowCells ->
-            Row(modifier = Modifier.width(totalWidth), verticalAlignment = Alignment.CenterVertically) {
-                rowCells.forEachIndexed { i, cell ->
+        Column(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            Row(
+                modifier = Modifier
+                    .width(totalWidth)
+                    .background(headerBg),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                columns.forEach { col ->
                     Box(
-                        modifier = Modifier.width(columns[i].width).padding(horizontal = 14.dp, vertical = 14.dp),
-                        contentAlignment = if (columns[i].alignEnd) Alignment.CenterEnd else Alignment.CenterStart
-                    ) { cell() }
+                        modifier = Modifier
+                            .width(col.width * scale)
+                            .padding(horizontal = gap * 1.15f, vertical = gap),
+                        contentAlignment = if (col.alignEnd) Alignment.CenterEnd else Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = col.header,
+                            fontSize = tokens.label,
+                            fontWeight = FontWeight.Medium,
+                            color = iconMuted,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
-            if (index < rows.lastIndex) {
-                HorizontalDivider(modifier = Modifier.width(totalWidth), color = grey_border)
+            HorizontalDivider(modifier = Modifier.width(totalWidth), color = grey_border)
+
+            rows.forEachIndexed { index, rowCells ->
+                Row(
+                    modifier = Modifier.width(totalWidth),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    rowCells.forEachIndexed { i, cell ->
+                        Box(
+                            modifier = Modifier
+                                .width(columns[i].width * scale)
+                                .padding(horizontal = gap * 1.15f, vertical = gap * 1.15f),
+                            contentAlignment = if (columns[i].alignEnd) Alignment.CenterEnd else Alignment.CenterStart
+                        ) { cell() }
+                    }
+                }
+                if (index < rows.lastIndex) {
+                    HorizontalDivider(modifier = Modifier.width(totalWidth), color = grey_border)
+                }
             }
         }
     }
@@ -979,14 +1071,14 @@ private fun DashboardTable(columns: List<TableColumn>, rows: List<List<@Composab
 @Composable
 private fun DashboardCard(
     modifier: Modifier = Modifier,
-    contentPadding: Dp = 16.dp,
+    contentPadding: Dp = LocalAppTokens.current.screenPadding,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val tokens = LocalAppTokens.current
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
-        color = whiteBg,
+        color = whiteBg
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -995,6 +1087,7 @@ private fun DashboardCard(
 @Composable
 private fun CardHeader(title: String, trailing: (@Composable () -> Unit)? = null) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1010,11 +1103,11 @@ private fun CardHeader(title: String, trailing: (@Composable () -> Unit)? = null
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            Spacer(Modifier.width(8.dp))
-            Icon(Icons.Outlined.Info, contentDescription = null, tint = iconMuted, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(gap * 0.7f))
+            Icon(Icons.Outlined.Info, contentDescription = null, tint = iconMuted, modifier = Modifier.size(tokens.iconSize * 0.85f))
         }
         if (trailing != null) {
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(gap * 0.7f))
             trailing()
         }
     }
@@ -1022,25 +1115,31 @@ private fun CardHeader(title: String, trailing: (@Composable () -> Unit)? = null
 
 @Composable
 private fun SectionDivider() {
-    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = grey_border)
+    val gap = LocalAppTokens.current.extraPadding
+    HorizontalDivider(modifier = Modifier.padding(vertical = gap), color = grey_border)
 }
 
 @Composable
-private fun IconBox(icon: ImageVector, bg: Color, tint: Color, boxSize: Dp = 36.dp) {
+private fun IconBox(icon: ImageVector, bg: Color, tint: Color, boxSize: Dp = LocalAppTokens.current.iconSize * 2f) {
+    val tokens = LocalAppTokens.current
     Box(
-        modifier = Modifier.size(boxSize).clip(RoundedCornerShape(10.dp)).background(bg),
+        modifier = Modifier
+            .size(boxSize)
+            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.65f))
+            .background(bg),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(tokens.iconSize))
     }
 }
 
 @Composable
 private fun LegendDot(color: Color, label: String) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(6.dp))
+        Box(modifier = Modifier.size(gap * 0.85f).clip(CircleShape).background(color))
+        Spacer(Modifier.width(gap * 0.5f))
         Text(text = label, fontSize = tokens.caption, color = headerGrey)
     }
 }
@@ -1049,7 +1148,10 @@ private fun LegendDot(color: Color, label: String) {
 private fun ProgressBar(progress: Float, color: Color, height: Dp) {
     LinearProgressIndicator(
         progress = { progress.coerceIn(0f, 1f) },
-        modifier = Modifier.fillMaxWidth().height(height).clip(CircleShape),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(CircleShape),
         color = color,
         trackColor = IndigoTrack,
         strokeCap = StrokeCap.Round,
@@ -1061,13 +1163,14 @@ private fun ProgressBar(progress: Float, color: Color, height: Dp) {
 @Composable
 private fun StatusPill(text: String) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     val style = chipStyleFor(text)
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(tokens.cardCornerRadius))
             .background(style.bg)
-            .border(1.dp, style.border, RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 3.dp)
+            .border(1.dp, style.border, RoundedCornerShape(tokens.cardCornerRadius))
+            .padding(horizontal = gap * 0.85f, vertical = gap * 0.25f)
     ) {
         Text(text = text, fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = style.fg, maxLines = 1)
     }
@@ -1076,7 +1179,8 @@ private fun StatusPill(text: String) {
 @Composable
 private fun EmptyText(text: String) {
     val tokens = LocalAppTokens.current
-    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+    val gap = tokens.extraPadding
+    Box(modifier = Modifier.fillMaxWidth().padding(vertical = gap * 1.6f), contentAlignment = Alignment.Center) {
         Text(text = text, fontSize = tokens.bodySmall, color = iconMuted)
     }
 }
@@ -1088,21 +1192,22 @@ private fun DateRangeSelector(
     onSelected: (String) -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.9f))
                 .background(whiteBg)
-                .border(1.dp, BorderGray, RoundedCornerShape(14.dp))
+                .border(1.dp, BorderGray, RoundedCornerShape(tokens.cardCornerRadius * 0.9f))
                 .clickable { expanded = true }
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = gap * 1.15f, vertical = gap * 1.15f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = mutedText, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
+            Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = mutedText, modifier = Modifier.size(tokens.iconSize))
+            Spacer(Modifier.width(gap * 0.85f))
             Text(
                 text = label,
                 fontSize = tokens.bodySmall,
@@ -1110,7 +1215,7 @@ private fun DateRangeSelector(
                 color = TextPrimary,
                 modifier = Modifier.weight(1f)
             )
-            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = mutedText, modifier = Modifier.size(20.dp))
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 1.1f))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.background(whiteBg)) {
             options.forEach { (text, value) ->
@@ -1133,20 +1238,21 @@ private fun <T> PillDropdown(
     onSelected: (T) -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     var expanded by remember { mutableStateOf(false) }
 
     Box {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
                 .background(light_grey)
-                .border(1.dp, BorderGray, RoundedCornerShape(8.dp))
+                .border(1.dp, BorderGray, RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
                 .clickable { expanded = true }
-                .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = gap, end = gap * 0.5f, top = gap * 0.5f, bottom = gap * 0.5f),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(text = selectedText, fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = headerGrey, maxLines = 1)
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = mutedText, modifier = Modifier.size(16.dp))
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.9f))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.background(whiteBg)) {
             options.forEach { (text, value) ->
@@ -1161,26 +1267,6 @@ private fun <T> PillDropdown(
         }
     }
 }
-
-//@Composable
-//private fun Modifier.shimmerSkeleton(): Modifier {
-//    val transition = rememberInfiniteTransition(label = "shimmer")
-//    val translate by transition.animateFloat(
-//        initialValue = 0f,
-//        targetValue = 1000f,
-//        animationSpec = infiniteRepeatable(
-//            animation = tween(durationMillis = 1100, easing = LinearEasing),
-//            repeatMode = RepeatMode.Restart
-//        ),
-//        label = "shimmer"
-//    )
-//    val brush = Brush.linearGradient(
-//        colors = listOf(Color(0xFFF1F5F9), Color(0xFFE2E8F0), Color(0xFFF1F5F9)),
-//        start = Offset(translate - 400f, translate - 400f),
-//        end = Offset(translate, translate)
-//    )
-//    return this.clip(RoundedCornerShape(8.dp)).background(brush)
-//}
 
 // =============================================================
 // HELPERS
@@ -1218,69 +1304,52 @@ private fun smoothPath(points: List<Offset>): Path {
     return path
 }
 
-// Colors for status, priority and health chips
-// Colors for status, priority and health chips matching the reference design
+// Colors for status, priority and health chips using Color.kt
 private fun chipStyleFor(raw: String): ChipStyle {
-    // Green / Teal badge (Ready for Delivery, Delivered, Completed)
     val green = ChipStyle(
-        bg = Color(0xFFECFDF5),
-        border = Color(0xFFA7F3D0),
-        fg = Color(0xFF059669)
+        bg = greenBg,
+        border = complete_button_bg,
+        fg = greentext
     )
 
-    // Indigo / Blue badge (In Production, Processing, In Progress)
     val indigo = ChipStyle(
-        bg = Color(0xFFEEF2FF),
-        border = Color(0xFFC7D2FE),
-        fg = Color(0xFF4F46E5)
+        bg = primary_light,
+        border = disabled,
+        fg = Primary
     )
 
-    // Amber / Orange badge (Pending, Pending Approval, Draft, Medium)
     val amber = ChipStyle(
-        bg = Color(0xFFFFFBEB),
-        border = Color(0xFFFDE68A),
-        fg = Color(0xFFD97706)
+        bg = yellowBg,
+        border = orangeBg,
+        fg = yellowText
     )
 
-    // Red badge (Cancelled, Rejected, High)
     val red = ChipStyle(
-        bg = Color(0xFFFEF2F2),
-        border = Color(0xFFFECACA),
-        fg = Color(0xFFDC2626)
+        bg = redBg,
+        border = chartRose,
+        fg = redText
     )
 
-    // Purple badge (Returned, Refunded)
     val purple = ChipStyle(
-        bg = Color(0xFFF5F3FF),
-        border = Color(0xFFDDD6FE),
-        fg = Color(0xFF7C3AED)
+        bg = purpleBg,
+        border = chartViolet,
+        fg = purpleText
     )
 
-    // Default neutral gray badge
     val grey = ChipStyle(
-        bg = Color(0xFFF8FAFC),
-        border = Color(0xFFE2E8F0),
-        fg = Color(0xFF64748B)
+        bg = badgeGrey,
+        border = sectionBorder,
+        fg = headerGrey
     )
 
     val clean = raw.trim().lowercase().replace("_", " ")
 
     return when {
-        // Ready / Delivered / Completed -> Green
         clean.contains("ready") || clean.contains("deliver") || clean.contains("completed") || clean.contains("won") || clean.contains("accepted") -> green
-
-        // In Production / In Progress / Confirmed -> Indigo
         clean.contains("production") || clean.contains("progress") || clean.contains("processing") || clean.contains("confirmed") -> indigo
-
-        // Pending / Approval / Medium priority -> Amber
         clean.contains("pending") || clean.contains("approval") || clean.contains("draft") || clean.contains("medium") || clean.contains("attention") -> amber
-
-        // Cancelled / High priority / Rejected -> Red
         clean.contains("cancel") || clean.contains("reject") || clean.contains("lost") || clean.contains("high") -> red
-
-        // Returned -> Purple
         clean.contains("return") -> purple
-
         else -> grey
     }
 }
@@ -1355,7 +1424,7 @@ private fun periodRangeLabel(period: String, month: Int, year: Int): String {
     }
 }
 
-// Top bar: bold title on the left, period dropdown on the right
+// Top bar: title on the left, period dropdown on the right
 @Composable
 private fun DashboardTopBar(
     title: String,
@@ -1364,8 +1433,9 @@ private fun DashboardTopBar(
     onSelected: (String) -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     var expanded by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f)
     val selectedText = options.firstOrNull { it.second == selectedValue }?.first
         ?: options.first().first
 
@@ -1376,25 +1446,25 @@ private fun DashboardTopBar(
     ) {
         Text(
             text = title,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = tokens.h1,
+            fontWeight = FontWeight.SemiBold,
             color = TextPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(gap))
 
         Box {
             // Trigger: gray pill, gets a light blue border while the menu is open
             Row(
                 modifier = Modifier
-                    .width(140.dp)
+                    .width(tokens.fieldHeight * 3.5f)
                     .clip(shape)
                     .background(light_grey)
-                    .border(1.dp, if (expanded) Color(0xFFBFD6F6) else Color.Transparent, shape)
+                    .border(1.dp, if (expanded) light_blue_border else Color.Transparent, shape)
                     .clickable { expanded = true }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = gap * 1.15f, vertical = gap * 0.85f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -1409,7 +1479,7 @@ private fun DashboardTopBar(
                     imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
                     tint = mutedText,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(tokens.iconSize)
                 )
             }
 
@@ -1417,16 +1487,15 @@ private fun DashboardTopBar(
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                // Limit the menu to 200dp so the remaining months are reached by scrolling
                 modifier = Modifier
                     .background(whiteBg)
-                    .heightIn(max = 200.dp)
+                    .heightIn(max = tokens.cardHeight * 2f)
             ) {
                 options.forEach { (label, value) ->
                     val isSelected = value == selectedValue
                     DropdownMenuItem(
                         text = { Text(text = label, fontSize = tokens.bodyMedium, color = TextPrimary) },
-                        modifier = Modifier.background(if (isSelected) Color(0xFFEAF2FF) else Color.Transparent),
+                        modifier = Modifier.background(if (isSelected) primary_light else Color.Transparent),
                         onClick = {
                             onSelected(value)
                             expanded = false
@@ -1438,7 +1507,7 @@ private fun DashboardTopBar(
     }
 }
 
-// Reusable month and year picker. Use it in any card that needs a month and year filter.
+// Reusable month and year picker
 @Composable
 private fun MonthYearPicker(
     selectedMonth: Int,
@@ -1448,17 +1517,18 @@ private fun MonthYearPicker(
     modifier: Modifier = Modifier,
     years: List<Int> = defaultYearOptions()
 ) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     val monthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-    // Make sure the currently selected year is always part of the list
     val yearList = (years + selectedYear).distinct().sorted()
 
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(gap * 0.7f)) {
         PickerPill(
             selectedText = monthNames.getOrElse(selectedMonth - 1) { "Jan" },
             selectedValue = selectedMonth,
             options = monthNames.mapIndexed { index, name -> name to (index + 1) },
             onSelected = onMonthChanged,
-            modifier = Modifier.width(92.dp)
+            modifier = Modifier.width(tokens.fieldHeight * 2.3f)
         )
         PickerPill(
             selectedText = selectedYear.toString(),
@@ -1466,7 +1536,7 @@ private fun MonthYearPicker(
             options = yearList.map { it.toString() to it },
             onSelected = onYearChanged,
             leadingIcon = Icons.Outlined.CalendarToday,
-            modifier = Modifier.width(112.dp)
+            modifier = Modifier.width(tokens.fieldHeight * 2.8f)
         )
     }
 }
@@ -1482,26 +1552,27 @@ private fun <T> PickerPill(
     leadingIcon: ImageVector? = null
 ) {
     val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
                 .background(light_grey)
                 .clickable { expanded = true }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = gap, vertical = gap * 0.85f),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (leadingIcon != null) {
-                Icon(leadingIcon, contentDescription = null, tint = mutedText, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
+                Icon(leadingIcon, contentDescription = null, tint = mutedText, modifier = Modifier.size(tokens.iconSize * 0.85f))
+                Spacer(Modifier.width(gap * 0.5f))
             }
             Text(
                 text = selectedText,
                 fontSize = tokens.bodySmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = TextPrimary,
                 maxLines = 1,
                 modifier = Modifier.weight(1f)
@@ -1510,7 +1581,7 @@ private fun <T> PickerPill(
                 imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 contentDescription = null,
                 tint = mutedText,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(tokens.iconSize)
             )
         }
 
@@ -1523,7 +1594,7 @@ private fun <T> PickerPill(
                 val isSelected = value == selectedValue
                 DropdownMenuItem(
                     text = { Text(text = label, fontSize = tokens.bodySmall, color = TextPrimary) },
-                    modifier = Modifier.background(if (isSelected) Color(0xFFEAF2FF) else Color.Transparent),
+                    modifier = Modifier.background(if (isSelected) primary_light else Color.Transparent),
                     onClick = {
                         onSelected(value)
                         expanded = false

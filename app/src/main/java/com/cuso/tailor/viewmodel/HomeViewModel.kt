@@ -83,9 +83,10 @@ class HomeViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    init {
-        fetchAllHomeDashboardData()
-    }
+    // Commented out to avoid duplicate initial API calls; HomeDashboardScreen triggers this via LaunchedEffect
+    // init {
+    //     fetchAllHomeDashboardData()
+    // }
 
     fun fetchAllHomeDashboardData(
         branchId: String? = null,

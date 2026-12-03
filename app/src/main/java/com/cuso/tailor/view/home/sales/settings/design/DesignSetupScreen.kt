@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -141,18 +142,6 @@ fun DesignSetupScreen(
                     onClose = onClose
                 )
 
-                HorizontalDivider(color = title_border)
-//                Row(
-//                    Modifier.fillMaxWidth()
-//                        .padding(horizontal =tokens.screenPadding)
-//                ) {
-//                    Text(
-//                        "Manage reusable garment designs and define where each design can be used.",
-//                        fontSize = tokens.bodySmall,
-//                        color = title_color
-//                    )
-//                }
-//                HorizontalDivider(color = title_border)
                 // Search Bar
                 SearchFilterBar(
                     query = searchQuery,
@@ -163,8 +152,6 @@ fun DesignSetupScreen(
                     textSecondaryColor = TextSecondary,
                     onFilterClick = { }
                 )
-
-                Spacer(Modifier.height(8.dp))
 
                 when {
                     isLoadingDesigns && designs.isEmpty() -> {
@@ -196,28 +183,47 @@ fun DesignSetupScreen(
                     }
 
                     else -> {
+                        val designRows = designs.chunked(2)
                         LazyColumn(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .padding(horizontal = tokens.screenPadding),
                             contentPadding = PaddingValues(top = 8.dp, bottom = 100.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
                         ) {
-                            items(designs, key = { it.id }) { design ->
-                                DesignCardItem(
-                                    design = design,
-                                    onEdit = {
-                                        designToEdit = design
-                                        viewModel.fetchDesignById(design.id)
-                                    },
-                                    onDelete = {
-                                        designToDelete = design
-                                    },
-                                    onToggleStatus = {
-                                        viewModel.changeDesignStatus(design.id, design.status)
+                            items(
+                                items = designRows,
+                                key = { row -> row.first().id }
+                            ) { rowDesigns ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Max),
+                                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                                ) {
+                                    rowDesigns.forEach { design ->
+                                        DesignCardItem(
+                                            design = design,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight(),
+                                            onEdit = {
+                                                designToEdit = design
+                                                viewModel.fetchDesignById(design.id)
+                                            },
+                                            onDelete = {
+                                                designToDelete = design
+                                            },
+                                            onToggleStatus = {
+                                                viewModel.changeDesignStatus(design.id, design.status)
+                                            }
+                                        )
                                     }
-                                )
+                                    if (rowDesigns.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
                             }
                         }
                     }
@@ -251,6 +257,7 @@ fun DesignSetupScreen(
 @Composable
 private fun DesignCardItem(
     design: DesignItem,
+    modifier: Modifier = Modifier,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onToggleStatus: () -> Unit
@@ -260,19 +267,21 @@ private fun DesignCardItem(
 
     val isActive = design.status.equals("Active", ignoreCase = true)
     val displayType = design.designType.replace("_", " ")
+    val previewHeight = if (tokens.isTablet) tokens.cardHeight * 1.15f else tokens.cardHeight * 1.2f
+    val circleSize = if (tokens.isTablet) tokens.imageDp * 1.25f else tokens.imageDp * 1.2f
 
     Card(
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
         border = BorderStroke(1.dp, sectionBorder),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxSize()) {
             // Upper Box: Circular Preview Container with More Options
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(130.dp)
+                    .height(previewHeight)
                     .background(cardBgLight),
                 contentAlignment = Alignment.Center
             ) {
@@ -280,7 +289,7 @@ private fun DesignCardItem(
                     // Circular cropped preview for image
                     Box(
                         modifier = Modifier
-                            .size(90.dp)
+                            .size(circleSize)
                             .clip(CircleShape)
                             .border(1.dp, grey_border, CircleShape)
                             .background(whiteBg),
@@ -297,7 +306,7 @@ private fun DesignCardItem(
                     // Circular container for fallback icon
                     Box(
                         modifier = Modifier
-                            .size(90.dp)
+                            .size(circleSize)
                             .clip(CircleShape)
                             .border(1.dp, grey_border, CircleShape)
                             .background(whiteBg),
@@ -307,29 +316,31 @@ private fun DesignCardItem(
                             painter = painterResource(id = R.drawable.ic_shirts),
                             contentDescription = design.name,
                             tint = TextSecondary,
-                            modifier = Modifier.size(46.dp)
+                            modifier = Modifier.size(circleSize * 0.5f)
                         )
                     }
                 }
+
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 8.dp),
+                        .padding(top = 8.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     // 1. Status Badge
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .background(if (isActive) greenBg else redBg)
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = if (isActive) "Active" else "Inactive",
-                            fontSize = tokens.caption,
+                            fontSize = tokens.label,
                             color = if (isActive) greentext else redText,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
                         )
                     }
 
@@ -337,7 +348,7 @@ private fun DesignCardItem(
                     Box {
                         IconButton(
                             onClick = { menuExpanded = true },
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(26.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
@@ -403,14 +414,16 @@ private fun DesignCardItem(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(tokens.screenPadding),
+                    .padding(tokens.extraPadding),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = design.name,
                     fontSize = tokens.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    color = TextPrimary
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Row(
@@ -428,11 +441,11 @@ private fun DesignCardItem(
                             text = displayType,
                             fontSize = tokens.caption,
                             color = textSubdued,
-                            fontWeight = FontWeight.Normal
+                            fontWeight = FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-
-
                 }
 
                 // Applicable Garments Summary Text
@@ -446,7 +459,9 @@ private fun DesignCardItem(
                 Text(
                     text = summaryText,
                     fontSize = tokens.caption,
-                    color = headerGrey
+                    color = headerGrey,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

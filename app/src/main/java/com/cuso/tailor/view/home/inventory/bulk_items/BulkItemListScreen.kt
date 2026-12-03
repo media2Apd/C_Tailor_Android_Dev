@@ -109,7 +109,7 @@ fun BulkListScreen(
                 Surface(modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         TitleBar(title = "All Bulk", onClose = onClose)
-                        Box(modifier = Modifier.fillMaxWidth().padding(bottom = tokens.extraPadding * 0.4f)) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
                             SearchFilterBar(
                                 query = searchQuery,
                                 onQueryChange = { searchQuery = it },
@@ -118,7 +118,6 @@ fun BulkListScreen(
                                 onFilterClick = { filterDrawerState.open() }
                             )
                         }
-                        HorizontalDivider(color = dividerColor, thickness = 1.dp)
                     }
                 }
             }

@@ -1583,6 +1583,8 @@ private fun HomeAndSettingsRouter(
             onConfigureSalesPricing = { onSafeNavigate("sales_garment_pricing_setup") },
             onConfigureMarketing = { onShowComingSoon("Marketing Settings Coming Soon") },
             onConfigureFinance = { onSafeNavigate("finance_chart_of_accounts") },
+            onNavigateGstSettings = { onSafeNavigate("finance_gst_settings") },
+            onNavigateTaxRates = { onSafeNavigate("finance_tax_rates") },
             onConfigureInventory = { onSafeNavigate("inventory_location_structure") },
             onNavigateWarehouse = { onSafeNavigate("inventory_location_structure") },
             onNavigateAllocationRules = { onSafeNavigate("inventory_allocation_rules") },

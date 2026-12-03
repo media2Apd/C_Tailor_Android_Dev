@@ -126,8 +126,7 @@ fun FinanceOverviewScreen(
         containerColor = Primary_background,
         topBar = {
             TitleBar(
-                title = "Finance Dashboard",
-                onClose = onClose
+                title = "Finance Dashboard"
             )
         }
     ) { innerPadding ->

@@ -83,6 +83,7 @@ import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.OrderStatusMixSkeletonContent
 import com.cuso.tailor.view.composable.SalesDashboardSkeleton
+import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.view.home.formatIndianNumber
 import com.cuso.tailor.viewmodel.SalesViewModel
 import java.util.Calendar
@@ -312,11 +313,22 @@ fun SalesDashboardScreen(
     // ---------------- LAYOUT ----------------
 
     Scaffold(
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        containerColor = Primary_background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            TitleBar(
+                title = "Sales Dashboard"
+            )
+        }
     ) { innerPadding ->
         if (globalLoading) {
-            SalesDashboardSkeleton()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                SalesDashboardSkeleton()
+            }
         } else {
             Column(
                 modifier = Modifier
@@ -326,16 +338,21 @@ fun SalesDashboardScreen(
                     .padding(horizontal = tokens.screenPadding, vertical = tokens.screenPadding),
                 verticalArrangement = Arrangement.spacedBy(gap * 1.15f)
             ) {
-                // Top bar: title on the left, period dropdown on the right
-                DashboardTopBar(
-                    title = "Sales Dashboard",
-                    selectedValue = selectedPeriod,
-                    options = periodOptions,
-                    onSelected = { value ->
-                        statusOnlyReload = false
-                        selectedPeriod = if (value == "period") "this_month" else value
-                    }
-                )
+                // Top filter bar: period selector dropdown aligned to the right
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DashboardPeriodFilterDropdown(
+                        selectedValue = selectedPeriod,
+                        options = periodOptions,
+                        onSelected = { value ->
+                            statusOnlyReload = false
+                            selectedPeriod = if (value == "period") "this_month" else value
+                        }
+                    )
+                }
 
                 // Adaptive KPI grid (2 cards per row on mobile, 3 cards per row on tablet)
                 val kpiColumns = if (tokens.isTablet) 3 else 2
@@ -1424,10 +1441,9 @@ private fun periodRangeLabel(period: String, month: Int, year: Int): String {
     }
 }
 
-// Top bar: title on the left, period dropdown on the right
+// Period filter dropdown button
 @Composable
-private fun DashboardTopBar(
-    title: String,
+private fun DashboardPeriodFilterDropdown(
     selectedValue: String,
     options: List<Pair<String, String>>,
     onSelected: (String) -> Unit
@@ -1439,69 +1455,52 @@ private fun DashboardTopBar(
     val selectedText = options.firstOrNull { it.second == selectedValue }?.first
         ?: options.first().first
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = title,
-            fontSize = tokens.h1,
-            fontWeight = FontWeight.SemiBold,
-            color = TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(Modifier.width(gap))
+    Box {
+        // Trigger: gray pill, gets a light blue border while the menu is open
+        Row(
+            modifier = Modifier
+                .width(tokens.fieldHeight * 3.5f)
+                .clip(shape)
+                .background(light_grey)
+                .border(1.dp, if (expanded) light_blue_border else Color.Transparent, shape)
+                .clickable { expanded = true }
+                .padding(horizontal = gap * 1.15f, vertical = gap * 0.85f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = selectedText,
+                fontSize = tokens.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = TextPrimary,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = mutedText,
+                modifier = Modifier.size(tokens.iconSize)
+            )
+        }
 
-        Box {
-            // Trigger: gray pill, gets a light blue border while the menu is open
-            Row(
-                modifier = Modifier
-                    .width(tokens.fieldHeight * 3.5f)
-                    .clip(shape)
-                    .background(light_grey)
-                    .border(1.dp, if (expanded) light_blue_border else Color.Transparent, shape)
-                    .clickable { expanded = true }
-                    .padding(horizontal = gap * 1.15f, vertical = gap * 0.85f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = selectedText,
-                    fontSize = tokens.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f)
+        // Menu: the selected item is highlighted with a light blue background
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier
+                .background(whiteBg)
+                .heightIn(max = tokens.cardHeight * 2f)
+        ) {
+            options.forEach { (label, value) ->
+                val isSelected = value == selectedValue
+                DropdownMenuItem(
+                    text = { Text(text = label, fontSize = tokens.bodyMedium, color = TextPrimary) },
+                    modifier = Modifier.background(if (isSelected) primary_light else Color.Transparent),
+                    onClick = {
+                        onSelected(value)
+                        expanded = false
+                    }
                 )
-                Icon(
-                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = mutedText,
-                    modifier = Modifier.size(tokens.iconSize)
-                )
-            }
-
-            // Menu: the selected item is highlighted with a light blue background
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                modifier = Modifier
-                    .background(whiteBg)
-                    .heightIn(max = tokens.cardHeight * 2f)
-            ) {
-                options.forEach { (label, value) ->
-                    val isSelected = value == selectedValue
-                    DropdownMenuItem(
-                        text = { Text(text = label, fontSize = tokens.bodyMedium, color = TextPrimary) },
-                        modifier = Modifier.background(if (isSelected) primary_light else Color.Transparent),
-                        onClick = {
-                            onSelected(value)
-                            expanded = false
-                        }
-                    )
-                }
             }
         }
     }

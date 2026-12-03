@@ -2,6 +2,9 @@
 
 package com.cuso.tailor.view.home.security.dashboard
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -32,6 +35,7 @@ import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.security.*
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.view.composable.DateRangePickerField
+import com.cuso.tailor.view.composable.SecurityDashboardSkeleton
 import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.SecurityViewModel
 
@@ -57,13 +61,14 @@ fun SecurityDashboardScreen(
     val trendGranularity by viewModel.trendGranularity.collectAsState()
     val attackPeriod by viewModel.attackPeriod.collectAsState()
 
+    // Show skeleton if API is in loading state or summary data has not yet arrived
+    val isInitialLoading = isLoading || summary == null
+
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TitleBar(
                 title = "Security Dashboard",
-                subtitle = "Real-time threat & user activity metrics",
-                onClose = onClose,
                 trailingContent = {
                     IconButton(onClick = { viewModel.fetchAllDashboardData() }) {
                         Icon(
@@ -78,14 +83,24 @@ fun SecurityDashboardScreen(
         },
         containerColor = Primary_background
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = tokens.screenPadding, vertical = gap),
-            verticalArrangement = Arrangement.spacedBy(gap * 1.5f)
-        ) {
-            // 1. Date Range Picker Field
+        // Display full-page skeleton while initial dashboard data is loading
+        if (isInitialLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                SecurityDashboardSkeleton()
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(horizontal = tokens.screenPadding, vertical = gap),
+                verticalArrangement = Arrangement.spacedBy(gap * 1.5f)
+            ) {
+                // 1. Date Range Picker Field
             item {
                 DateRangePickerField(
                     startDate = startDate,
@@ -293,7 +308,8 @@ fun SecurityDashboardScreen(
                 }
             }
 
-            item { Spacer(Modifier.height(tokens.screenPadding * 2)) }
+                item { Spacer(Modifier.height(tokens.screenPadding * 2)) }
+            }
         }
     }
 }
@@ -758,60 +774,99 @@ fun UsersByRoleWidget(
             val roles = rolesData?.roles ?: emptyList()
             val total = rolesData?.total ?: 0L
 
-            // Donut Chart Canvas
+            val donutDiameter = tokens.cardHeight * 1.25f
+            val strokeWidthDp = tokens.extraPadding * 1.35f
+            val animatedProgress = remember { Animatable(0f) }
+
+            LaunchedEffect(roles) {
+                animatedProgress.snapTo(0f)
+                animatedProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing)
+                )
+            }
+
+            // Animated Donut Chart Container
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(tokens.imageDp * 2.6f),
+                    .height(tokens.cardHeight * 1.35f),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.size(tokens.imageDp * 2.4f)) {
-                    val strokeWidth = 36f
-                    val diameter = size.minDimension - strokeWidth
-                    val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
-                    val arcSize = Size(diameter, diameter)
+                Box(
+                    modifier = Modifier.size(donutDiameter),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokePx = strokeWidthDp.toPx()
+                        val arcDiameter = size.minDimension - strokePx
+                        val topLeftOffset = Offset(strokePx / 2f, strokePx / 2f)
+                        val arcSize = Size(arcDiameter, arcDiameter)
 
-                    var startAngle = -90f
-                    if (roles.isEmpty()) {
+                        // Track ring
                         drawArc(
                             color = light_grey,
                             startAngle = 0f,
                             sweepAngle = 360f,
                             useCenter = false,
-                            topLeft = topLeft,
+                            topLeft = topLeftOffset,
                             size = arcSize,
-                            style = Stroke(strokeWidth)
+                            style = Stroke(width = strokePx)
                         )
-                    } else {
-                        roles.forEachIndexed { index, role ->
-                            val sweep = (role.percent.toFloat() / 100f) * 360f
+
+                        val activeRoles = roles.filter { it.percent > 0 }
+                        val segmentGapAngle = if (activeRoles.size > 1) 3.5f else 0f
+                        var startAngle = -90f
+
+                        activeRoles.forEachIndexed { index, role ->
+                            val rawSweep = (role.percent.toFloat() / 100f) * 360f
+                            val sweep = ((rawSweep - segmentGapAngle) * animatedProgress.value).coerceAtLeast(0f)
                             val color = roleColors[index % roleColors.size]
-                            drawArc(
-                                color = color,
-                                startAngle = startAngle,
-                                sweepAngle = sweep,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = Stroke(strokeWidth)
-                            )
-                            startAngle += sweep
+
+                            if (sweep > 0f) {
+                                drawArc(
+                                    color = color,
+                                    startAngle = startAngle + (segmentGapAngle / 2f),
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    topLeft = topLeftOffset,
+                                    size = arcSize,
+                                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                                )
+                            }
+                            startAngle += rawSweep
                         }
                     }
-                }
 
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = total.toString(),
-                        fontSize = tokens.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = title_color
-                    )
-                    Text(
-                        text = "Total Users",
-                        fontSize = tokens.caption,
-                        color = mutedText
-                    )
+                    Surface(
+                        modifier = Modifier
+                            .size(donutDiameter - (strokeWidthDp * 2.1f))
+                            .clip(CircleShape),
+                        shape = CircleShape,
+                        color = whiteBg,
+                        shadowElevation = 3.dp,
+                        border = BorderStroke(1.dp, sectionBorder.copy(alpha = 0.6f))
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = total.toString(),
+                                fontSize = tokens.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = title_color
+                            )
+                            Spacer(Modifier.height(1.dp))
+                            Text(
+                                text = "USERS",
+                                fontSize = tokens.label,
+                                fontWeight = FontWeight.Medium,
+                                color = mutedText
+                            )
+                        }
+                    }
                 }
             }
 

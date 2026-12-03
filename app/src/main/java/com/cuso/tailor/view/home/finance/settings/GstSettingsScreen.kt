@@ -161,147 +161,146 @@ fun GstSettingsOverviewScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 TitleBar(title = "Tax Settings", onClose = onClose)
 
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    // Search Bar
-                    item {
-                        SearchFilterBar(
-                            query = searchQuery,
-                            onQueryChange = { searchQuery = it },
-                            placeholder = "Search GSTIN, state, or name...",
-                            borderColor = sectionBorder,
-                            textSecondaryColor = close_color,
-                            height = tokens.fieldHeight,
-                            onFilterClick = {}
-                        )
-                    }
-                    // Initial Loading Indicator
-                    if (isLoading && taxRegistrations.isEmpty()) {
+                // Keep SearchFilterBar outside LazyColumn so ListSkeleton can load safely
+                SearchFilterBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search GSTIN, state, or name...",
+                    borderColor = sectionBorder,
+                    textSecondaryColor = close_color,
+                    height = tokens.fieldHeight,
+                    onFilterClick = {}
+                )
+
+                if (isLoading && taxRegistrations.isEmpty()) {
+                    // Render ListSkeleton outside LazyColumn to prevent nested LazyColumn crash
+                    ListSkeleton()
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+
+                        // Metric Cards
                         item {
-                            ListSkeleton()
-                        }
-                    }
-
-                    // Metric Cards
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = tokens.screenPadding),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                MetricCard(
-                                    title = "Active Registrations",
-                                    count = activeCount.toString(),
-                                    indicatorText = if (inactiveCount == 0) "All Compliant" else "$inactiveCount Inactive",
-                                    indicatorColor = greentext,
-                                    indicatorIcon = Icons.Default.ArrowDropUp,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                MetricCard(
-                                    title = "Inactive Registrations",
-                                    count = inactiveCount.toString(),
-                                    indicatorText = "Deactivated",
-                                    indicatorColor = redText,
-                                    indicatorIcon = Icons.Default.ArrowDropDown,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                MetricCard(
-                                    title = "Primary Settings",
-                                    count = groupCount.toString(),
-                                    indicatorText = "Categories",
-                                    indicatorColor = close_color,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                MetricCard(
-                                    title = "Jurisdictions Covered",
-                                    count = stateCount.toString(),
-                                    indicatorText = "States & UTs",
-                                    indicatorColor = close_color,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-
-
-
-                    // Error Message Card
-                    if (errorMessage != null && taxRegistrations.isEmpty()) {
-                        item {
-                            Surface(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = tokens.screenPadding),
-                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                                color = redText.copy(alpha = 0.08f),
-                                border = BorderStroke(1.dp, redText.copy(alpha = 0.3f))
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    text = errorMessage.orEmpty(),
-                                    fontSize = tokens.bodySmall,
-                                    color = redText,
-                                    modifier = Modifier.padding(14.dp),
-                                    textAlign = TextAlign.Center
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    MetricCard(
+                                        title = "Active Registrations",
+                                        count = activeCount.toString(),
+                                        indicatorText = if (inactiveCount == 0) "All Compliant" else "$inactiveCount Inactive",
+                                        indicatorColor = greentext,
+                                        indicatorIcon = Icons.Default.ArrowDropUp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    MetricCard(
+                                        title = "Inactive Registrations",
+                                        count = inactiveCount.toString(),
+                                        indicatorText = "Deactivated",
+                                        indicatorColor = redText,
+                                        indicatorIcon = Icons.Default.ArrowDropDown,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    MetricCard(
+                                        title = "Primary Settings",
+                                        count = groupCount.toString(),
+                                        indicatorText = "Categories",
+                                        indicatorColor = close_color,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    MetricCard(
+                                        title = "Jurisdictions Covered",
+                                        count = stateCount.toString(),
+                                        indicatorText = "States & UTs",
+                                        indicatorColor = close_color,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    // Empty State
-                    if (!isLoading && taxRegistrations.isEmpty() && errorMessage == null) {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 50.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (searchQuery.isNotBlank()) "No GST registrations match your search" else "No GST registrations found",
-                                    fontSize = tokens.bodyMedium,
-                                    color = close_color
-                                )
+
+                        // Error Message Card
+                        if (errorMessage != null && taxRegistrations.isEmpty()) {
+                            item {
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = tokens.screenPadding),
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                                    color = redText.copy(alpha = 0.08f),
+                                    border = BorderStroke(1.dp, redText.copy(alpha = 0.3f))
+                                ) {
+                                    Text(
+                                        text = errorMessage.orEmpty(),
+                                        fontSize = tokens.bodySmall,
+                                        color = redText,
+                                        modifier = Modifier.padding(14.dp),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    // Dynamic List Items from API
-                    items(
-                        items = taxRegistrations,
-                        key = { it.id }
-                    ) { item ->
-                        GstRegistrationCard(
-                            item = item,
-                            onEditClick = { onEditGst(item) },
-                            onToggleStatus = {
-                                viewModel.toggleTaxRegistrationStatus(
-                                    id = item.id,
-                                    currentStatus = item.status
-                                )
+                        // Empty State
+                        if (!isLoading && taxRegistrations.isEmpty() && errorMessage == null) {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 50.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (searchQuery.isNotBlank()) "No GST registrations match your search" else "No GST registrations found",
+                                        fontSize = tokens.bodyMedium,
+                                        color = close_color
+                                    )
+                                }
                             }
-                        )
-                    }
+                        }
 
-                    // Infinite Scroll Loading Footer
-                    if (isLoadingMore) {
-                        item {
-                            ThreeDotLoading()
+                        // Dynamic List Items from API
+                        items(
+                            items = taxRegistrations,
+                            key = { it.id }
+                        ) { item ->
+                            GstRegistrationCard(
+                                item = item,
+                                onEditClick = { onEditGst(item) },
+                                onToggleStatus = {
+                                    viewModel.toggleTaxRegistrationStatus(
+                                        id = item.id,
+                                        currentStatus = item.status
+                                    )
+                                }
+                            )
+                        }
+
+                        // Infinite Scroll Loading Footer
+                        if (isLoadingMore) {
+                            item {
+                                ThreeDotLoading()
+                            }
                         }
                     }
                 }

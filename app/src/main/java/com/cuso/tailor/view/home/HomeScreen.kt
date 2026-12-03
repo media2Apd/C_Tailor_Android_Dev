@@ -2591,7 +2591,7 @@ fun TopBar(
                     painter = painterResource(id = R.drawable.cuso_tailor_logo),
                     contentDescription = "Logo",
                     tint = Color.Unspecified,
-                    modifier = Modifier.size(tokens.buttonHeight * 2f)
+                    modifier = Modifier.size(tokens.buttonHeight * 3f)
                 )
             }
 

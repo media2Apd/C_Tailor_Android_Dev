@@ -25,12 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.outlined.HeadsetMic
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.Button
@@ -52,13 +48,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -80,15 +77,16 @@ import com.cuso.tailor.ui.theme.title_color
 import com.cuso.tailor.ui.theme.whiteBg
 import com.cuso.tailor.utils.DynamicIslandManager
 import com.cuso.tailor.view.composable.DeleteModel
+import com.cuso.tailor.view.composable.LogoutConfirmDialog
 import com.cuso.tailor.view.composable.FormLabel
 import com.cuso.tailor.view.composable.FormPasswordField
 import com.cuso.tailor.view.composable.FormTextField
 import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.Authenticate
 import com.cuso.tailor.viewmodel.PermissionViewModel
-
+import com.cuso.tailor.R
 private data class ProfileMenuItem(
-    val icon: ImageVector,
+    val icon: Int,
     val iconBg: Color,
     val iconTint: Color,
     val title: String,
@@ -147,17 +145,14 @@ fun ProfileSettingsScreen(
     val department = profileData?.department.orEmpty()
     val branch = profileData?.branch.orEmpty()
     val profilePicture = userEntity?.profilePicture
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
-    val roleSummary = listOfNotNull(
-        role.takeIf { it.isNotBlank() }?.let { "Role: $it" },
-        designation.takeIf { it.isNotBlank() }?.let { "Designation: $it" },
-        department.takeIf { it.isNotBlank() },
-        branch.takeIf { it.isNotBlank() }
-    ).joinToString(" • ").ifBlank { email }
+    // Clean role string fallback for display
+    val displayRole = role.ifBlank { "User" }
 
     val menuItems = listOf(
         ProfileMenuItem(
-            icon = Icons.Outlined.Person,
+            icon = R.drawable.ic_person,
             iconBg = primary_light,
             iconTint = Primary,
             title = "Edit Profile",
@@ -165,7 +160,7 @@ fun ProfileSettingsScreen(
             onClick = onGoToProfile
         ),
         ProfileMenuItem(
-            icon = Icons.Outlined.Shield,
+            icon = R.drawable.security,
             iconBg = primary_light,
             iconTint = Primary,
             title = "Security",
@@ -173,7 +168,7 @@ fun ProfileSettingsScreen(
             onClick = onSecurity
         ),
         ProfileMenuItem(
-            icon = Icons.Outlined.HeadsetMic,
+            icon = R.drawable.ic_helpdesk,
             iconBg = primary_light,
             iconTint = Primary,
             title = "Help & Support",
@@ -181,7 +176,7 @@ fun ProfileSettingsScreen(
             onClick = onHelpSupport
         ),
         ProfileMenuItem(
-            icon = Icons.Outlined.Settings,
+            icon = R.drawable.services,
             iconBg = primary_light,
             iconTint = Primary,
             title = "All Settings",
@@ -189,14 +184,14 @@ fun ProfileSettingsScreen(
             onClick = onOrganizationSetup
         ),
         ProfileMenuItem(
-            icon = Icons.AutoMirrored.Filled.Logout,
+            icon = R.drawable.ic_logout,
             iconBg = redBg,
             iconTint = redText,
             title = "Log Out",
             subtitle = "Sign out of your CUSO account",
             titleColor = redText,
             chevronTint = redText,
-            onClick = onLogout
+            onClick = { showLogoutDialog = true }   // <- onLogout ku badhila idhu
         )
     )
 
@@ -263,22 +258,41 @@ fun ProfileSettingsScreen(
 
                         Spacer(Modifier.width(tokens.screenPadding))
 
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.25f)
+                        ) {
+                            // Full Name as Title
                             Text(
                                 text = fullName,
                                 fontSize = tokens.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = title_color,
                                 maxLines = 1,
+                                lineHeight = 18.sp,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (roleSummary.isNotBlank()) {
-                                Spacer(Modifier.height(tokens.extraPadding * 0.3f))
+
+                            // Role below Name
+                            Text(
+                                text = displayRole,
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                lineHeight = 18.sp,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            // Email below Role
+                            if (email.isNotBlank()) {
                                 Text(
-                                    text = roleSummary,
+                                    text = email,
                                     fontSize = tokens.bodySmall,
+                                    fontWeight = FontWeight.Medium,
                                     color = TextSecondary,
-                                    maxLines = 2,
+                                    maxLines = 1,
+                                    lineHeight = 18.sp,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -296,6 +310,16 @@ fun ProfileSettingsScreen(
             item {
                 Spacer(Modifier.height(tokens.screenPadding))
             }
+        }
+
+        if (showLogoutDialog) {
+            LogoutConfirmDialog(
+                onDismiss = { showLogoutDialog = false },
+                onConfirm = {
+                    showLogoutDialog = false
+                    onLogout()
+                }
+            )
         }
     }
 }
@@ -326,7 +350,7 @@ private fun ProfileMenuCard(item: ProfileMenuItem) {
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = item.icon,
+                    painter = painterResource( item.icon),
                     contentDescription = item.title,
                     tint = item.iconTint,
                     modifier = Modifier.size(tokens.iconSize)
@@ -342,6 +366,7 @@ private fun ProfileMenuCard(item: ProfileMenuItem) {
                     fontWeight = FontWeight.Medium,
                     color = item.titleColor,
                     maxLines = 1,
+                    lineHeight = 18.sp,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(tokens.extraPadding * 0.25f))
@@ -350,6 +375,7 @@ private fun ProfileMenuCard(item: ProfileMenuItem) {
                     fontSize = tokens.bodySmall,
                     color = TextSecondary,
                     maxLines = 2,
+                    lineHeight = 18.sp,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -409,7 +435,7 @@ fun EditProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(whiteBg)
+            .background(Color.Transparent)
     ) {
         TitleBar(
             title = "Edit Profile",

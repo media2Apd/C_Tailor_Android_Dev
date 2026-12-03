@@ -1,5 +1,9 @@
 package com.cuso.tailor.view.home.services.dashboard
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,7 +27,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -31,6 +37,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
@@ -38,6 +45,7 @@ import com.cuso.tailor.model.service.*
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.view.composable.ServicesDashboardSkeleton
 import com.cuso.tailor.view.composable.StatusBadge
+import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.ServicesViewModel
 
 @Composable
@@ -58,36 +66,40 @@ fun ServicesDashboardScreen(
     val recentFeedbacks by viewModel.recentFeedbacks.collectAsStateWithLifecycle()
     val isLoading by viewModel.isDashboardLoading.collectAsStateWithLifecycle()
 
-    if (isLoading) {
-        ServicesDashboardSkeleton()
-        return
-    }
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = Primary_background,
+        topBar = {
+            TitleBar(
+                title = "Service Dashboard"
+            )
+        }
+    ) { innerPadding ->
+        // Show full-page skeleton while loading or until analytics data is ready
+        if (isLoading || analytics == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                ServicesDashboardSkeleton()
+            }
+            return@Scaffold
+        }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Transparent),
-        contentPadding = PaddingValues(tokens.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(gap)
-    ) {
-        // 1. Dynamic 6 KPI Cards from API (2 cols on mobile, 3 cols on tablet)
-        item {
-            val kpis = analytics?.kpi
-            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(tokens.screenPadding)
-                ) {
-                    Text(
-                        text = "Service Dashboard",
-                        fontWeight = FontWeight.Medium,
-                        fontSize = tokens.bodyMedium,
-                        color = title_color
-                    )
-                }
-
-                val kpiCards: List<@Composable (Modifier) -> Unit> = listOf(
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(Color.Transparent),
+            contentPadding = PaddingValues(tokens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            // 1. Dynamic 6 KPI Cards from API (2 cols on mobile, 3 cols on tablet)
+            item {
+                val kpis = analytics?.kpi
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    val kpiCards: List<@Composable (Modifier) -> Unit> = listOf(
                     { mod ->
                         DynamicKpiCard(
                             modifier = mod,
@@ -232,13 +244,13 @@ fun ServicesDashboardScreen(
                 onViewAll = onNavigateToComplaints
             )
         }
-
-        // 7. Dynamic Recent Customer Reviews Table
-        item {
-            DynamicCustomerReviewsTableCard(
-                items = recentFeedbacks,
-                onViewAll = onNavigateToReviews
-            )
+// 7. Dynamic Recent Customer Reviews Table
+            item {
+                DynamicCustomerReviewsTableCard(
+                    items = recentFeedbacks,
+                    onViewAll = onNavigateToReviews
+                )
+            }
         }
     }
 }
@@ -496,65 +508,112 @@ private fun DynamicRequestDistributionCard(
                 color = mutedText
             )
 
-            // Centered Dynamic Donut Chart calculated from statusPieChart values
+            val donutDiameter = tokens.cardHeight * 1.25f
+            val strokeWidthDp = tokens.extraPadding * 1.35f
+            val total = totalCount.takeIf { it > 0 } ?: pieData.sumOf { it.value ?: 0 }.coerceAtLeast(1)
+            val animatedProgress = remember { Animatable(0f) }
+
+            LaunchedEffect(pieData, totalCount) {
+                animatedProgress.snapTo(0f)
+                animatedProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing)
+                )
+            }
+
+            // Elevated Animated Donut Chart
             Box(
                 modifier = Modifier
-                    .size(tokens.cardHeight * 1.4f)
+                    .size(donutDiameter)
                     .align(Alignment.CenterHorizontally),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = (gap * 1.8f).toPx()
-                    val total = totalCount.takeIf { it > 0 } ?: pieData.sumOf { it.value ?: 0 }.coerceAtLeast(1)
-                    var startAngle = -90f
+                    val strokePx = strokeWidthDp.toPx()
+                    val arcDiameter = size.minDimension - strokePx
+                    val topLeftOffset = Offset(strokePx / 2f, strokePx / 2f)
+                    val arcSize = Size(arcDiameter, arcDiameter)
+
+                    // Track ring
+                    drawArc(
+                        color = light_grey,
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeftOffset,
+                        size = arcSize,
+                        style = Stroke(width = strokePx)
+                    )
 
                     val activeSlices = pieData.filter { (it.value ?: 0) > 0 }
-                    if (activeSlices.isNotEmpty()) {
-                        activeSlices.forEach { slice ->
-                            val sliceValue = slice.value ?: 0
-                            val sweepAngle = (sliceValue.toFloat() / total.toFloat()) * 360f
-                            val sliceColor = mapPieSliceColor(slice.name.orEmpty())
+                    val segmentGapAngle = if (activeSlices.size > 1) 3.5f else 0f
+                    var startAngle = -90f
 
+                    activeSlices.forEach { slice ->
+                        val sliceValue = slice.value ?: 0
+                        val rawSweep = (sliceValue.toFloat() / total.toFloat()) * 360f
+                        val sweep = ((rawSweep - segmentGapAngle) * animatedProgress.value).coerceAtLeast(0f)
+                        val sliceColor = mapPieSliceColor(slice.name.orEmpty())
+
+                        if (sweep > 0f) {
                             drawArc(
                                 color = sliceColor,
-                                startAngle = startAngle,
-                                sweepAngle = sweepAngle,
+                                startAngle = startAngle + (segmentGapAngle / 2f),
+                                sweepAngle = sweep,
                                 useCenter = false,
-                                style = Stroke(stroke, cap = StrokeCap.Butt)
+                                topLeft = topLeftOffset,
+                                size = arcSize,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
                             )
-                            startAngle += sweepAngle
                         }
-                    } else {
-                        drawArc(
-                            color = dividerColor,
-                            startAngle = -90f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            style = Stroke(stroke, cap = StrokeCap.Butt)
-                        )
+                        startAngle += rawSweep
                     }
                 }
 
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$totalCount", fontSize = tokens.bodyMedium, fontWeight = FontWeight.Medium, color = TextPrimary)
-                    Text("Total Requests", fontSize = tokens.label, fontWeight = FontWeight.Medium, color = mutedText)
+                Surface(
+                    modifier = Modifier
+                        .size(donutDiameter - (strokeWidthDp * 2.1f))
+                        .clip(CircleShape),
+                    shape = CircleShape,
+                    color = whiteBg,
+                    shadowElevation = 3.dp,
+                    border = BorderStroke(1.dp, sectionBorder.copy(alpha = 0.6f))
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text("$totalCount", fontSize = tokens.bodyLarge, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Spacer(Modifier.height(1.dp))
+                        Text("REQUESTS", fontSize = tokens.label, fontWeight = FontWeight.Medium, color = mutedText)
+                    }
                 }
             }
 
-            // Legend Rows directly from statusPieChart
-            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.8f)) {
+            // Legend Rows
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.6f)) {
                 pieData.forEach { item ->
                     val dotColor = mapPieSliceColor(item.name.orEmpty())
-                    Row(
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f),
+                        color = Primary_background,
+                        border = BorderStroke(1.dp, sectionBorder.copy(alpha = 0.5f))
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.6f)) {
-                            Box(modifier = Modifier.size(gap * 0.6f).background(dotColor, CircleShape))
-                            Text(item.name.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = gap * 0.75f, vertical = gap * 0.45f),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 0.6f)) {
+                                Box(modifier = Modifier.size(gap * 0.55f).clip(CircleShape).background(dotColor))
+                                Text(item.name.orEmpty(), fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextPrimary)
+                            }
+                            Text("${item.value ?: 0} (${item.percent.orEmpty()})", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = TextSecondary)
                         }
-                        Text("${item.value ?: 0} (${item.percent.orEmpty()})", fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = TextSecondary)
                     }
                 }
             }

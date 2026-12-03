@@ -123,26 +123,6 @@ fun ServiceTemplateListScreen(
                 )
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = tokens.screenPadding, vertical = 6.dp)
-            ) {
-                Text(
-                    text = "Service Templates",
-                    fontSize = tokens.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = TextPrimary
-                )
-                Text(
-                    text = "Create and manage reusable service workflows for garments.",
-                    fontSize = tokens.bodySmall,
-                    color = headerGrey
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-
             if (uiState.isLoading && uiState.templates.isEmpty()) {
                ListSkeleton()
             } else if (!uiState.errorMessage.isNullOrBlank() && uiState.templates.isEmpty()) {

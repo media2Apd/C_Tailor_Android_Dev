@@ -1,15 +1,20 @@
 package com.cuso.tailor.view.composable
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.*
+import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.ui.theme.*
-import androidx.compose.material3.SecondaryScrollableTabRow
-
 
 /**
  * Clean, enterprise-grade reusable Underline Tab Row.
@@ -19,6 +24,7 @@ import androidx.compose.material3.SecondaryScrollableTabRow
  * @param onTabSelected Callback invoked when a tab is clicked
  * @param indicatorHeight Height of the bottom underline indicator (default 2.5.dp)
  * @param isScrollable True for scrollable tabs, false for equal-width fixed tabs
+ * @param trailingContent Optional trailing composable rendered next to each tab title
  */
 @Composable
 fun AppUnderlineTabRow(
@@ -27,9 +33,42 @@ fun AppUnderlineTabRow(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     isScrollable: Boolean = false,
-    indicatorHeight: Dp = 2.5.dp
+    indicatorHeight: Dp = 2.5.dp,
+    trailingContent: (@Composable (index: Int, isSelected: Boolean) -> Unit)? = null
 ) {
     val tokens = LocalAppTokens.current
+
+    val tabContent: @Composable () -> Unit = {
+        tabs.forEachIndexed { index, title ->
+            val isSelected = selectedIndex == index
+            Tab(
+                selected = isSelected,
+                onClick = { onTabSelected(index) },
+                text = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = title,
+                            fontSize = tokens.bodySmall,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isSelected) Primary else close_color,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        // Render optional trailing action (e.g., dropdown menu icon)
+                        if (trailingContent != null) {
+                            Spacer(Modifier.width(4.dp))
+                            trailingContent(index, isSelected)
+                        }
+                    }
+                }
+            )
+        }
+    }
 
     if (isScrollable) {
         SecondaryScrollableTabRow(
@@ -47,35 +86,9 @@ fun AppUnderlineTabRow(
             divider = {
                 HorizontalDivider(color = dividerColor)
             },
-            modifier = modifier
-        ) {
-            tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedIndex == index,
-                    onClick = {
-                        onTabSelected(index)
-                    },
-                    text = {
-                        Text(
-                            text = title,
-                            fontSize = tokens.bodySmall,
-                            fontWeight = if (selectedIndex == index) {
-                                FontWeight.SemiBold
-                            } else {
-                                FontWeight.Normal
-                            },
-                            color = if (selectedIndex == index) {
-                                Primary
-                            } else {
-                                close_color
-                            },
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                )
-            }
-        }
+            modifier = modifier,
+            tabs = tabContent
+        )
     } else {
         SecondaryTabRow(
             selectedTabIndex = selectedIndex,
@@ -91,35 +104,8 @@ fun AppUnderlineTabRow(
             divider = {
                 HorizontalDivider(color = dividerColor)
             },
-            modifier = modifier
-        ) {
-            tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedIndex == index,
-                    onClick = {
-                        onTabSelected(index)
-                    },
-                    text = {
-                        Text(
-                            text = title,
-                            fontSize = tokens.bodySmall,
-                            fontWeight = if (selectedIndex == index) {
-                                FontWeight.SemiBold
-                            } else {
-                                FontWeight.Normal
-                            },
-                            color = if (selectedIndex == index) {
-                                Primary
-                            } else {
-                                close_color
-                            },
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                    }
-                )
-            }
-        }
+            modifier = modifier,
+            tabs = tabContent
+        )
     }
 }

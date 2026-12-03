@@ -5,6 +5,9 @@ package com.cuso.tailor.view.home.hr.dashboard
 import android.annotation.SuppressLint
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -59,7 +62,10 @@ import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.DataCardProgressBar
 import com.cuso.tailor.view.composable.FormDropdown
 import com.cuso.tailor.view.composable.FormTextField
+import com.cuso.tailor.view.composable.HrDashboardSkeleton
+import com.cuso.tailor.view.composable.OrgSpaceSkeleton
 import com.cuso.tailor.view.composable.StatusBadge
+import com.cuso.tailor.view.composable.TeamOperationsDashboardSkeleton
 import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.HrDashboardViewModel
 import com.cuso.tailor.viewmodel.HrViewModel
@@ -107,6 +113,30 @@ fun HrDashboardScreen(
     val legalFiles by viewModel.legalFiles.collectAsState()
     val designationDetail by viewModel.designationHistory.collectAsState()
 
+    // Determine initial full-page loading state across active dashboard models
+    val isInitialLoading = myProfile == null && todayAttendance == null && orgData == null && teamData == null
+
+    // Trigger lazy fetch only when the corresponding space is selected by the user
+    LaunchedEffect(selectedSpace) {
+        when (selectedSpace) {
+            "Team" -> {
+                if (teamData == null) {
+                    viewModel.fetchTeamDashboard()
+                }
+            }
+            "Org" -> {
+                if (orgData == null) {
+                    viewModel.fetchOrgDashboard()
+                }
+            }
+            "My Space" -> {
+                if (myProfile == null) {
+                    viewModel.fetchMyProfile()
+                }
+            }
+        }
+    }
+
     // Automatically trigger sub-tab APIs only when Dashboard section is active
     LaunchedEffect(selectedSpace, selectedSection, selectedDashboardTab, myProfile) {
         if (selectedSpace == "My Space" && selectedSection == "Dashboard") {
@@ -138,15 +168,25 @@ fun HrDashboardScreen(
             )
         }
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
-            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-        ) {
-            // Space Selector Row (My Space / Team / Org)
+        // Show full-page shimmer skeleton while initial data is being fetched
+        if (isInitialLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                HrDashboardSkeleton()
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
+                verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+            ) {
+                // Space Selector Row (My Space / Team / Org)
             Surface(
                 shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                 color = whiteBg,
@@ -181,37 +221,49 @@ fun HrDashboardScreen(
                     }
                 }
             }
-
-            // Render Content by Space Selection
-            when (selectedSpace) {
-                "My Space" -> {
-                    MySpaceContent(
-                        todayAttendance = todayAttendance,
-                        myProfile = myProfile,
-                        shiftDetail = shiftDetail,
-                        orgData = orgData,
-                        attendanceHistory = attendanceHistory,
-                        feedList = feedList,
-                        legalFiles = legalFiles,
-                        designationDetail = designationDetail,
-                        selectedSection = selectedSection,
-                        sections = sections,
-                        onSelectSection = { selectedSection = it },
-                        selectedDashboardTab = selectedDashboardTab,
-                        dashboardTabs = dashboardTabs,
-                        onSelectDashboardTab = { selectedDashboardTab = it },
-                        onPunch = { viewModel.performPunchAction() },
-                        onNavigateToLeave = onNavigateToLeave,
-                        onNavigateToAttendance = onNavigateToAttendance,
-                        onNavigateToShift = onNavigateToShift,
-                        onNavigateToCreateFeed = onNavigateToCreateFeed
-                    )
-                }
-                "Team" -> {
-                    TeamSpaceContent(teamData = teamData)
-                }
-                "Org" -> {
-                    OrgSpaceContent(orgData = orgData)
+// Render Content or Space Skeleton depending on API response availability
+                when (selectedSpace) {
+                    "My Space" -> {
+                        if (myProfile == null && todayAttendance == null) {
+                            HrDashboardSkeleton()
+                        } else {
+                            MySpaceContent(
+                                todayAttendance = todayAttendance,
+                                myProfile = myProfile,
+                                shiftDetail = shiftDetail,
+                                orgData = orgData,
+                                attendanceHistory = attendanceHistory,
+                                feedList = feedList,
+                                legalFiles = legalFiles,
+                                designationDetail = designationDetail,
+                                selectedSection = selectedSection,
+                                sections = sections,
+                                onSelectSection = { selectedSection = it },
+                                selectedDashboardTab = selectedDashboardTab,
+                                dashboardTabs = dashboardTabs,
+                                onSelectDashboardTab = { selectedDashboardTab = it },
+                                onPunch = { viewModel.performPunchAction() },
+                                onNavigateToLeave = onNavigateToLeave,
+                                onNavigateToAttendance = onNavigateToAttendance,
+                                onNavigateToShift = onNavigateToShift,
+                                onNavigateToCreateFeed = onNavigateToCreateFeed
+                            )
+                        }
+                    }
+                    "Team" -> {
+                        if (teamData == null) {
+                            TeamOperationsDashboardSkeleton()
+                        } else {
+                            TeamSpaceContent(teamData = teamData)
+                        }
+                    }
+                    "Org" -> {
+                        if (orgData == null) {
+                            OrgSpaceSkeleton()
+                        } else {
+                            OrgSpaceContent(orgData = orgData)
+                        }
+                    }
                 }
             }
         }
@@ -2604,46 +2656,81 @@ private fun DonutScoreGauge(
     size: Dp
 ) {
     val tokens = LocalAppTokens.current
+    val strokeWidthDp = tokens.extraPadding * 1.35f
+    val animatedProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(score) {
+        animatedProgress.snapTo(0f)
+        animatedProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing)
+        )
+    }
 
     Box(
         modifier = Modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = tokens.extraPadding.toPx() * 0.65f
-            val diameter = size.toPx() - strokeWidth
+            val strokePx = strokeWidthDp.toPx()
+            val arcDiameter = size.toPx() - strokePx
+            val topLeftOffset = Offset(strokePx / 2f, strokePx / 2f)
+            val arcSize = Size(arcDiameter, arcDiameter)
 
-            // Track arc
+            // Background Track
             drawArc(
-                color = sectionBorder,
+                color = light_grey,
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
-                topLeft = Offset(strokeWidth / 2, strokeWidth / 2),
-                size = Size(diameter, diameter),
-                style = Stroke(width = strokeWidth)
+                topLeft = topLeftOffset,
+                size = arcSize,
+                style = Stroke(width = strokePx)
             )
 
-            // Value arc
+            // Animated Value Arc
             if (score > 0) {
+                val sweep = ((score / 100f) * 360f * animatedProgress.value).coerceAtLeast(0f)
                 drawArc(
                     color = Primary,
                     startAngle = -90f,
-                    sweepAngle = (score / 100f) * 360f,
+                    sweepAngle = sweep,
                     useCenter = false,
-                    topLeft = Offset(strokeWidth / 2, strokeWidth / 2),
-                    size = Size(diameter, diameter),
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    topLeft = topLeftOffset,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
             }
         }
 
-        Text(
-            text = "$score",
-            fontSize = tokens.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = title_color
-        )
+        Surface(
+            modifier = Modifier
+                .size(size - (strokeWidthDp * 2.1f))
+                .clip(CircleShape),
+            shape = CircleShape,
+            color = whiteBg,
+            shadowElevation = 3.dp,
+            border = BorderStroke(1.dp, sectionBorder.copy(alpha = 0.6f))
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "$score",
+                    fontSize = tokens.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = title_color
+                )
+                Text(
+                    text = "SCORE",
+                    fontSize = tokens.label,
+                    fontWeight = FontWeight.Medium,
+                    color = headerGrey
+                )
+            }
+        }
     }
 }
 

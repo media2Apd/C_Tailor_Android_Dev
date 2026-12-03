@@ -2,6 +2,9 @@
 
 package com.cuso.tailor.view.home.logistics.dashboard
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -42,6 +45,7 @@ import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.DatePickerField
 import com.cuso.tailor.view.composable.LogisticsDashboardSkeleton
+import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.LogisticsViewModel
 
 @Composable
@@ -74,7 +78,13 @@ fun LogisticsDashboardScreen(
     }
 
     Scaffold(
-        containerColor = Primary_background
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = Primary_background,
+        topBar = {
+            TitleBar(
+                title = "Logistics Dashboard"
+            )
+        }
     ) { innerPadding ->
         if (isLoading && dashboardData == null) {
             LogisticsDashboardSkeleton(
@@ -825,39 +835,14 @@ fun LogisticsDashboardScreen(
                             }
                         }
 
-                        if (tokens.isTablet) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = tokens.screenPadding),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Logistics Dashboard",
-                                    fontSize = tokens.h1,
-                                    color = title_color,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(Modifier.width(gap))
-                                datePickersRow(Modifier.weight(1.2f))
-                            }
-                        } else {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = tokens.screenPadding),
-                                verticalArrangement = Arrangement.spacedBy(gap)
-                            ) {
-                                Text(
-                                    text = "Logistics Dashboard",
-                                    fontSize = tokens.h1,
-                                    color = title_color,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                datePickersRow(Modifier.fillMaxWidth())
-                            }
+                        // Date pickers row placed directly below fixed TitleBar
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = tokens.screenPadding),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            datePickersRow(Modifier.fillMaxWidth())
                         }
                     }
 
@@ -1350,43 +1335,112 @@ private fun PerformanceProgressRow(
 
 @Composable
 private fun DonutStatusChart(
+    modifier: Modifier = Modifier,
     delivered: Int,
     pending: Int,
     inTransit: Int,
     delayed: Int,
     cancelled: Int,
-    modifier: Modifier = Modifier
+    totalCount: Int = delivered + pending + inTransit + delayed + cancelled
 ) {
     val tokens = LocalAppTokens.current
+    val donutDiameter = tokens.cardHeight * 1.15f
+    val strokeWidthDp = tokens.extraPadding * 1.35f
+
+    val slices = remember(delivered, pending, inTransit, delayed, cancelled) {
+        listOf(
+            delivered to chartEmerald,
+            inTransit to chartAmber,
+            pending to chartBlue,
+            delayed to chartRose,
+            cancelled to iconMuted
+        )
+    }
+
     val total = (delivered + pending + inTransit + delayed + cancelled).coerceAtLeast(1).toFloat()
+    val animatedProgress = remember { Animatable(0f) }
 
-    Canvas(modifier = modifier) {
-        val strokeWidth = tokens.extraPadding.toPx() * 0.9f
-        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
-        val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
+    LaunchedEffect(delivered, pending, inTransit, delayed, cancelled) {
+        animatedProgress.snapTo(0f)
+        animatedProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing)
+        )
+    }
 
-        var startAngle = -90f
+    Box(
+        modifier = modifier.size(donutDiameter),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = strokeWidthDp.toPx()
+            val arcDiameter = size.minDimension - strokePx
+            val topLeftOffset = Offset(strokePx / 2f, strokePx / 2f)
+            val arcSize = Size(arcDiameter, arcDiameter)
 
-        fun drawSlice(count: Int, color: Color) {
-            if (count <= 0) return
-            val sweepAngle = (count / total) * 360f
+            // Background track
             drawArc(
-                color = color,
-                startAngle = startAngle,
-                sweepAngle = sweepAngle - 2f,
+                color = light_grey,
+                startAngle = 0f,
+                sweepAngle = 360f,
                 useCenter = false,
-                topLeft = topLeft,
+                topLeft = topLeftOffset,
                 size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                style = Stroke(width = strokePx)
             )
-            startAngle += sweepAngle
+
+            val activeSlices = slices.filter { it.first > 0 }
+            val segmentGapAngle = if (activeSlices.size > 1) 3.5f else 0f
+            var startAngle = -90f
+
+            activeSlices.forEach { (count, color) ->
+                val rawSweep = (count.toFloat() / total) * 360f
+                val sweep = ((rawSweep - segmentGapAngle) * animatedProgress.value).coerceAtLeast(0f)
+                if (sweep > 0f) {
+                    drawArc(
+                        color = color,
+                        startAngle = startAngle + (segmentGapAngle / 2f),
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = topLeftOffset,
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    )
+                }
+                startAngle += rawSweep
+            }
         }
 
-        drawSlice(delivered, chartEmerald)
-        drawSlice(inTransit, chartAmber)
-        drawSlice(pending, chartBlue)
-        drawSlice(delayed, chartRose)
-        drawSlice(cancelled, iconMuted)
+        // Center card
+        Surface(
+            modifier = Modifier
+                .size(donutDiameter - (strokeWidthDp * 2.1f))
+                .clip(CircleShape),
+            shape = CircleShape,
+            color = whiteBg,
+            shadowElevation = 3.dp,
+            border = BorderStroke(1.dp, sectionBorder.copy(alpha = 0.6f))
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = totalCount.toString(),
+                    fontSize = tokens.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    text = "TOTAL",
+                    fontSize = tokens.label,
+                    fontWeight = FontWeight.Medium,
+                    color = mutedText
+                )
+            }
+        }
     }
 }
 

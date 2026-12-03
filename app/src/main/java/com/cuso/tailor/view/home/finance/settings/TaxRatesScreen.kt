@@ -155,77 +155,77 @@ fun TaxRatesScreen(
                     onFilterClick = { }
                 )
 
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = tokens.buttonHeight * 2)
-                ) {
-                    // Initial Loading Skeleton
-                    if (isLoading && taxRates.isEmpty()) {
+                // Render ListSkeleton outside LazyColumn to prevent nested LazyColumn crash
+                if (isLoading && taxRates.isEmpty()) {
+                    ListSkeleton()
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(bottom = tokens.buttonHeight * 2)
+                    ) {
+                        // 2x2 Dynamic Metrics Grid
                         item {
-                            ListSkeleton()
+                            TaxStatsGrid(stats = dynamicStats)
+                            Spacer(Modifier.height(10.dp))
                         }
-                    }
 
-                    // 2x2 Dynamic Metrics Grid
-                    item {
-                        TaxStatsGrid(stats = dynamicStats)
-                        Spacer(Modifier.height(10.dp))
-                    }
-
-                    // Error Message Display
-                    if (errorMessage != null && taxRates.isEmpty()) {
-                        item {
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = tokens.screenPadding, vertical = 8.dp),
-                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                                color = redBg,
-                                border = BorderStroke(1.dp, redText.copy(alpha = 0.3f))
-                            ) {
-                                Text(
-                                    text = errorMessage.orEmpty(),
-                                    fontSize = tokens.bodySmall,
-                                    color = redText,
-                                    modifier = Modifier.padding(14.dp),
-                                    textAlign = TextAlign.Center
-                                )
+                        // Error Message Display
+                        if (errorMessage != null && taxRates.isEmpty()) {
+                            item {
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = tokens.screenPadding, vertical = 8.dp),
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                                    color = redBg,
+                                    border = BorderStroke(1.dp, redText.copy(alpha = 0.3f))
+                                ) {
+                                    Text(
+                                        text = errorMessage.orEmpty(),
+                                        fontSize = tokens.bodySmall,
+                                        color = redText,
+                                        modifier = Modifier.padding(14.dp),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    // Empty State
-                    if (!isLoading && taxRates.isEmpty() && errorMessage == null) {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 40.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (searchQuery.isNotBlank()) "No tax rates match your search" else "No tax rates found",
-                                    fontSize = tokens.bodyMedium,
-                                    color = mutedText
-                                )
+                        // Empty State
+                        if (!isLoading && taxRates.isEmpty() && errorMessage == null) {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 40.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (searchQuery.isNotBlank()) "No tax rates match your search" else "No tax rates found",
+                                        fontSize = tokens.bodyMedium,
+                                        color = mutedText
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    // Dynamic API Items rendered using reusable DataCard
-                    items(taxRates, key = { it.id }) { item ->
-                        TaxRateDataCardItem(
-                            item = item,
-                            onEdit = { onEditRate(item) },
-                            onDelete = { onDeleteRate(item) }
-                        )
-                    }
+                        // Dynamic API Items rendered using reusable DataCard
+                        items(taxRates, key = { it.id }) { item ->
+                            TaxRateDataCardItem(
+                                item = item,
+                                onEdit = { onEditRate(item) },
+                                onDelete = { onDeleteRate(item) }
+                            )
+                        }
 
-                    // Infinite Scroll Loading Footer
-                    if (isLoadingMore) {
-                        item {
-                            ThreeDotLoading()
+                        // Infinite Scroll Loading Footer
+                        if (isLoadingMore) {
+                            item {
+                                ThreeDotLoading()
+                            }
                         }
                     }
                 }

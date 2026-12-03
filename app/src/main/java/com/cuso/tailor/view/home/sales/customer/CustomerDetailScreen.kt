@@ -99,7 +99,14 @@ fun CustomerDetailScreen(
     val isLoadingOrders by salesViewModel.isLoadingCustomerOrders.collectAsState()
     val ordersError by salesViewModel.customerOrdersError.collectAsState()
 
-    val profileTabs = remember { listOf("Profile & Details", "Measurements", "Orders") }
+    // Convert tab titles to TabItem list for the reusable SettingsTabs component
+    val profileTabs = remember {
+        listOf(
+            TabItem(label = "Profile & Details"),
+            TabItem(label = "Measurements"),
+            TabItem(label = "Orders")
+        )
+    }
     var selectedTab by remember { mutableIntStateOf(0) }
     var isEditMode by remember(startInEditMode, isCreateMode) {
         mutableStateOf(startInEditMode || isCreateMode)
@@ -212,12 +219,16 @@ fun CustomerDetailScreen(
                     onClose = onClose
                 )
 
-                // Show top segmented tabs only in View / Edit mode (hidden in Create mode)
+                // Show reusable top tabs only in View / Edit mode (hidden in Create mode)
                 if (!isCreateMode) {
-                    CustomerProfileSegmentedTabs(
+                    SettingsTabs(
                         tabs = profileTabs,
                         selectedIndex = selectedTab,
-                        onTabSelected = { selectedTab = it }
+                        onTabSelected = { selectedTab = it },
+                        modifier = Modifier.padding(
+                            horizontal = tokens.screenPadding,
+                            vertical = tokens.extraPadding * 0.75f
+                        )
                     )
                 }
 
@@ -337,58 +348,6 @@ fun CustomerDetailScreen(
                     }
 
                     Spacer(modifier = Modifier.height(tokens.extraPadding))
-                }
-            }
-        }
-    }
-}
-
-// =========================================================================
-// TOP SEGMENTED TAB BAR (VIEW / EDIT MODE ONLY)
-// =========================================================================
-
-@Composable
-private fun CustomerProfileSegmentedTabs(
-    tabs: List<String>,
-    selectedIndex: Int,
-    onTabSelected: (Int) -> Unit
-) {
-    val tokens = LocalAppTokens.current
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding * 0.75f),
-        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
-        color = Primary_background,
-        border = BorderStroke(1.dp, sectionBorder)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            tabs.forEachIndexed { index, title ->
-                val isSelected = selectedIndex == index
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(tokens.buttonHeight * 0.88f)
-                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.55f))
-                        .background(if (isSelected) Primary else Color.Transparent)
-                        .clickable { onTabSelected(index) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = title,
-                        fontSize = tokens.caption,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) whiteBg else TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
         }

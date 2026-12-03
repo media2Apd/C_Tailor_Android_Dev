@@ -36,6 +36,7 @@ import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.it.*
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.view.composable.StatusBadge
+import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.ItViewModel
 
 @Composable
@@ -51,7 +52,12 @@ fun ItDashboardScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = Primary_background
+        containerColor = Primary_background,
+        topBar = {
+            TitleBar(
+                title = "IT Dashboard"
+            )
+        }
     ) { paddingValues ->
         if (isLoading && dashboardData == null) {
             Box(
@@ -102,23 +108,12 @@ fun ItDashboardScreen(
                     .padding(horizontal = tokens.screenPadding, vertical = gap * 1.2f),
                 verticalArrangement = Arrangement.spacedBy(gap * 1.3f)
             ) {
-                // Header: Title & Last Updated Badge
+                // Last Updated status badge aligned to end below TitleBar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "IT Dashboard",
-                            fontSize = tokens.h1,
-                            fontWeight = FontWeight.SemiBold,
-                            color = title_color
-                        )
-                    }
-
-                    Spacer(Modifier.width(gap * 0.7f))
-
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(tokens.cardCornerRadius))

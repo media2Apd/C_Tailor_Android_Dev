@@ -48,6 +48,34 @@ import com.cuso.tailor.viewmodel.LegalViewModel
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.cuso.tailor.view.composable.TitleBar
+
+// Describes one selectable export format shown in the dialog
+private data class ExportOption(
+    val key: String,
+    val badge: String,
+    val label: String,
+    val title: String,
+    val description: String,
+    val bg: Color,
+    val fg: Color
+)
 
 @Composable
 fun ExportFormatDialog(
@@ -57,118 +85,282 @@ fun ExportFormatDialog(
     val tokens = LocalAppTokens.current
     val gap = tokens.extraPadding
 
-    AlertDialog(
+    // Currently highlighted format (null until the user picks one)
+    var selectedKey by remember { mutableStateOf<String?>(null) }
+
+    // Entrance animation: dialog pops in with a soft spring
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+    val entranceScale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0.85f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "exportDialogScale"
+    )
+
+    val options = remember {
+        listOf(
+            ExportOption(
+                key = "excel",
+                badge = "XLS",
+                label = "Excel",
+                title = "Excel Spreadsheet (.csv)",
+                description = "Opens directly in Microsoft Excel and Sheets",
+                bg = greenBg,
+                fg = greentext
+            ),
+            ExportOption(
+                key = "pdf",
+                badge = "PDF",
+                label = "PDF",
+                title = "PDF Document (.pdf)",
+                description = "Formatted for printing and PDF viewers",
+                bg = redBg,
+                fg = redText
+            ),
+            ExportOption(
+                key = "txt",
+                badge = "TXT",
+                label = "Text",
+                title = "Notepad Text Document (.txt)",
+                description = "Plain text table with all summary metrics",
+                bg = cyanBg,
+                fg = chartBlue
+            )
+        )
+    }
+    val selectedOption = options.firstOrNull { it.key == selectedKey }
+
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = whiteBg,
-        shape = RoundedCornerShape(tokens.cardCornerRadius),
-        title = {
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = entranceScale
+                    scaleY = entranceScale
+                    alpha = if (visible) 1f else 0f
+                },
+            shape = RoundedCornerShape(tokens.cardCornerRadius * 1.2f),
+            color = whiteBg,
+            shadowElevation = 8.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = tokens.screenPadding,
+                    vertical = tokens.screenPadding
+                ),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                // Header: icon, title, subtitle and close button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(gap * 0.85f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(tokens.iconSize * 2.1f)
+                            .clip(CircleShape)
+                            .background(primary_light),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.FileDownload,
+                            contentDescription = null,
+                            tint = BluePrimary,
+                            modifier = Modifier.size(tokens.iconSize)
+                        )
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Export Data",
+                            fontSize = tokens.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Pick a format to download or share",
+                            fontSize = tokens.caption,
+                            color = TextSecondary
+                        )
+                    }
+
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(tokens.iconSize * 0.9f)
+                        )
+                    }
+                }
+
+                // Format cards
+                options.forEach { option ->
+                    ExportOptionCard(
+                        option = option,
+                        isSelected = option.key == selectedKey,
+                        onClick = { selectedKey = option.key }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(gap * 0.2f))
+
+                // Action buttons: Export stays disabled until a format is picked
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
+                        border = BorderStroke(1.dp, dividerColor),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = whiteBg),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(tokens.buttonHeight)
+                    ) {
+                        Text(
+                            text = "Cancel",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = TextPrimary
+                        )
+                    }
+
+                    Button(
+                        onClick = { selectedKey?.let(onSelectFormat) },
+                        enabled = selectedKey != null,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BluePrimary,
+                            disabledContainerColor = cardBgLight
+                        ),
+                        modifier = Modifier
+                            .weight(1.4f)
+                            .height(tokens.buttonHeight)
+                    ) {
+                        Text(
+                            text = selectedOption?.let { "Export as ${it.label}" } ?: "Select a format",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = if (selectedKey != null) whiteBg else mutedText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExportOptionCard(
+    option: ExportOption,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val tokens = LocalAppTokens.current
+    val gap = tokens.extraPadding
+    val shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f)
+
+    // Animated border color: transparent-ish when idle, format color when selected
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) option.fg else dividerColor,
+        label = "exportCardBorder"
+    )
+    // Animated background tint: soft format color when selected
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) option.bg.copy(alpha = 0.55f) else cardBgLight,
+        label = "exportCardBg"
+    )
+    // Small "press in" pop when the card becomes selected
+    val cardScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.02f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "exportCardScale"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
+            .clip(shape)
+            .background(containerColor)
+            .border(
+                width = if (isSelected) 1.5.dp else 1.dp,
+                color = borderColor,
+                shape = shape
+            )
+            .clickable { onClick() }
+            .padding(gap),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(gap * 0.85f)
+    ) {
+        // Format badge (XLS / PDF / TXT)
+        Box(
+            modifier = Modifier
+                .size(tokens.iconSize * 1.9f)
+                .background(
+                    color = if (isSelected) whiteBg else option.bg,
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
-                text = "Export Dashboard Data",
-                fontSize = tokens.bodyLarge,
+                text = option.badge,
+                fontSize = tokens.caption,
+                fontWeight = FontWeight.SemiBold,
+                color = option.fg
+            )
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = option.title,
+                fontSize = tokens.bodySmall,
                 fontWeight = FontWeight.SemiBold,
                 color = TextPrimary
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.85f)) {
-                Text(
-                    text = "Choose the format you would like to download or share:",
-                    fontSize = tokens.caption,
-                    color = TextSecondary
-                )
-
-                // 1. Excel Option
-                Surface(
-                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                    color = cardBgLight,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelectFormat("excel") }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(gap),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(gap * 0.85f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(tokens.iconSize * 1.9f)
-                                .background(greenBg, RoundedCornerShape(tokens.cardCornerRadius * 0.5f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("XLS", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = greentext)
-                        }
-                        Column {
-                            Text("Excel Spreadsheet (.csv)", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                            Text("Opens directly in Microsoft Excel and Sheets", fontSize = tokens.label, color = mutedText)
-                        }
-                    }
-                }
-
-                // 2. PDF Option
-                Surface(
-                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                    color = cardBgLight,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelectFormat("pdf") }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(gap),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(gap * 0.85f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(tokens.iconSize * 1.9f)
-                                .background(redBg, RoundedCornerShape(tokens.cardCornerRadius * 0.5f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("PDF", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = redText)
-                        }
-                        Column {
-                            Text("PDF Document (.pdf)", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                            Text("Formatted for printing and PDF viewers", fontSize = tokens.label, color = mutedText)
-                        }
-                    }
-                }
-
-                // 3. Notepad / Text Option
-                Surface(
-                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                    color = cardBgLight,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelectFormat("txt") }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(gap),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(gap * 0.85f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(tokens.iconSize * 1.9f)
-                                .background(cyanBg, RoundedCornerShape(tokens.cardCornerRadius * 0.5f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("TXT", fontSize = tokens.caption, fontWeight = FontWeight.SemiBold, color = chartBlue)
-                        }
-                        Column {
-                            Text("Notepad Text Document (.txt)", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                            Text("Plain text table with all summary metrics", fontSize = tokens.label, color = mutedText)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", fontSize = tokens.bodySmall, color = TextSecondary)
-            }
+            Text(
+                text = option.description,
+                fontSize = tokens.label,
+                color = mutedText
+            )
         }
-    )
+
+        // Selection indicator: filled check when selected, empty ring when idle
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Default.CheckCircle,
+                contentDescription = "Selected",
+                tint = option.fg,
+                modifier = Modifier.size(tokens.iconSize)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(tokens.iconSize * 0.85f)
+                    .border(1.5.dp, mutedText.copy(alpha = 0.6f), CircleShape)
+            )
+        }
+    }
 }
 
 @Composable
@@ -184,35 +376,52 @@ fun LegalDashboardScreen(
 
     var showExportDialog by remember { mutableStateOf(false) }
 
-    if (isLoading && dashboardData == null) {
-        LegalDashboardSkeleton()
-        return
-    }
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = Primary_background,
+        topBar = {
+            TitleBar(
+                title = "Legal Dashboard"
+            )
+        }
+    ) { innerPadding ->
+        // Display skeleton while data is fetching or before initial response arrives
+        if (isLoading || dashboardData == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                LegalDashboardSkeleton()
+            }
+            return@Scaffold
+        }
 
-    // Export dialog trigger
-    if (showExportDialog) {
-        ExportFormatDialog(
-            onDismiss = { showExportDialog = false },
-            onSelectFormat = { format ->
-                showExportDialog = false
-                dashboardData?.let { data ->
-                    when (format) {
-                        "excel" -> LegalDashboardExporter.exportToExcel(context, data)
-                        "pdf" -> LegalDashboardExporter.exportToPdf(context, data)
-                        "txt" -> LegalDashboardExporter.exportToText(context, data)
+        // Export dialog trigger
+        if (showExportDialog) {
+            ExportFormatDialog(
+                onDismiss = { showExportDialog = false },
+                onSelectFormat = { format ->
+                    showExportDialog = false
+                    dashboardData?.let { data ->
+                        when (format) {
+                            "excel" -> LegalDashboardExporter.exportToExcel(context, data)
+                            "pdf" -> LegalDashboardExporter.exportToPdf(context, data)
+                            "txt" -> LegalDashboardExporter.exportToText(context, data)
+                        }
                     }
                 }
-            }
-        )
-    }
+            )
+        }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Primary_background),
-        contentPadding = PaddingValues(tokens.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(gap)
-    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(Primary_background),
+            contentPadding = PaddingValues(tokens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
         // 1. Dashboard Header Section
         item {
             ExecutiveHeader(onExportClick = { showExportDialog = true })
@@ -273,9 +482,10 @@ fun LegalDashboardScreen(
             CriticalLegalItemsCard(items = dashboardData?.upcoming.orEmpty())
         }
 
-        // 8. Approval Queue Table
-        item {
-            ApprovalQueueCard(approvals = dashboardData?.approvals.orEmpty())
+            // 8. Approval Queue Table
+            item {
+                ApprovalQueueCard(approvals = dashboardData?.approvals.orEmpty())
+            }
         }
     }
 }
@@ -335,24 +545,9 @@ private fun ExecutiveHeader(onExportClick: () -> Unit) {
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
-            Text(
-                text = "Executive Dashboard",
-                fontSize = tokens.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary
-            )
-            Spacer(modifier = Modifier.height(gap * 0.2f))
-            Text(
-                text = "Good Morning, Admin!",
-                fontSize = tokens.caption,
-                color = TextSecondary
-            )
-        }
-
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
             color = whiteBg
@@ -977,38 +1172,103 @@ private fun RiskDistributionCard(
                 color = TextPrimary
             )
 
-            // Centered Donut Chart
+            val donutDiameter = tokens.cardHeight * 1.25f
+            val strokeWidthDp = tokens.extraPadding * 1.35f
+            val items = riskDist?.items.orEmpty()
+            val total = (riskDist?.total ?: items.sumOf { it.count ?: 0 }).coerceAtLeast(1).toFloat()
+            val animatedProgress = remember { Animatable(0f) }
+
+            LaunchedEffect(riskDist) {
+                animatedProgress.snapTo(0f)
+                animatedProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing)
+                )
+            }
+
+            // Centered Animated Donut Chart
             Box(
                 modifier = Modifier
-                    .size(tokens.cardHeight * 1.4f)
+                    .size(donutDiameter)
                     .align(Alignment.CenterHorizontally),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = (gap * 1.5f).toPx()
-                    drawArc(greentext, -90f, 160f, false, style = Stroke(stroke, cap = StrokeCap.Butt))
-                    drawArc(purpleText, 70f, 65f, false, style = Stroke(stroke, cap = StrokeCap.Butt))
-                    drawArc(chartBlue, 135f, 50f, false, style = Stroke(stroke, cap = StrokeCap.Butt))
-                    drawArc(redText, 185f, 45f, false, style = Stroke(stroke, cap = StrokeCap.Butt))
-                    drawArc(chartAmber, 230f, 40f, false, style = Stroke(stroke, cap = StrokeCap.Butt))
+                    val strokePx = strokeWidthDp.toPx()
+                    val arcDiameter = size.minDimension - strokePx
+                    val topLeftOffset = Offset(strokePx / 2f, strokePx / 2f)
+                    val arcSize = Size(arcDiameter, arcDiameter)
+
+                    // Track ring
+                    drawArc(
+                        color = light_grey,
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeftOffset,
+                        size = arcSize,
+                        style = Stroke(width = strokePx)
+                    )
+
+                    val activeItems = items.filter { (it.count ?: 0) > 0 }
+                    val segmentGapAngle = if (activeItems.size > 1) 3.5f else 0f
+                    var startAngle = -90f
+
+                    activeItems.forEach { item ->
+                        val count = item.count ?: 0
+                        val rawSweep = (count.toFloat() / total) * 360f
+                        val sweep = ((rawSweep - segmentGapAngle) * animatedProgress.value).coerceAtLeast(0f)
+                        val color = when (item.key) {
+                            "healthy" -> greentext
+                            "review" -> chartAmber
+                            "highRisk" -> redText
+                            "pending" -> chartBlue
+                            else -> purpleText
+                        }
+
+                        if (sweep > 0f) {
+                            drawArc(
+                                color = color,
+                                startAngle = startAngle + (segmentGapAngle / 2f),
+                                sweepAngle = sweep,
+                                useCenter = false,
+                                topLeft = topLeftOffset,
+                                size = arcSize,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                            )
+                        }
+                        startAngle += rawSweep
+                    }
                 }
 
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                Surface(
+                    modifier = Modifier
+                        .size(donutDiameter - (strokeWidthDp * 2.1f))
+                        .clip(CircleShape),
+                    shape = CircleShape,
+                    color = whiteBg,
+                    shadowElevation = 3.dp,
+                    border = BorderStroke(1.dp, sectionBorder.copy(alpha = 0.6f))
                 ) {
-                    Text(
-                        text = "${riskDist?.total ?: 0}",
-                        fontSize = tokens.h1,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "TOTAL RECORDS",
-                        fontSize = tokens.label,
-                        fontWeight = FontWeight.SemiBold,
-                        color = mutedText
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = "${riskDist?.total ?: 0}",
+                            fontSize = tokens.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                        Spacer(Modifier.height(1.dp))
+                        Text(
+                            text = "RECORDS",
+                            fontSize = tokens.label,
+                            fontWeight = FontWeight.Medium,
+                            color = mutedText
+                        )
+                    }
                 }
             }
 

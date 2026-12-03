@@ -25,6 +25,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -32,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.adaptive_screen.getAdaptiveTokens
@@ -46,8 +49,47 @@ import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.viewmodel.BranchUiState
 import com.cuso.tailor.viewmodel.BranchViewModel
 import com.cuso.tailor.view.composable.FormDropdown
-
 private const val ALL_BRANCHES_LABEL = "All Branches"
+
+@Composable
+private fun AdaptiveTwoColumnRow(
+    isTwoColumn: Boolean,
+    spacing: androidx.compose.ui.unit.Dp,
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit
+) {
+    if (isTwoColumn) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                first()
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                second()
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            first()
+            second()
+        }
+    }
+}
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
@@ -162,143 +204,168 @@ fun HomeDashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(tokens.screenPadding)
             ) {
 
-                // 1. Top greeting card
-                item {
-                    GreetingCard(
-                        userName = adminName,
-                        newLeadsCount = actionTasks.find { it.module.equals("Sales", ignoreCase = true) }?.count ?: 0,
-                        onNavigate = onNavigate
-                    )
-                }
-
-                // 2. Filter row: branch and period dropdowns.
-                // The handlers only update state. The LaunchedEffect above
-                // performs the actual fetch, so there is no duplicate request.
+                // 1. Top greeting card & Filter Row (Paired on tablet, stacked on mobile)
                 item {
                     val branchOptions = remember(branchItems) {
                         listOf(ALL_BRANCHES_LABEL) + branchItems.map { it.name ?: "" }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                    ) {
-                        // Branch dropdown
-                        Box(modifier = Modifier.weight(1f)) {
-                            FormDropdown(
-                                label = "Branch",
-                                value = selectedBranchLabel,
-                                expanded = branchDropdownExpanded,
-                                onExpandChange = { expanded ->
-                                    branchDropdownExpanded = expanded
-                                    // Load branches lazily only when user opens the dropdown
-                                    if (expanded && branchItems.isEmpty()) {
-                                        branchViewModel.loadBranches()
-                                    }
-                                },
-                                options = branchOptions,
-                                onOptionSelected = { chosen ->
-                                    selectedBranchLabel = chosen
-                                    selectedBranchId = if (chosen == ALL_BRANCHES_LABEL) {
-                                        null
-                                    } else {
-                                        branchItems.find { (it.name ?: "") == chosen }?.id
-                                    }
-                                }
-                            )
-                        }
+                    val greetingBlock: @Composable () -> Unit = {
+                        GreetingCard(
+                            userName = adminName,
+                            newLeadsCount = actionTasks.find { it.module.equals("Sales", ignoreCase = true) }?.count ?: 0,
+                            onNavigate = onNavigate
+                        )
+                    }
 
-                        // Period dropdown
-                        Box(modifier = Modifier.weight(1f)) {
-                            FormDropdown(
-                                label = "Period",
-                                value = selectedPeriodLabel,
-                                expanded = periodDropdownExpanded,
-                                onExpandChange = { periodDropdownExpanded = it },
-                                options = periodMapping.map { it.first },
-                                onOptionSelected = { chosenLabel ->
-                                    selectedPeriodLabel = chosenLabel
-                                    selectedPeriodKey = periodMapping
-                                        .firstOrNull { it.first == chosenLabel }?.second
-                                        ?: "this_month"
-                                }
-                            )
+                    val filterBlock: @Composable () -> Unit = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                        ) {
+                            // Branch dropdown
+                            Box(modifier = Modifier.weight(1f)) {
+                                FormDropdown(
+                                    label = "Branch",
+                                    value = selectedBranchLabel,
+                                    expanded = branchDropdownExpanded,
+                                    onExpandChange = { expanded ->
+                                        branchDropdownExpanded = expanded
+                                        if (expanded && branchItems.isEmpty()) {
+                                            branchViewModel.loadBranches()
+                                        }
+                                    },
+                                    options = branchOptions,
+                                    onOptionSelected = { chosen ->
+                                        selectedBranchLabel = chosen
+                                        selectedBranchId = if (chosen == ALL_BRANCHES_LABEL) {
+                                            null
+                                        } else {
+                                            branchItems.find { (it.name ?: "") == chosen }?.id
+                                        }
+                                    }
+                                )
+                            }
+
+                            // Period dropdown
+                            Box(modifier = Modifier.weight(1f)) {
+                                FormDropdown(
+                                    label = "Period",
+                                    value = selectedPeriodLabel,
+                                    expanded = periodDropdownExpanded,
+                                    onExpandChange = { periodDropdownExpanded = it },
+                                    options = periodMapping.map { it.first },
+                                    onOptionSelected = { chosenLabel ->
+                                        selectedPeriodLabel = chosenLabel
+                                        selectedPeriodKey = periodMapping
+                                            .firstOrNull { it.first == chosenLabel }?.second
+                                            ?: "this_month"
+                                    }
+                                )
+                            }
                         }
                     }
+
+                    AdaptiveTwoColumnRow(
+                        isTwoColumn = tokens.isTablet,
+                        spacing = tokens.extraPadding,
+                        first = greetingBlock,
+                        second = filterBlock
+                    )
                 }
 
-                // 3. Key metrics grid
+                // 2. Key metrics grid (2 cols on mobile, 3 cols on tablet)
                 item {
                     KeyMetricsSection(kpis = kpis)
                 }
 
-                // 4. Sales targets progress bar (animated)
+                // 3. Sales Targets & Marketing Performance (Paired on tablet, stacked on mobile)
                 item {
-                    SalesTargetsSection(revenueData = revenueTrend)
+                    AdaptiveTwoColumnRow(
+                        isTwoColumn = tokens.isTablet,
+                        spacing = tokens.extraPadding,
+                        first = {
+                            SalesTargetsSection(revenueData = revenueTrend)
+                        },
+                        second = {
+                            MarketingPerformanceSection(marketingData = marketing)
+                        }
+                    )
                 }
 
-                // 5. Order status donut chart (animated)
+                // 4. Order Status & Stock Status Donut Charts (Paired on tablet, stacked on mobile)
                 item {
-                    orderStatus?.let { data ->
-                        DonutChartCard(
-                            title = data.title.ifBlank { "Order Status" },
-                            subtitle = data.subtitle,
-                            centerValue = "${data.totalOrders ?: 0}",
-                            centerLabel = "ORDERS",
-                            segments = data.segments.map { DonutSegment(it.count, parseColorSafely(it.color)) },
-                            legends = data.segments.map { LegendItemData(it.status, "${it.count.toInt()}", parseColorSafely(it.color)) }
-                        )
+                    val orderBlock: @Composable () -> Unit = {
+                        orderStatus?.let { data ->
+                            DonutChartCard(
+                                title = data.title.ifBlank { "Order Status" },
+                                subtitle = data.subtitle,
+                                centerValue = "${data.totalOrders ?: 0}",
+                                centerLabel = "ORDERS",
+                                segments = data.segments.map { DonutSegment(it.count, parseColorSafely(it.color)) },
+                                legends = data.segments.map { LegendItemData(it.status, "${it.count.toInt()}", parseColorSafely(it.color)) }
+                            )
+                        }
                     }
-                }
 
-                // 6. Stock status donut chart (animated)
-                item {
-                    stockStatus?.let { data ->
-                        DonutChartCard(
-                            title = data.title.ifBlank { "Stock Status" },
-                            subtitle = data.subtitle,
-                            centerValue = "${data.totalSKUs ?: 0}",
-                            centerLabel = "SKUS",
-                            segments = data.segments.map { DonutSegment(it.count, parseColorSafely(it.color)) },
-                            legends = data.segments.map { LegendItemData(it.status, "${it.count.toInt()}", parseColorSafely(it.color)) }
-                        )
+                    val stockBlock: @Composable () -> Unit = {
+                        stockStatus?.let { data ->
+                            DonutChartCard(
+                                title = data.title.ifBlank { "Stock Status" },
+                                subtitle = data.subtitle,
+                                centerValue = "${data.totalSKUs ?: 0}",
+                                centerLabel = "SKUS",
+                                segments = data.segments.map { DonutSegment(it.count, parseColorSafely(it.color)) },
+                                legends = data.segments.map { LegendItemData(it.status, "${it.count.toInt()}", parseColorSafely(it.color)) }
+                            )
+                        }
                     }
+
+                    AdaptiveTwoColumnRow(
+                        isTwoColumn = tokens.isTablet,
+                        spacing = tokens.extraPadding,
+                        first = orderBlock,
+                        second = stockBlock
+                    )
                 }
 
-                // 7. Today's attendance donut chart (animated)
+                // 5. Today's Attendance & Service Status Donut Charts (Paired on tablet, stacked on mobile)
                 item {
-                    attendance?.let { data ->
-                        DonutChartCard(
-                            title = data.title.ifBlank { "Today's Attendance" },
-                            subtitle = data.subtitle,
-                            centerValue = "${data.totalEmployees ?: 0}",
-                            centerLabel = "EMPLOYEES",
-                            segments = data.segments.map { DonutSegment(it.count, parseColorSafely(it.color)) },
-                            legends = data.segments.map { LegendItemData(it.status, "${it.count.toInt()}", parseColorSafely(it.color)) }
-                        )
+                    val attendanceBlock: @Composable () -> Unit = {
+                        attendance?.let { data ->
+                            DonutChartCard(
+                                title = data.title.ifBlank { "Today's Attendance" },
+                                subtitle = data.subtitle,
+                                centerValue = "${data.totalEmployees ?: 0}",
+                                centerLabel = "EMPLOYEES",
+                                segments = data.segments.map { DonutSegment(it.count, parseColorSafely(it.color)) },
+                                legends = data.segments.map { LegendItemData(it.status, "${it.count.toInt()}", parseColorSafely(it.color)) }
+                            )
+                        }
                     }
-                }
 
-                // 8. Marketing performance bars (animated)
-                item {
-                    MarketingPerformanceSection(marketingData = marketing)
-                }
-
-                // 9. Service status donut chart (animated)
-                item {
-                    serviceStatus?.let { data ->
-                        DonutChartCard(
-                            title = data.title.ifBlank { "Service Status" },
-                            subtitle = data.subtitle,
-                            centerValue = "${data.totalRequests ?: 0}",
-                            centerLabel = "REQUESTS",
-                            segments = data.segments.map { DonutSegment(it.count, parseColorSafely(it.color)) },
-                            legends = data.segments.map { LegendItemData(it.status, "${it.count.toInt()}", parseColorSafely(it.color)) }
-                        )
+                    val serviceBlock: @Composable () -> Unit = {
+                        serviceStatus?.let { data ->
+                            DonutChartCard(
+                                title = data.title.ifBlank { "Service Status" },
+                                subtitle = data.subtitle,
+                                centerValue = "${data.totalRequests ?: 0}",
+                                centerLabel = "REQUESTS",
+                                segments = data.segments.map { DonutSegment(it.count, parseColorSafely(it.color)) },
+                                legends = data.segments.map { LegendItemData(it.status, "${it.count.toInt()}", parseColorSafely(it.color)) }
+                            )
+                        }
                     }
+
+                    AdaptiveTwoColumnRow(
+                        isTwoColumn = tokens.isTablet,
+                        spacing = tokens.extraPadding,
+                        first = attendanceBlock,
+                        second = serviceBlock
+                    )
                 }
 
-                // 10. Top products ranking list
+                // 6. Top products ranking list
                 item {
                     TopProductsSection(
                         products = topProducts,
@@ -349,6 +416,7 @@ private fun GreetingCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .fillMaxHeight()
             .clip(RoundedCornerShape(tokens.cardCornerRadius))
             .background(Primary)
             .clickable { onNavigate("sales_lead") }
@@ -545,7 +613,7 @@ private fun SalesTargetsSection(revenueData: RevenueTrendData?) {
 }
 
 // ---------------------------------------------------------------
-// REUSABLE ANIMATED DONUT CHART COMPONENT
+// REUSABLE ATTRACTIVE ANIMATED DONUT CHART COMPONENT
 // ---------------------------------------------------------------
 private data class DonutSegment(val value: Float, val color: Color)
 private data class LegendItemData(val label: String, val count: String, val color: Color)
@@ -562,7 +630,12 @@ private fun DonutChartCard(
     val tokens = LocalAppTokens.current
     val animatedProgress = remember { Animatable(0f) }
 
-    // Restart the sweep animation whenever the segment data changes
+    // Total count for percentage calculation
+    val totalSum = remember(segments) {
+        segments.sumOf { it.value.toDouble() }.toFloat().coerceAtLeast(1f)
+    }
+
+    // Restart the sweep animation whenever segment values change
     LaunchedEffect(segments) {
         animatedProgress.snapTo(0f)
         animatedProgress.animateTo(
@@ -573,98 +646,195 @@ private fun DonutChartCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
+        shape = RoundedCornerShape(tokens.cardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
         border = BorderStroke(1.dp, sectionBorder)
     ) {
-        Column(modifier = Modifier.padding(tokens.screenPadding)) {
-            Text(
-                text = title,
-                fontSize = tokens.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = title_color
-            )
-            Text(
-                text = subtitle,
-                fontSize = tokens.caption,
-                color = iconMuted
-            )
-            Spacer(Modifier.height(tokens.extraPadding))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(tokens.screenPadding)
+        ) {
+            // Header Row: Card Title & Subtitle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        fontSize = tokens.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = title_color,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        fontSize = tokens.caption,
+                        color = iconMuted,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+            }
 
+            Spacer(Modifier.height(tokens.extraPadding * 1.15f))
+
+            // Body: Elevated Donut Chart on Left, Card Legends on Right
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Donut Chart Container
+                val donutDiameter = tokens.cardHeight * 1.15f
+                val strokeWidthDp = tokens.extraPadding * 1.35f
+
                 Box(
-                    modifier = Modifier.size(tokens.cardHeight * 1.1f),
+                    modifier = Modifier.size(donutDiameter),
                     contentAlignment = Alignment.Center
                 ) {
-                    val total = segments.sumOf { it.value.toDouble() }.toFloat().coerceAtLeast(1f)
-                    val strokeWidth = tokens.extraPadding * 1.5f
-
                     Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokePx = strokeWidthDp.toPx()
+                        val arcDiameter = size.minDimension - strokePx
+                        val topLeftOffset = Offset(strokePx / 2f, strokePx / 2f)
+                        val arcSize = Size(arcDiameter, arcDiameter)
+
+                        // 1. Soft Background Track Ring
+                        drawArc(
+                            color = light_grey,
+                            startAngle = 0f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = topLeftOffset,
+                            size = arcSize,
+                            style = Stroke(width = strokePx)
+                        )
+
+                        // 2. Animated Segments with Spacing Gap
+                        val visibleSegments = segments.filter { it.value > 0f }
+                        val segmentGapAngle = if (visibleSegments.size > 1) 3.5f else 0f
                         var startAngle = -90f
-                        segments.forEach { segment ->
-                            val fullSweepAngle = (segment.value / total) * 360f
-                            val sweepAngle = fullSweepAngle * animatedProgress.value
-                            drawArc(
-                                color = segment.color,
-                                startAngle = startAngle,
-                                sweepAngle = sweepAngle,
-                                useCenter = false,
-                                style = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Butt)
-                            )
-                            startAngle += fullSweepAngle
+
+                        visibleSegments.forEach { segment ->
+                            val rawSweep = (segment.value / totalSum) * 360f
+                            val sweep = ((rawSweep - segmentGapAngle) * animatedProgress.value).coerceAtLeast(0f)
+
+                            if (sweep > 0f) {
+                                drawArc(
+                                    color = segment.color,
+                                    startAngle = startAngle + (segmentGapAngle / 2f),
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    topLeft = topLeftOffset,
+                                    size = arcSize,
+                                    style = Stroke(
+                                        width = strokePx,
+                                        cap = StrokeCap.Round
+                                    )
+                                )
+                            }
+                            startAngle += rawSweep
                         }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = centerValue,
-                            fontSize = tokens.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = centerLabel,
-                            fontSize = tokens.label,
-                            color = iconMuted,
-                            fontWeight = FontWeight.Normal
-                        )
+
+                    // Elevated Center Circle with Value and Label
+                    Surface(
+                        modifier = Modifier
+                            .size(donutDiameter - (strokeWidthDp * 2.1f))
+                            .clip(CircleShape),
+                        shape = CircleShape,
+                        color = whiteBg,
+                        shadowElevation = 3.dp,
+                        border = BorderStroke(1.dp, sectionBorder.copy(alpha = 0.6f))
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = centerValue,
+                                fontSize = tokens.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                            Spacer(Modifier.height(1.dp))
+                            Text(
+                                text = centerLabel,
+                                fontSize = tokens.label,
+                                color = iconMuted,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = 0.5.sp
+                            )
+                        }
                     }
                 }
 
                 Spacer(Modifier.width(tokens.screenPadding))
 
+                // Legends Breakdown List
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.7f)
+                    verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f)
                 ) {
                     legends.forEach { legend ->
-                        Row(
+                        val countFloat = legend.count.toFloatOrNull() ?: 0f
+                        val percentInt = ((countFloat / totalSum) * 100).toInt()
+
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f),
+                            color = Primary_background,
+                            border = BorderStroke(1.dp, sectionBorder.copy(alpha = 0.5f))
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(tokens.iconSize * 0.45f)
-                                        .clip(CircleShape)
-                                        .background(legend.color)
-                                )
-                                Spacer(Modifier.width(tokens.extraPadding * 0.5f))
-                                Text(
-                                    text = legend.label,
-                                    fontSize = tokens.caption,
-                                    color = headerGrey
-                                )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = tokens.extraPadding * 0.75f, vertical = tokens.extraPadding * 0.45f),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(tokens.iconSize * 0.5f)
+                                            .clip(CircleShape)
+                                            .background(legend.color)
+                                    )
+                                    Spacer(Modifier.width(tokens.extraPadding * 0.5f))
+                                    Text(
+                                        text = legend.label,
+                                        fontSize = tokens.caption,
+                                        color = title_color,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = legend.count,
+                                        fontSize = tokens.caption,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TextPrimary
+                                    )
+                                    Text(
+                                        text = "($percentInt%)",
+                                        fontSize = tokens.label,
+                                        color = iconMuted
+                                    )
+                                }
                             }
-                            Text(
-                                text = legend.count,
-                                fontSize = tokens.caption,
-                                fontWeight = FontWeight.Medium,
-                                color = TextPrimary
-                            )
                         }
                     }
                 }

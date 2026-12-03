@@ -1,3 +1,4 @@
+@file:Suppress("unused")
 package com.cuso.tailor.view.composable
 
 import androidx.compose.foundation.background
@@ -31,7 +32,7 @@ fun TitleBar(
     modifier: Modifier = Modifier,
     title: String,
     subtitle: String? = null,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)? = null,
     // Optional Slot: Custom composable content (Badges, Buttons, Actions, etc.)
     trailingContent: (@Composable RowScope.() -> Unit)? = null
 ) {
@@ -67,24 +68,27 @@ fun TitleBar(
 //            }
         }
 
-        // Right: Custom slot content + Close button
+        // Right: Custom slot content + optional Close button
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             trailingContent?.invoke(this)
 
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Close",
-                tint = close_color,
-                modifier = Modifier
-                    .size(if (tokens.isTablet) 28.dp else 24.dp)
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() }
-                    ) { onClose() }
-            )
+            // Show the close icon only when onClose is provided
+            onClose?.let { close ->
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Close",
+                    tint = close_color,
+                    modifier = Modifier
+                        .size(if (tokens.isTablet) 28.dp else 24.dp)
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        ) { close() }
+                )
+            }
         }
     }
 }

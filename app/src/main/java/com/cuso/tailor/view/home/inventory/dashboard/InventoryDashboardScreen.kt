@@ -3,6 +3,10 @@
 package com.cuso.tailor.view.home.inventory.dashboard
 
 import android.annotation.SuppressLint
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +56,7 @@ import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.DataCardProgressBar
 import com.cuso.tailor.view.composable.InventoryDashboardSkeleton
 import com.cuso.tailor.view.composable.StatusBadge
+import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.InventoryViewModel
 import java.util.Locale
 
@@ -81,13 +86,22 @@ fun InventoryDashboardScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = Primary_background
+        containerColor = Primary_background,
+        topBar = {
+            TitleBar(
+                title = "Inventory Dashboard"
+            )
+        }
     ) { padding ->
         if (isLoading || isLoadingStockTrends || summary == null) {
             // Show layout-matched skeleton loader while inventory API data is loading
-            InventoryDashboardSkeleton(
-                modifier = Modifier.padding(padding)
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                InventoryDashboardSkeleton()
+            }
         } else {
             LazyColumn(
                 modifier = modifier
@@ -97,47 +111,6 @@ fun InventoryDashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(gap),
                 contentPadding = PaddingValues(top = gap, bottom = tokens.cardPadding)
             ) {
-                // Top Header: Overview Title & Live Sync Badge
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Overview",
-                            fontSize = tokens.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = Primary
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(tokens.cardCornerRadius))
-                                .background(greenBg)
-                                .border(
-                                    width = 1.dp,
-                                    color = darkGreenBg.copy(alpha = 0.25f),
-                                    shape = RoundedCornerShape(tokens.cardCornerRadius)
-                                )
-                                .padding(horizontal = gap * 0.85f, vertical = gap * 0.35f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(gap * 0.5f)
-                                    .background(chartEmerald, CircleShape)
-                            )
-                            Spacer(Modifier.width(gap * 0.5f))
-                            Text(
-                                text = "Live sync",
-                                color = chartGreenDeep,
-                                fontSize = tokens.caption,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-
                 // Adaptive Metric Summary Cards Grid (2 columns on mobile, 3 columns on tablet)
                 item {
                     val metricCards = listOf(
@@ -873,8 +846,19 @@ fun StockHealthSectionCard(
 ) {
     val tokens = LocalAppTokens.current
     val gap = tokens.extraPadding
-    val donutContainerSize = tokens.cardHeight * 1.2f
-    val donutRingSize = tokens.cardHeight * 1.05f
+    val donutDiameter = tokens.cardHeight * 1.15f
+    val strokeWidthDp = tokens.extraPadding * 1.35f
+
+    val segments = stockHealth?.segments ?: emptyList()
+    val animatedProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(segments) {
+        animatedProgress.snapTo(0f)
+        animatedProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing)
+        )
+    }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -886,7 +870,7 @@ fun StockHealthSectionCard(
             Text(
                 text = "Stock Health",
                 fontSize = tokens.bodyMedium,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 color = Primary
             )
 
@@ -895,103 +879,143 @@ fun StockHealthSectionCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(donutContainerSize),
+                    .height(tokens.cardHeight * 1.25f),
                 contentAlignment = Alignment.Center
             ) {
-                val segments = stockHealth?.segments ?: emptyList()
-                Canvas(modifier = Modifier.size(donutRingSize)) {
-                    var startAngle = -90f
-                    val strokeWidth = (tokens.extraPadding * 1.15f).toPx()
+                Box(
+                    modifier = Modifier.size(donutDiameter),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokePx = strokeWidthDp.toPx()
+                        val arcDiameter = size.minDimension - strokePx
+                        val topLeftOffset = Offset(strokePx / 2f, strokePx / 2f)
+                        val arcSize = Size(arcDiameter, arcDiameter)
 
-                    if (segments.isEmpty()) {
+                        // Background track ring
                         drawArc(
-                            color = BorderGray,
+                            color = light_grey,
                             startAngle = 0f,
                             sweepAngle = 360f,
                             useCenter = false,
-                            style = Stroke(width = strokeWidth)
+                            topLeft = topLeftOffset,
+                            size = arcSize,
+                            style = Stroke(width = strokePx)
                         )
-                    } else {
+
+                        val segmentGapAngle = if (segments.size > 1) 3.5f else 0f
+                        var startAngle = -90f
+
                         segments.forEach { seg ->
-                            val sweepAngle = (seg.percent.toFloat() / 100f) * 360f
+                            val rawSweep = (seg.percent.toFloat() / 100f) * 360f
+                            val sweep = ((rawSweep - segmentGapAngle) * animatedProgress.value).coerceAtLeast(0f)
                             val parsedColor = try {
                                 Color(seg.color.toColorInt())
                             } catch (_: Exception) {
                                 chartEmerald
                             }
 
-                            drawArc(
-                                color = parsedColor,
-                                startAngle = startAngle,
-                                sweepAngle = sweepAngle,
-                                useCenter = false,
-                                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                            )
-                            startAngle += sweepAngle
+                            if (sweep > 0f) {
+                                drawArc(
+                                    color = parsedColor,
+                                    startAngle = startAngle + (segmentGapAngle / 2f),
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    topLeft = topLeftOffset,
+                                    size = arcSize,
+                                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                                )
+                            }
+                            startAngle += rawSweep
                         }
                     }
-                }
 
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "${stockHealth?.total ?: 0}",
-                        fontSize = tokens.bodyLarge,
-                        fontWeight = FontWeight.Medium,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "Total Items",
-                        fontSize = tokens.label,
-                        color = mutedText,
-                        fontWeight = FontWeight.Medium
-                    )
+                    // Elevated center pill
+                    Surface(
+                        modifier = Modifier
+                            .size(donutDiameter - (strokeWidthDp * 2.1f))
+                            .clip(CircleShape),
+                        shape = CircleShape,
+                        color = whiteBg,
+                        shadowElevation = 3.dp,
+                        border = BorderStroke(1.dp, sectionBorder.copy(alpha = 0.6f))
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "${stockHealth?.total ?: 0}",
+                                fontSize = tokens.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                            Spacer(Modifier.height(1.dp))
+                            Text(
+                                text = "TOTAL ITEMS",
+                                fontSize = tokens.label,
+                                color = iconMuted,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
                 }
             }
 
             Spacer(Modifier.height(gap * 1.15f))
 
-            stockHealth?.segments?.forEach { seg ->
-                val parsedColor = try {
-                    Color(seg.color.toColorInt())
-                } catch (_: Exception) {
-                    chartEmerald
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = gap * 0.35f),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(gap * 0.65f)
-                                .background(parsedColor, CircleShape)
-                        )
-                        Spacer(Modifier.width(gap * 0.7f))
-                        Text(
-                            text = seg.label,
-                            fontSize = tokens.bodySmall,
-                            color = textSubdued,
-                            fontWeight = FontWeight.Medium
-                        )
+            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
+                stockHealth?.segments?.forEach { seg ->
+                    val parsedColor = try {
+                        Color(seg.color.toColorInt())
+                    } catch (_: Exception) {
+                        chartEmerald
                     }
 
-                    Row {
-                        Text(
-                            text = "${seg.count}",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = " (${seg.percent}%)",
-                            fontSize = tokens.caption,
-                            color = mutedText,
-                            fontWeight = FontWeight.Medium
-                        )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f),
+                        color = Primary_background,
+                        border = BorderStroke(1.dp, sectionBorder.copy(alpha = 0.5f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = gap * 0.75f, vertical = gap * 0.45f),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(tokens.iconSize * 0.5f)
+                                        .clip(CircleShape)
+                                        .background(parsedColor)
+                                )
+                                Spacer(Modifier.width(gap * 0.5f))
+                                Text(
+                                    text = seg.label,
+                                    fontSize = tokens.bodySmall,
+                                    color = textSubdued,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "${seg.count}",
+                                    fontSize = tokens.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextPrimary
+                                )
+                                Text(
+                                    text = "(${seg.percent}%)",
+                                    fontSize = tokens.caption,
+                                    color = mutedText
+                                )
+                            }
+                        }
                     }
                 }
             }

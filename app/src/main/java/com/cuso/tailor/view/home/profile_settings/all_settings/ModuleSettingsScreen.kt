@@ -152,6 +152,8 @@ fun ModuleSettingsScreen(
         onNavigateDesignSetup,
         onConfigureMarketing,
         onConfigureFinance,
+        onNavigateGstSettings,
+        onNavigateTaxRates,
         onConfigureInventory,
         onNavigateWarehouse,
         onNavigateFloorOverview,
@@ -211,6 +213,52 @@ fun ModuleSettingsScreen(
                     )
                 ),
                 onConfigure = { checkAndNavigate("sales", "designSetup", "Sales", onConfigureSales) }
+            ),
+
+            // Finance
+            ModuleSettingItem(
+                id = "finance",
+                title = "Finance",
+                description = "Configure tax registrations, GST settings, tax rates, and statutory rules.",
+                icon = R.drawable.finance,
+                tags = listOf("Taxes", "Tax Register", "Tax Rates"),
+                isConfigured = true,
+                subItems = listOf(
+                    ModuleSubItem(
+                        title = "Taxes",
+                        children = listOf(
+                            ModuleSubItem(
+                                title = "Tax Register",
+                                permissionModule = "finance",
+                                permissionFeature = "finTaxRegistration",
+                                onClick = {
+                                    checkAndNavigate(
+                                        module = "finance",
+                                        feature = "finTaxRegistration",
+                                        permissionLabel = "Finance - Tax Register",
+                                        action = onNavigateGstSettings
+                                    )
+                                }
+                            ),
+                            ModuleSubItem(
+                                title = "Tax Rates & Rules",
+                                permissionModule = "finance",
+                                permissionFeature = "finTaxRatesRules",
+                                onClick = {
+                                    checkAndNavigate(
+                                        module = "finance",
+                                        feature = "finTaxRatesRules",
+                                        permissionLabel = "Finance - Tax Rates & Rules",
+                                        action = onNavigateTaxRates
+                                    )
+                                }
+                            )
+                        )
+                    )
+                ),
+                onConfigure = {
+                    checkAndNavigate("finance", "finTaxRegistration", "Finance", onNavigateGstSettings)
+                }
             ),
 
             // Inventory
@@ -308,6 +356,66 @@ fun ModuleSettingsScreen(
                     )
                 ),
                 onConfigure = { checkAndNavigate("hr", "employeeManagement", "Human Resources", onConfigureHR) }
+            ),
+
+            // Marketing (hidden automatically until dropdown sub-items are added)
+            ModuleSettingItem(
+                id = "marketing",
+                title = "Marketing",
+                description = "Manage campaigns, promotions, and channel configuration.",
+                icon = R.drawable.ic_modules,
+                tags = listOf("Campaigns", "Channels"),
+                isConfigured = false,
+                subItems = emptyList(),
+                onConfigure = onConfigureMarketing
+            ),
+
+            // Logistics (hidden automatically until dropdown sub-items are added)
+            ModuleSettingItem(
+                id = "logistics",
+                title = "Logistics",
+                description = "Configure courier partners, delivery zones, and tracking rules.",
+                icon = R.drawable.ic_modules,
+                tags = listOf("Delivery", "Couriers"),
+                isConfigured = false,
+                subItems = emptyList(),
+                onConfigure = onConfigureLogistics
+            ),
+
+            // IT (hidden automatically until dropdown sub-items are added)
+            ModuleSettingItem(
+                id = "it",
+                title = "IT",
+                description = "Manage devices, integrations, and backup policies.",
+                icon = R.drawable.ic_modules,
+                tags = listOf("Devices", "Integrations"),
+                isConfigured = false,
+                subItems = emptyList(),
+                onConfigure = onConfigureIT
+            ),
+
+            // Legal (hidden automatically until dropdown sub-items are added)
+            ModuleSettingItem(
+                id = "legal",
+                title = "Legal",
+                description = "Configure compliance checklists, contracts, and license reminders.",
+                icon = R.drawable.ic_modules,
+                tags = listOf("Compliance", "Contracts"),
+                isConfigured = false,
+                subItems = emptyList(),
+                onConfigure = onConfigureLegal
+            ),
+
+            // Security (hidden automatically until dropdown sub-items are added)
+            ModuleSettingItem(
+                id = "security",
+                title = "Security",
+                description = "Configure user access, audit logging, and API security.",
+                icon = R.drawable.ic_modules,
+                tags = listOf("Roles", "Audit Logs"),
+                isConfigured = false,
+                subItems = emptyList(),
+                onConfigure = onConfigureSecurity
             )
         )
     }
@@ -354,6 +462,11 @@ fun ModuleSettingsScreen(
                     emptyList()
                 } else {
                     filterVisibleSubItems(module.subItems)
+                }
+
+                // Show only modules that have at least one visible dropdown sub-item
+                if (visibleSubItems.isEmpty()) {
+                    return@mapNotNull null
                 }
 
                 if (query.isBlank()) {

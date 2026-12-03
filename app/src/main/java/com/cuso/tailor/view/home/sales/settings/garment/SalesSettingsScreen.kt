@@ -18,9 +18,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
-import androidx.compose.material3.TabRowDefaults.PrimaryIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import com.cuso.tailor.view.composable.AppUnderlineTabRow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -223,128 +223,93 @@ fun GarmentTypeContent(
                         if (segments.isNotEmpty()) {
                             val safeIndex = selectedSegmentIndex.coerceIn(0, segments.size - 1)
 
-                            PrimaryScrollableTabRow(
-                                selectedTabIndex = safeIndex,
-                                edgePadding = tokens.screenPadding,
-                                containerColor = whiteBg,
-                                divider = {
-                                    HorizontalDivider(
-                                        color = title_border,
-                                        thickness = 2.dp
-                                    )
-                                },
-                                indicator = {
-                                    PrimaryIndicator(
-                                        modifier = Modifier.tabIndicatorOffset(safeIndex),
-                                        color = Primary,
-                                        height = 2.5.dp
-                                    )
-                                }
-                            ) {
-                                segments.forEachIndexed { index, segmentItem ->
-                                    val isSelected = safeIndex == index
-
-                                    Tab(
-                                        selected = isSelected,
-                                        onClick = {
-                                            selectedSegmentIndex = index
-                                        },
-                                        text = {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center
+                            // Use equal-width full tabs for <= 3 segments and scrollable tabs for > 3 segments
+                            AppUnderlineTabRow(
+                                tabs = segments.map { it.name },
+                                selectedIndex = safeIndex,
+                                onTabSelected = { selectedSegmentIndex = it },
+                                isScrollable = segments.size > 3,
+                                trailingContent = { index, isSelected ->
+                                    if (isSelected) {
+                                        val segmentItem = segments[index]
+                                        Box {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clickable(
+                                                        indication = null,
+                                                        interactionSource = remember { MutableInteractionSource() }
+                                                    ) {
+                                                        menuExpandedSegmentId = segmentItem.id
+                                                    },
+                                                contentAlignment = Alignment.Center
                                             ) {
-                                                Text(
-                                                    text = segmentItem.name,
-                                                    fontSize = tokens.bodyMedium,
-                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (isSelected) Primary else TextSecondary
+                                                Icon(
+                                                    imageVector = Icons.Default.MoreVert,
+                                                    contentDescription = "Segment Options",
+                                                    tint = Primary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+
+                                            DropdownMenu(
+                                                expanded = menuExpandedSegmentId == segmentItem.id,
+                                                onDismissRequest = { menuExpandedSegmentId = null },
+                                                containerColor = whiteBg
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = "Edit",
+                                                            fontSize = tokens.bodyMedium,
+                                                            color = title_color
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        menuExpandedSegmentId = null
+                                                        onEditSegmentClick(segmentItem)
+                                                    }
                                                 )
 
-                                                if (isSelected) {
-                                                    Spacer(Modifier.width(4.dp))
-
-                                                    Box {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(24.dp)
-                                                                .clickable(
-                                                                    indication = null,
-                                                                    interactionSource = remember { MutableInteractionSource() }
-                                                                ) {
-                                                                    menuExpandedSegmentId = segmentItem.id
-                                                                },
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.MoreVert,
-                                                                contentDescription = "Segment Options",
-                                                                tint = Primary,
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        }
-
-                                                        DropdownMenu(
-                                                            expanded = menuExpandedSegmentId == segmentItem.id,
-                                                            onDismissRequest = { menuExpandedSegmentId = null },
-                                                            containerColor = whiteBg
-                                                        ) {
-                                                            DropdownMenuItem(
-                                                                text = {
-                                                                    Text(
-                                                                        text = "Edit",
-                                                                        fontSize = tokens.bodyMedium,
-                                                                        color = title_color
-                                                                    )
-                                                                },
-                                                                onClick = {
-                                                                    menuExpandedSegmentId = null
-                                                                    onEditSegmentClick(segmentItem)
-                                                                }
-                                                            )
-
-                                                            DropdownMenuItem(
-                                                                text = {
-                                                                    Text(
-                                                                        text = "Delete",
-                                                                        fontSize = tokens.bodyMedium,
-                                                                        color = redText
-                                                                    )
-                                                                },
-                                                                onClick = {
-                                                                    menuExpandedSegmentId = null
-                                                                    segmentToDelete = segmentItem
-                                                                }
-                                                            )
-
-                                                            val statusActionText =
-                                                                when (segmentItem.status.lowercase()) {
-                                                                    "active" -> "Inactive"
-                                                                    "draft", "inactive" -> "Active"
-                                                                    else -> "Active"
-                                                                }
-
-                                                            DropdownMenuItem(
-                                                                text = {
-                                                                    Text(
-                                                                        text = statusActionText,
-                                                                        fontSize = tokens.bodyMedium,
-                                                                        color = title_color
-                                                                    )
-                                                                },
-                                                                onClick = {
-                                                                    menuExpandedSegmentId = null
-                                                                    segmentToToggleStatus = segmentItem
-                                                                }
-                                                            )
-                                                        }
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = "Delete",
+                                                            fontSize = tokens.bodyMedium,
+                                                            color = redText
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        menuExpandedSegmentId = null
+                                                        segmentToDelete = segmentItem
                                                     }
-                                                }
+                                                )
+
+                                                val statusActionText =
+                                                    when (segmentItem.status.lowercase()) {
+                                                        "active" -> "Inactive"
+                                                        "draft", "inactive" -> "Active"
+                                                        else -> "Active"
+                                                    }
+
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = statusActionText,
+                                                            fontSize = tokens.bodyMedium,
+                                                            color = title_color
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        menuExpandedSegmentId = null
+                                                        segmentToToggleStatus = segmentItem
+                                                    }
+                                                )
                                             }
                                         }
-                                    )
+                                    }
                                 }
-                            }
+                            )
                         }
 
                         // Use weight(1f) to ensure LazyColumn only occupies remaining space and does not overflow

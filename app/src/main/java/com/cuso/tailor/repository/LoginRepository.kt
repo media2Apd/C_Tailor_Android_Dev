@@ -61,11 +61,11 @@ class LoginRepository @Inject constructor(
             db.tokensDao().insertTokens(
                 TokensEntity(
                     userId = user.id,
-                    accessToken = tokens.accessToken.orEmpty(),
-                    refreshToken = tokens.refreshToken.orEmpty(),
-                    csrfToken = tokens.csrfToken.orEmpty(),
-                    sessionLoginToken = tokens.sessionLoginToken.orEmpty(),
-                    orgToken = tokens.orgToken.orEmpty()
+                    accessToken = tokens.accessToken,
+                    refreshToken = tokens.refreshToken,
+                    csrfToken = tokens.csrfToken,
+                    sessionLoginToken = tokens.sessionLoginToken,
+                    orgToken = tokens.orgToken
                 )
             )
         }

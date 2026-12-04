@@ -67,8 +67,8 @@ class TokenAuthenticator @Inject constructor(
                 val refreshResponse = refreshClient.newCall(refreshRequest).execute()
                 android.util.Log.d("TOKEN_REFRESH", "🔄 Refresh API Response Code: ${refreshResponse.code}")
 
-                if (refreshResponse.isSuccessful && refreshResponse.body != null) {
-                    val rawJson = refreshResponse.body!!.string()
+                if (refreshResponse.isSuccessful) {
+                    val rawJson = refreshResponse.body.string()
                     val jsonObject = gson.fromJson(rawJson, JsonObject::class.java)
 
                     // Extract new tokens from the server response with fallback to prevent wiping out tokens
@@ -85,7 +85,7 @@ class TokenAuthenticator @Inject constructor(
                             tokensDao.insertTokens(
                                 currentTokens.copy(
                                     accessToken = newAccessToken,
-                                    refreshToken = newRefreshToken ?: ""
+                                    refreshToken = newRefreshToken
                                 )
                             )
                         }

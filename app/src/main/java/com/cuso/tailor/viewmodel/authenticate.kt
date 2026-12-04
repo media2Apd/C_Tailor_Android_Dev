@@ -549,14 +549,14 @@ class Authenticate @Inject constructor(
         // Safety check: ensure TokensDao directly receives the refreshToken from LoginData
         val currentTokens = tokensDao.getTokens()
         if (currentTokens == null || currentTokens.refreshToken.isBlank()) {
-            val fallbackRefreshToken = loginData.tokens.refreshToken.orEmpty()
+            val fallbackRefreshToken = loginData.tokens.refreshToken
             if (fallbackRefreshToken.isNotBlank()) {
                 tokensDao.insertTokens(
                     TokensEntity(
                         id = currentTokens?.id ?: 1,
                         accessToken = loginData.tokens.accessToken,
                         refreshToken = fallbackRefreshToken,
-                        csrfToken = loginData.tokens.csrfToken.orEmpty(),
+                        csrfToken = loginData.tokens.csrfToken,
                         orgToken = loginData.tokens.orgToken,
                         sessionLoginToken = loginData.tokens.sessionLoginToken,
                         userId = loginData.user.userId

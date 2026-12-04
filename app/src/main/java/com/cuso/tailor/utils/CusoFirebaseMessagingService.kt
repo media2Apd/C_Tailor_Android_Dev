@@ -59,7 +59,7 @@ class CusoFirebaseMessagingService : FirebaseMessagingService() {
         message: String,
         notificationId: Int
     ) {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         val defaultSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
         // Create High Importance NotificationChannel for Android 8.0+ (API 26+)

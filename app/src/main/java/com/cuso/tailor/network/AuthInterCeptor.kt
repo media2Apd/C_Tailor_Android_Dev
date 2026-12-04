@@ -67,7 +67,7 @@ class AuthInterceptor @Inject constructor(
             }.build()
         }
 
-        var response = chain.proceed(request)
+        val response = chain.proceed(request)
 
         // Handle 401 Unauthorized errors
         if (response.code == 401 && !isAuthRoute) {
@@ -154,7 +154,7 @@ class AuthInterceptor @Inject constructor(
             Log.d(TAG, "🔄 Refresh API Status Code: ${refreshResponse.code}")
 
             if (refreshResponse.isSuccessful) {
-                val resBody = refreshResponse.body?.string() ?: ""
+                val resBody = refreshResponse.body.string()
                 Log.d(TAG, "🔄 Refresh API Response Body: $resBody")
 
                 val jsonObj = JSONObject(resBody)

@@ -72,10 +72,14 @@
             android:value="true" />
 
         <!--Notification-->
-        <!-- Default notification channel & icon used when app is in background/killed -->
+        <!-- Default notification channel, icon & color for background FCM push messages -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="cuso_general_notifications" />
+
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
 
         <service
             android:name=".utils.CusoFirebaseMessagingService"

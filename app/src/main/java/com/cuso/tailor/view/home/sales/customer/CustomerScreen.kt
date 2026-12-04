@@ -264,7 +264,6 @@ fun CustomerScreen(
                 // Fixed top TitleBar: Never obscured by FilterDrawer
                 TitleBar(title = "Customers", onClose = onClose)
 
-                HorizontalDivider(color = title_border)
 
                 // Container hosting Content and slide-in Filter Drawer below TitleBar
                 Box(

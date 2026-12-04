@@ -57,15 +57,15 @@ class LoginRepository @Inject constructor(
                 saveOrgTables(org)
             }
 
-            // 6. Save Tokens
+            // 6. Save Tokens (with safe fallback for refreshToken)
             db.tokensDao().insertTokens(
                 TokensEntity(
                     userId = user.id,
-                    accessToken = tokens.accessToken,
-                    refreshToken = tokens.refreshToken,
-                    csrfToken = tokens.csrfToken,
-                    sessionLoginToken = tokens.sessionLoginToken,
-                    orgToken = tokens.orgToken
+                    accessToken = tokens.accessToken.orEmpty(),
+                    refreshToken = tokens.refreshToken.orEmpty(),
+                    csrfToken = tokens.csrfToken.orEmpty(),
+                    sessionLoginToken = tokens.sessionLoginToken.orEmpty(),
+                    orgToken = tokens.orgToken.orEmpty()
                 )
             )
         }

@@ -46,11 +46,14 @@ import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.sales.CustomerMeasurementRecordDto
 import com.cuso.tailor.model.sales.CustomerOrderItemDto
 import com.cuso.tailor.model.sales.CustomerProfileDetailDto
+import com.cuso.tailor.model.settings.BranchItem
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.home.formatIndianNumber
 import com.cuso.tailor.view.home.toIsoDate
+import com.cuso.tailor.viewmodel.BranchUiState
+import com.cuso.tailor.viewmodel.BranchViewModel
 import com.cuso.tailor.viewmodel.CustomerCreateState
 import com.cuso.tailor.viewmodel.CustomerDetailUiState
 import com.cuso.tailor.viewmodel.CustomerFormState
@@ -74,6 +77,7 @@ fun CustomerDetailScreen(
     isCreateMode: Boolean = false,
     viewModel: CustomerViewModel = hiltViewModel(),
     salesViewModel: SalesViewModel = hiltViewModel(),
+    branchViewModel: BranchViewModel = hiltViewModel(),
     startInEditMode: Boolean = false,
     onClose: () -> Unit = { navController.popBackStack() },
     onUpdateSuccess: () -> Unit = onClose,
@@ -98,6 +102,10 @@ fun CustomerDetailScreen(
     val ordersList by salesViewModel.customerOrders.collectAsState()
     val isLoadingOrders by salesViewModel.isLoadingCustomerOrders.collectAsState()
     val ordersError by salesViewModel.customerOrdersError.collectAsState()
+
+    // Fetch branches dynamically from API
+    val branchUiState by branchViewModel.uiState.collectAsState()
+    val branches = (branchUiState as? BranchUiState.Success)?.branches.orEmpty()
 
     // Convert tab titles to TabItem list for the reusable SettingsTabs component
     val profileTabs = remember {
@@ -150,6 +158,7 @@ fun CustomerDetailScreen(
     }
 
     LaunchedEffect(customerId, isCreateMode) {
+        branchViewModel.loadBranches()
         if (!isCreateMode && customerId.isNotBlank()) {
             viewModel.loadCustomerDetail(customerId)
             salesViewModel.fetchCustomerProfileDetail(customerId)
@@ -203,6 +212,14 @@ fun CustomerDetailScreen(
         }
     }
 
+    // Prefill form state when view-one customer profile API loads
+    LaunchedEffect(customerProfile) {
+        customerProfile?.preferredContactMethod?.takeIf { it.isNotBlank() }?.let { method ->
+            val normalizedMethod = if (method.equals("whatsapp", ignoreCase = true)) "Whatsapp" else method
+            viewModel.onContactMethodChange(normalizedMethod)
+        }
+    }
+
     val screenTitle = when {
         isCreateMode -> "Create Customer"
         isEditMode -> "Edit Customer"
@@ -244,6 +261,11 @@ fun CustomerDetailScreen(
                 onEditClick = {
                     isEditMode = true
                     selectedTab = 0
+                    // Prefill preferredContactMethod from view-one API into form state on edit click
+                    customerProfile?.preferredContactMethod?.takeIf { it.isNotBlank() }?.let { method ->
+                        val normalizedMethod = if (method.equals("whatsapp", ignoreCase = true)) "Whatsapp" else method
+                        viewModel.onContactMethodChange(normalizedMethod)
+                    }
                     onRequestEdit()
                 },
                 onCancelClick = {
@@ -324,10 +346,11 @@ fun CustomerDetailScreen(
                             customerProfile = if (isCreateMode) null else customerProfile,
                             formState = formState,
                             viewModel = viewModel,
+                            branches = branches,
                             isEditable = isFieldEditable,
                             errorField = errorField
                         )
-                    } else if (selectedTab == 1) {
+                    }else if (selectedTab == 1) {
                         CustomerMeasurementsTabContent(
                             customerProfile = customerProfile,
                             formState = formState,
@@ -363,6 +386,7 @@ private fun ProfileAndDetailsTabContent(
     customerProfile: CustomerProfileDetailDto?,
     formState: CustomerFormState,
     viewModel: CustomerViewModel,
+    branches: List<BranchItem>,
     isEditable: Boolean,
     errorField: String?
 ) {
@@ -380,6 +404,7 @@ private fun ProfileAndDetailsTabContent(
                     customerProfile = customerProfile,
                     formState = formState,
                     viewModel = viewModel,
+                    branches = branches,
                     isEditable = isEditable,
                     errorField = errorField,
                     modifier = Modifier.weight(1f).fillMaxHeight()
@@ -420,6 +445,7 @@ private fun ProfileAndDetailsTabContent(
                 customerProfile = customerProfile,
                 formState = formState,
                 viewModel = viewModel,
+                branches = branches,
                 isEditable = isEditable,
                 errorField = errorField
             )
@@ -449,6 +475,7 @@ private fun BasicCustomerInfoCard(
     customerProfile: CustomerProfileDetailDto?,
     formState: CustomerFormState,
     viewModel: CustomerViewModel,
+    branches: List<BranchItem>,
     isEditable: Boolean,
     errorField: String?,
     modifier: Modifier = Modifier
@@ -636,11 +663,16 @@ private fun BasicCustomerInfoCard(
         Spacer(Modifier.height(tokens.extraPadding))
 
         FormLabel("Assigned Branch")
+        val branchOptions = remember(branches, customerProfile) {
+            (branches.mapNotNull { it.name?.takeIf { n -> n.isNotBlank() } } +
+                    listOfNotNull(customerProfile?.branchId?.name?.takeIf { it.isNotBlank() }))
+                .distinct()
+        }
         FormDropdown(
             value = assignedBranch.ifEmpty { "Select branch" },
             expanded = branchExpanded && isEditable,
             onExpandChange = { if (isEditable) branchExpanded = it },
-            options = listOfNotNull(customerProfile?.branchId?.name?.takeIf { it.isNotBlank() }).distinct(),
+            options = branchOptions,
             onOptionSelected = { assignedBranch = it },
             enabled = isEditable
         )
@@ -1143,7 +1175,7 @@ private fun CustomerMeasurementRecordCard(record: CustomerMeasurementRecordDto) 
                                     text = fieldLabel,
                                     fontSize = tokens.caption,
                                     color = TextSecondary,
-                                    maxLines = 2,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(Modifier.height(8.dp))
@@ -1681,14 +1713,10 @@ private fun CustomerBottomActionBar(
                                 .weight(1f)
                                 .height(tokens.buttonHeight),
                             shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Primary)
+                            colors = ButtonDefaults.buttonColors(containerColor = Primary, disabledContainerColor = disabled)
                         ) {
                             if (isSubmitting) {
-                                CircularProgressIndicator(
-                                    color = whiteBg,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(tokens.iconSize)
-                                )
+                               CirculerProgressIndicatorSmall()
                             } else {
                                 Text(
                                     text = if (isCreateMode) "Create Customer" else "Update Customer",

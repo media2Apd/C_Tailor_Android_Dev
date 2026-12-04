@@ -29,6 +29,8 @@ import com.cuso.tailor.model.login_forgotPassword_resetPassword.OrganizationDeta
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.RegisterVerifyOtpResponse
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.ChangeTemporaryPasswordRequest
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.ChangeTemporaryPasswordResponse
+import com.cuso.tailor.model.login_forgotPassword_resetPassword.RefreshTokenRequest
+import com.cuso.tailor.model.login_forgotPassword_resetPassword.RefreshTokenResponse
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.TwoFactorStatusData
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.TwoFactorStatusResponse
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.VerifyTwoFARequest
@@ -47,6 +49,7 @@ import com.cuso.tailor.repository.LoginRepository
 import com.cuso.tailor.utils.launchBusy
 import com.cuso.tailor.utils.toformatCurrency
 import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -57,14 +60,24 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import javax.inject.Inject
 
 // Authentication Endpoints
+private const val REFRESH_TOKEN_URL = "/api/auth/refresh-token"
 private const val VERIFY_2FA_URL = "/api/auth/login/verify-2fa"
 private const val CHANGE_TEMP_PASSWORD_URL = "/api/account-setup/change-password"
 private const val PERMISSIONS_ME_URL = "/api/permissions/me"
 private const val PLAN_MODULES_URL = "/api/common/plan-setups/customer/my-plan-modules"
 private const val TWO_FA_STATUS_URL = "/api/two-factor/status"
+private const val FCM_REGISTER_URL = "/api/notifications/fcm/register"
+private const val FCM_UNREGISTER_URL = "/api/notifications/fcm/unregister"
+
+private data class FcmActionResponse(
+    val success: Boolean = false,
+    val message: String? = null
+)
 
 sealed class UiState {
     object Idle : UiState()
@@ -199,6 +212,11 @@ class Authenticate @Inject constructor(
             loadOrganization()
             loadSettings()
             loadTokens()
+
+            // Sync FCM Token immediately if user is already logged in
+            if (tokensDao.getTokens() != null) {
+                registerFcmTokenOnServer()
+            }
 
             // Observe user flow to update Crashlytics metadata when available
             user.collect { currentUser ->
@@ -349,18 +367,9 @@ class Authenticate @Inject constructor(
                         }
                         res.success -> {
                             val responseData = res.data
-                            val hasValidUser = (responseData?.user as Any?) != null
-                            val hasValidTokens = (responseData?.tokens as Any?) != null
 
                             // Preserve existing pending user/org data when change-password omits them
-                            val mergedData = when {
-                                responseData != null -> responseData
-                                pendingSetupLoginData != null -> pendingSetupLoginData!!.copy(
-                                    tokens = pendingSetupLoginData!!.tokens,
-                                    setup = responseData?.setup ?: pendingSetupLoginData!!.setup
-                                )
-                                else -> null
-                            }
+                            val mergedData = responseData ?: pendingSetupLoginData
 
                             if (mergedData != null) {
                                 pendingSetupLoginData = mergedData
@@ -533,8 +542,28 @@ class Authenticate @Inject constructor(
      * Persists session tokens, organization details, and user permissions after authentication.
      */
     private suspend fun completeLoginSession(loginData: LoginData) {
+        // Save complete login state to repository and database
         loginRepository.saveLoginData(loginData)
         _loginData.value = loginData
+
+        // Safety check: ensure TokensDao directly receives the refreshToken from LoginData
+        val currentTokens = tokensDao.getTokens()
+        if (currentTokens == null || currentTokens.refreshToken.isBlank()) {
+            val fallbackRefreshToken = loginData.tokens.refreshToken.orEmpty()
+            if (fallbackRefreshToken.isNotBlank()) {
+                tokensDao.insertTokens(
+                    TokensEntity(
+                        id = currentTokens?.id ?: 1,
+                        accessToken = loginData.tokens.accessToken,
+                        refreshToken = fallbackRefreshToken,
+                        csrfToken = loginData.tokens.csrfToken.orEmpty(),
+                        orgToken = loginData.tokens.orgToken,
+                        sessionLoginToken = loginData.tokens.sessionLoginToken,
+                        userId = loginData.user.userId
+                    )
+                )
+            }
+        }
 
         val token = "Bearer ${loginData.tokens.accessToken}"
 
@@ -609,6 +638,7 @@ class Authenticate @Inject constructor(
         }
 
         loadTokens()
+        registerFcmTokenOnServer()
 
         _accountState.value = UiState.LoginSuccess(
             firstName = loginData.user.firstName,
@@ -817,6 +847,48 @@ class Authenticate @Inject constructor(
     }
 
     // -------------------------------------------------------------------------
+    // Refresh Token
+    // -------------------------------------------------------------------------
+
+    fun refreshToken(
+        onSuccess: (String) -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val currentTokens = tokensDao.getTokens()
+            val existingRefreshToken = currentTokens?.refreshToken
+
+            if (existingRefreshToken.isNullOrBlank()) {
+                onError("No refresh token found in database")
+                return@launch
+            }
+
+            val request = RefreshTokenRequest(refreshToken = existingRefreshToken)
+
+            val result = apiRepo.request<RefreshTokenResponse> {
+                post(REFRESH_TOKEN_URL, request)
+            }
+
+            result.fold(
+                onSuccess = { res ->
+                    if (res.refreshToken.isNotBlank()) {
+                        tokensDao.insertTokens(
+                            currentTokens.copy(refreshToken = res.refreshToken)
+                        )
+                        loadTokens()
+                        onSuccess(res.refreshToken)
+                    } else {
+                        onError("Failed to obtain new refresh token")
+                    }
+                },
+                onFailure = { error ->
+                    onError(error.message ?: "Failed to refresh token")
+                }
+            )
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // Update Profile Picture
     // -------------------------------------------------------------------------
 
@@ -835,11 +907,60 @@ class Authenticate @Inject constructor(
     }
 
     // -------------------------------------------------------------------------
+    // FCM Device Token Registration
+    // -------------------------------------------------------------------------
+
+    private fun registerFcmTokenOnServer() {
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+            android.util.Log.d("FCM_DEBUG", "Current FCM Token: $token")
+            if (!token.isNullOrBlank()) {
+                viewModelScope.launch {
+                    val result = apiRepo.request<FcmActionResponse> {
+                        post(
+                            FCM_REGISTER_URL,
+                            mapOf(
+                                "token" to token,
+                                "platform" to "android"
+                            )
+                        )
+                    }
+                    result.fold(
+                        onSuccess = { android.util.Log.d("FCM_DEBUG", "FCM token successfully registered to server!") },
+                        onFailure = { err -> android.util.Log.e("FCM_DEBUG", "FCM token register failed: ${err.message}") }
+                    )
+                }
+            }
+        }.addOnFailureListener {
+            android.util.Log.e("FCM_DEBUG", "Failed to get FCM token: ${it.message}")
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // Logout & Reset State
     // -------------------------------------------------------------------------
 
     fun logout(onLoggedOut: () -> Unit) {
         launchBusy {
+            // Unregister FCM device token before session tokens are cleared
+            try {
+                val fcmToken = suspendCancellableCoroutine<String?> { cont ->
+                    FirebaseMessaging.getInstance().token
+                        .addOnCompleteListener { task ->
+                            cont.resume(if (task.isSuccessful) task.result else null)
+                        }
+                }
+                if (!fcmToken.isNullOrBlank()) {
+                    apiRepo.request<FcmActionResponse> {
+                        post(
+                            FCM_UNREGISTER_URL,
+                            mapOf("token" to fcmToken)
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                // Ensure logout continues even if unregister network call fails
+            }
+
             pendingSetupLoginData = null
             loginRepository.clearAll()
             permissionDao.clearAllPermissions()

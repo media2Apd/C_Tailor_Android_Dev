@@ -262,6 +262,20 @@ fun HelpCenterScreen(
             contentPadding = PaddingValues(vertical = tokens.extraPadding),
             verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
         ) {
+            // Search Bar using reusable SearchFilterBar
+            item(key = "search_bar") {
+                SearchFilterBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search help articles...",
+                    isSearchBarAlone = true,
+                    accentColor = Primary,
+                    borderColor = BorderGray,
+                    textSecondaryColor = TextSecondary,
+                    height = tokens.fieldHeight
+                )
+            }
+
             // Greeting Header Card
             item(key = "greeting_header") {
                 Surface(
@@ -292,20 +306,6 @@ fun HelpCenterScreen(
                         )
                     }
                 }
-            }
-
-            // Search Bar using reusable SearchFilterBar
-            item(key = "search_bar") {
-                SearchFilterBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    placeholder = "Search help articles...",
-                    isSearchBarAlone = true,
-                    accentColor = Primary,
-                    borderColor = BorderGray,
-                    textSecondaryColor = TextSecondary,
-                    height = tokens.fieldHeight
-                )
             }
 
             // Section Title: Popular Articles

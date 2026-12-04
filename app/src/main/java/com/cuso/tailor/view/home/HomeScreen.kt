@@ -1251,6 +1251,9 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             navigateTo("notifications")
             activity.intent?.removeExtra(CusoFirebaseMessagingService.EXTRA_OPEN_SCREEN)
         }
+
+        // Automatically fetch device FCM token and register with backend server for push notifications
+        topbarEventViewModel.registerDeviceFcmToken()
     }
 
     val isAccountSetupPending by AccountSetupRedirectManager.isSetupPending.collectAsStateWithLifecycle()

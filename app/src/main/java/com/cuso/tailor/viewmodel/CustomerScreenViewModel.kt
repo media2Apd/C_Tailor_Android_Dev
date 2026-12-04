@@ -227,7 +227,7 @@ class CustomerViewModel @Inject constructor(
                             gender = data.gender.orEmpty(),
                             dob = data.dob,
                             status = data.status ?: "Active",
-                            contactMethod = data.preferences?.contactMethod.orEmpty().ifBlank { "WhatsApp" },
+                            contactMethod = data.preferences?.contactMethod.orEmpty().ifBlank { "" },
                             addressLine = line,
                             city = addr?.city.orEmpty(),
                             area = addr?.areaZone ?: addr?.area.orEmpty(),

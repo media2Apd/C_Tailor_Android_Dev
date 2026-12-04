@@ -10,9 +10,19 @@ import com.cuso.tailor.model.topBarModels.NotificationActionResponse
 import com.cuso.tailor.model.topBarModels.NotificationItemDto
 import com.cuso.tailor.model.topBarModels.NotificationListResponse
 import com.cuso.tailor.repository.ApiRepository
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import com.cuso.tailor.MainActivity
+import com.cuso.tailor.R
 import com.cuso.tailor.utils.DynamicIslandManager
 import com.cuso.tailor.utils.TopbarSocketManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,13 +41,14 @@ private const val NOTIFICATIONS_LIST_URL = "/api/notifications"
 private const val NOTIFICATION_MARK_READ_URL = "/api/notifications"
 private const val NOTIFICATION_MARK_ALL_READ_URL = "/api/notifications/read-all"
 private const val BUSINESS_AGENDA_URL = "/api/documents/business-agenda"
-private const val REGISTER_FCM_TOKEN_URL = "/api/notifications/fcm-token"
-
+private const val FCM_REGISTER_URL = "/api/notifications/fcm/register"
+private const val FCM_UNREGISTER_URL = "/api/notifications/fcm/unregister"
 
 @HiltViewModel
 class TopbarEventViewModel @Inject constructor(
     private val repo: ApiRepository,
-    private val socketManager: TopbarSocketManager
+    private val socketManager: TopbarSocketManager,
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
 
     init {
@@ -45,7 +56,7 @@ class TopbarEventViewModel @Inject constructor(
     }
 
     /**
-     * Collects live Socket events and updates UI state immediately without extra REST calls
+     * Collects live Socket events and updates UI state & System Notification Tray
      */
     private fun observeRealtimeEvents() {
         viewModelScope.launch {
@@ -58,6 +69,9 @@ class TopbarEventViewModel @Inject constructor(
                         _unreadCount.value = _unreadCount.value + 1
                     }
                     DynamicIslandManager.showSuccess(newNotification.title)
+
+                    // Trigger Android System Tray Notification Banner
+                    showSystemTrayNotification(newNotification.title, newNotification.message)
                 }
             }
         }
@@ -70,19 +84,137 @@ class TopbarEventViewModel @Inject constructor(
         }
     }
 
-    fun syncFcmTokenToServer(fcmToken: String) {
+    /**
+     * Triggers Android system notification tray alert when notification arrives
+     */
+    private fun showSystemTrayNotification(title: String, message: String) {
+        try {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channelId = "cuso_general_notifications"
+
+            // Create High Importance NotificationChannel for Android 8.0+ (API 26+)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    channelId,
+                    "General Notifications",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Real-time order, inventory, and business alerts"
+                    enableVibration(true)
+                    enableLights(true)
+                    setShowBadge(true)
+                    lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                }
+                manager.createNotificationChannel(channel)
+            }
+
+            // Open MainActivity when notification is tapped from system tray
+            val intent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("open_screen", "notifications")
+            }
+
+            val notificationId = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                notificationId,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val iconRes = try {
+                R.drawable.ic_notification
+            } catch (_: Exception) {
+                context.applicationInfo.icon
+            }
+
+            val notificationBuilder = NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(if (iconRes != 0) iconRes else context.applicationInfo.icon)
+                .setContentTitle(title.ifBlank { "CUSO Tailor" })
+                .setContentText(message)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setAutoCancel(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setContentIntent(pendingIntent)
+
+            manager.notify(notificationId, notificationBuilder.build())
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+    /**
+     * Registers device FCM token on login:
+     * POST /api/notifications/fcm/register
+     * Body: { "token": fcmToken, "platform": "android" }
+     */
+    fun registerFcmToken(fcmToken: String) {
         if (fcmToken.isBlank()) return
         viewModelScope.launch {
             repo.request<NotificationActionResponse> {
                 post(
-                    REGISTER_FCM_TOKEN_URL,
+                    FCM_REGISTER_URL,
                     mapOf(
-                        "fcmToken" to fcmToken,
+                        "token" to fcmToken,
                         "platform" to "android"
                     )
                 )
             }
         }
+    }
+
+    /**
+     * Unregisters device FCM token on logout:
+     * POST /api/notifications/fcm/unregister
+     * Body: { "token": fcmToken }
+     */
+    fun unregisterFcmToken(fcmToken: String, onComplete: (() -> Unit)? = null) {
+        if (fcmToken.isBlank()) {
+            onComplete?.invoke()
+            return
+        }
+        viewModelScope.launch {
+            repo.request<NotificationActionResponse> {
+                post(
+                    FCM_UNREGISTER_URL,
+                    mapOf(
+                        "token" to fcmToken
+                    )
+                )
+            }
+            onComplete?.invoke()
+        }
+    }
+
+    /**
+     * Automatically fetches device FCM token from Firebase and registers it (Call on Login)
+     */
+    fun registerDeviceFcmToken() {
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { token ->
+                if (!token.isNullOrBlank()) {
+                    registerFcmToken(token)
+                }
+            }
+    }
+
+    /**
+     * Automatically fetches device FCM token and unregisters it before logout
+     */
+    fun unregisterDeviceFcmToken(onComplete: () -> Unit = {}) {
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { token ->
+                if (!token.isNullOrBlank()) {
+                    unregisterFcmToken(token, onComplete)
+                } else {
+                    onComplete()
+                }
+            }
+            .addOnFailureListener {
+                onComplete()
+            }
     }
 
     /**

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.cuso.tailor.ui.theme.Primary
 
 const val SESSION_EXPIRED_DEFAULT_MESSAGE =
     "You were signed out after a period of inactivity. Please log in again to continue where you left off."
@@ -150,7 +151,7 @@ fun SessionExpiredDialog(
                         .height(48.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = c.button,
+                        containerColor = Primary,
                         contentColor = c.buttonText
                     )
                 ) {

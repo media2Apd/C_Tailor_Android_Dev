@@ -92,6 +92,7 @@ fun LegalContractsScreen(
     ) {
         Scaffold(
             containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0,0,0,0),
             topBar = {
                 TitleBar(
                     title = "All Contracts",

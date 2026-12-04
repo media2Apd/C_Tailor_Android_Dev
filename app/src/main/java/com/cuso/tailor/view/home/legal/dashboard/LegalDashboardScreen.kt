@@ -634,74 +634,42 @@ private fun MetricsSnapshotSection(kpis: LegalKpis?) {
         )
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(gap * 0.5f)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "METRICS SNAPSHOT",
-                fontSize = tokens.caption,
-                fontWeight = FontWeight.SemiBold,
-                color = mutedText
-            )
-            if (!tokens.isTablet) {
-                Text(
-                    text = "Swipe for more →",
-                    fontSize = tokens.caption,
-                    color = mutedText
-                )
-            }
-        }
+    // 2 columns for Mobile, 3 columns for Tablet
+    val cols = if (tokens.isTablet) 3 else 2
 
-        if (tokens.isTablet) {
-            val cols = if (tokens.gridColumns >= 4) 4 else 2
-            Column(verticalArrangement = Arrangement.spacedBy(gap * 0.8f)) {
-                metricItems.chunked(cols).forEach { rowItems ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(gap * 0.8f)
-                    ) {
-                        rowItems.forEach { card ->
-                            MetricCardItem(
-                                icon = card.icon,
-                                iconBg = card.iconBg,
-                                iconTint = card.iconTint,
-                                title = card.title,
-                                value = card.value,
-                                change = card.change,
-                                lineColor = card.lineColor,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                        }
-                        repeat(cols - rowItems.size) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
+    Column(verticalArrangement = Arrangement.spacedBy(gap * 0.6f)) {
+        Text(
+            text = "METRICS SNAPSHOT",
+            fontSize = tokens.caption,
+            fontWeight = FontWeight.SemiBold,
+            color = mutedText
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(gap * 0.8f)) {
+            metricItems.chunked(cols).forEach { rowItems ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(gap * 0.8f)
+                ) {
+                    rowItems.forEach { card ->
+                        MetricCardItem(
+                            icon = card.icon,
+                            iconBg = card.iconBg,
+                            iconTint = card.iconTint,
+                            title = card.title,
+                            value = card.value,
+                            change = card.change,
+                            lineColor = card.lineColor,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
                     }
-                }
-            }
-        } else {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(gap * 0.8f),
-                contentPadding = PaddingValues(end = tokens.screenPadding * 0.5f)
-            ) {
-                items(metricItems.size) { idx ->
-                    val card = metricItems[idx]
-                    MetricCardItem(
-                        icon = card.icon,
-                        iconBg = card.iconBg,
-                        iconTint = card.iconTint,
-                        title = card.title,
-                        value = card.value,
-                        change = card.change,
-                        lineColor = card.lineColor,
-                        modifier = Modifier.width(tokens.fieldHeight * 4.35f)
-                    )
+                    repeat(cols - rowItems.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }

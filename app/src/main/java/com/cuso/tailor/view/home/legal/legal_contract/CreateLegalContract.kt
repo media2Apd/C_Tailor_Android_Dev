@@ -1,7 +1,9 @@
+@file:Suppress("unused")
+
 package com.cuso.tailor.view.home.legal.legal_contract
 
 import android.net.Uri
-import android.widget.Toast
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -253,25 +255,25 @@ fun CreateLegalContractScreen(
     // ── API Submission Handler ──
     fun handleSubmit() {
         if (contractType.isBlank()) {
-            Toast.makeText(context, "Contract type is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Contract type is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (contractName.isBlank()) {
-            Toast.makeText(context, "Contract name is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Contract name is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (selectedBranchId.isBlank()) {
-            Toast.makeText(context, "Branch is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Branch is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (startDate.isBlank() || endDate.isBlank()) {
-            Toast.makeText(context, "Start date and End date are required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Start date and End date are required", Toast.LENGTH_SHORT).show()
             return
         }
 
         // For create mode, a main contract document is required
         if (!isEditMode && mainContractFiles.isEmpty()) {
-            Toast.makeText(context, "Upload main contract document", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Upload main contract document", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -347,12 +349,12 @@ fun CreateLegalContractScreen(
                 supportingFiles = supportingDocParts,
                 onSuccess = { _ ->
                     isSubmitting = false
-                    Toast.makeText(context, "Legal contract updated successfully", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Legal contract updated successfully", Toast.LENGTH_SHORT).show()
                     onClose()
                 },
                 onError = { err ->
                     isSubmitting = false
-                    Toast.makeText(context, err ?: "Failed to update contract", Toast.LENGTH_LONG).show()
+//                    Toast.makeText(context, err ?: "Failed to update contract", Toast.LENGTH_LONG).show()
                 }
             )
         } else {
@@ -363,12 +365,12 @@ fun CreateLegalContractScreen(
                 supportingFiles = supportingDocParts,
                 onSuccess = { _ ->
                     isSubmitting = false
-                    Toast.makeText(context, "Legal contract created successfully", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Legal contract created successfully", Toast.LENGTH_SHORT).show()
                     onClose()
                 },
                 onError = { err ->
                     isSubmitting = false
-                    Toast.makeText(context, err ?: "Failed to create contract", Toast.LENGTH_LONG).show()
+//                    Toast.makeText(context, err ?: "Failed to create contract", Toast.LENGTH_LONG).show()
                 }
             )
         }

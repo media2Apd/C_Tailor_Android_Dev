@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -66,6 +67,7 @@ import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.DynamicIslandManager
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.*
+import com.cuso.tailor.view.composable.SheetValue
 import com.cuso.tailor.viewmodel.*
 import com.google.gson.Gson
 import java.text.SimpleDateFormat
@@ -242,7 +244,6 @@ private fun validateRequiredOrderFields(
                 if (cfg.fabricSource.isBlank() || cfg.fabricSource == "-") {
                     return "Please select Fabric Source for Item #$itemNum"
                 }
-                // Match React validatePageOne: Store Provided fabric requires fabric, warehouse, and bin
                 if (cfg.fabricSource.equals("Store Provided", ignoreCase = true)) {
                     if (cfg.fabricSelection.isBlank()) {
                         return "Please select store fabric for Item #$itemNum"
@@ -293,12 +294,6 @@ private fun validateRequiredOrderFields(
     }
 
     if (paymentType.isBlank() || paymentType == "-") return "Please select payment type"
-    if (paymentType == "Advance") {
-        // Allow 0 or positive numeric amount (matching React advanceAmountRequired: 0)
-        if (advanceAmount.trim().isBlank() || advanceAmount == "-" || advanceAmount.trim().toDoubleOrNull() == null) {
-            return "Please enter a valid advance amount required"
-        }
-    }
 
     return null
 }
@@ -343,7 +338,6 @@ fun CreateOrderScreen(
     val scrollState = rememberScrollState()
     val isEditMode = !initialData?.orderId.isNullOrBlank()
 
-    // Saved draft fallback
     val savedDraft = remember {
         if (initialData == null) OrderFlowStore.clear()
         OrderFlowStore.draft
@@ -353,7 +347,6 @@ fun CreateOrderScreen(
         SimpleDateFormat("dd-MM-yyyy", Locale.ENGLISH).format(Date())
     }
 
-    // State Variables
     var orderIdText by rememberSaveable { mutableStateOf(initialData?.orderId ?: savedDraft?.orderId ?: "") }
     var orderDate by rememberSaveable {
         mutableStateOf(initialData?.orderDate.orEmpty().ifBlank { savedDraft?.orderDate ?: todayFormatted })
@@ -379,7 +372,6 @@ fun CreateOrderScreen(
     var salespersonName by rememberSaveable { mutableStateOf(savedDraft?.salespersonName ?: "") }
     var gender by rememberSaveable { mutableStateOf(initialData?.gender ?: "") }
     var dressFor by rememberSaveable { mutableStateOf(initialData?.dressFor ?: "") }
-    // Match React createInitialFormData defaults (orderSource: "Walk-in", paymentType: "Advance", advanceAmount: "0")
     var source by rememberSaveable { mutableStateOf(initialData?.source?.takeIf { it.isNotBlank() } ?: "") }
     var countryCode by rememberSaveable { mutableStateOf(initialData?.countryCode ?: "") }
     var orderType by rememberSaveable { mutableStateOf(savedDraft?.orderType ?: "") }
@@ -431,7 +423,7 @@ fun CreateOrderScreen(
                 ?: ""
         )
     }
-    // Payment & Billing states aligned with React PaymentBillingSection.jsx
+
     var paymentType by rememberSaveable { mutableStateOf(savedDraft?.paymentType ?: "") }
     var paymentTermId by rememberSaveable { mutableStateOf(savedDraft?.paymentTermId ?: "") }
     var paymentTermCode by rememberSaveable { mutableStateOf(savedDraft?.paymentTermCode ?: "") }
@@ -451,27 +443,48 @@ fun CreateOrderScreen(
     var isPrefilled by rememberSaveable { mutableStateOf(savedDraft != null) }
     var existingImageUrls by remember { mutableStateOf(initialData?.existingImageUrls ?: emptyList()) }
 
-    // Collect inventory and template flows before LaunchedEffect(orderOverviewState) so they are in scope
     val fabricItemList by inventoryViewModel.fabricItemList.collectAsStateWithLifecycle()
     val accessoryItemList by inventoryViewModel.accessoryItemList.collectAsStateWithLifecycle()
     val productionTemplates by inventoryViewModel.productionTemplates.collectAsStateWithLifecycle()
 
-    // ── NEW: collect the overview state ──
     val orderOverviewState by orderOverviewViewModel.overviewState.collectAsStateWithLifecycle()
 
-    // Trigger the API call once on edit mode
+    val garmentStyles by settingsViewModel.garmentStyles.collectAsStateWithLifecycle()
+    val workPricingList by settingsViewModel.workPricingList.collectAsStateWithLifecycle()
+    val garmentsList by settingsViewModel.garments.collectAsStateWithLifecycle()
+    val fabricPricingList by settingsViewModel.fabricPricingList.collectAsStateWithLifecycle()
+    val designsList by settingsViewModel.designs.collectAsStateWithLifecycle()
+    val taxGroups by inventoryViewModel.taxGroups.collectAsStateWithLifecycle()
+
+    val workInfoMap = remember(workPricingList) {
+        workPricingList.associate { it.id to (it.workType to it.basePrice) }
+    }
+    val fabricPriceMap = remember(fabricPricingList) {
+        fabricPricingList.associate { it.name to it.sellingPrice }
+    }
+    val workMetaMap = remember(workPricingList) {
+        workPricingList.associate { it.id to WorkMeta(it.workType, it.sacCode.orEmpty(), it.basePrice) }
+    }
+    val taxGroupIdByRate = remember(taxGroups) {
+        taxGroups.associate { it.totalRate to it.id }
+    }
+
+    val staffList by salesViewModel.staffList.collectAsStateWithLifecycle()
+    val salespersonNames = remember(staffList) { staffList.map { it.firstName } }
+    val salespersonNameToId = remember(staffList) { staffList.associate { it.firstName to it.id } }
+
+    val customerDropdownList by customerViewModel.customerDropdownList.collectAsStateWithLifecycle()
+    val customerUiState by customerViewModel.uiState.collectAsStateWithLifecycle()
+    val branchUiState by branchViewModel.uiState.collectAsStateWithLifecycle()
+    val branches = (branchUiState as? BranchUiState.Success)?.branches ?: emptyList()
+    val paymentTermsList by salesViewModel.paymentTermsList.collectAsStateWithLifecycle()
+
     LaunchedEffect(initialData?.orderId) {
         val targetOrderId = initialData?.orderId
         if (isEditMode && !isPrefilled && targetOrderId.isNotBlank()) {
             orderOverviewViewModel.fetchSalesOverview(targetOrderId)
         }
     }
-//
-//    LaunchedEffect(orderViewState) {
-//        val state = orderViewState
-//    }
-
-    // Prefill form when data arrives
 
     LaunchedEffect(orderOverviewState) {
         val state = orderOverviewState
@@ -481,8 +494,6 @@ fun CreateOrderScreen(
         }
 
         val data = state.data
-
-        /* ───────── 1. ORDER INFO ───────── */
 
         orderIdText = data.orderCode
             ?.takeIf { it.isNotBlank() }
@@ -495,16 +506,12 @@ fun CreateOrderScreen(
 
         expectedDeliveryDate = formatIsoDateForDisplay(data.dueDate)
 
-        // Map backend orderType enum to Android dropdown label
         orderType = when (data.orderType) {
             "New_Stitching" -> "New Stitching"
             "Retail_Sale" -> "Retail Sale"
             else -> data.orderType?.takeIf { it.isNotBlank() } ?: orderType
         }
         source = data.orderSource?.takeIf { it.isNotBlank() } ?: source
-
-
-        /* ───────── 2. CUSTOMER DETAILS ───────── */
 
         val snap = data.customerSnapshot
         val cust = data.customerId
@@ -552,27 +559,17 @@ fun CreateOrderScreen(
             customerAddressJson = Gson().toJson(addr)
         }
 
-
-        /* ───────── 3. BRANCH ───────── */
-
         data.branchId?.let { branch ->
             selectedBranchId = branch._id
             selectedBranchName = branch.name
         }
 
-
-        /* ───────── 4. SALESPERSON ───────── */
-
         data.salespersonId?.let { salesperson ->
             salespersonId = salesperson.id.orEmpty()
-
             salespersonName = salesperson.firstName
                 ?.takeIf { it.isNotBlank() }
                 ?: salespersonName
         }
-
-
-        /* ───────── 5. PAYMENT / DISCOUNT ───────── */
 
         paymentType = data.paymentType
             ?.takeIf { it.isNotBlank() }
@@ -587,301 +584,127 @@ fun CreateOrderScreen(
             ?.takeIf { it.isNotBlank() }
             ?: paymentMode
 
-        // Map Advance Amount Collected Now directly from advanceAmountPaid (matching React)
         val paid = data.advanceAmountPaid ?: 0.0
         advanceAmount = if (paid > 0.0) paid.toInt().toString() else ""
-
         billingNotes = data.billingNotes.orEmpty()
 
-
-        /* ───────── 6. LINE ITEMS ───────── */
-
         val allLines = data.items
+        val garmentLines = allLines.filter { it.lineType.equals("Custom_Garment", ignoreCase = true) }
 
-        val garmentLines = allLines.filter {
-            it.lineType.equals(
-                "Custom_Garment",
-                ignoreCase = true
-            )
-        }
-
-        // Group child Garment_Material and Garment_Addon lines by parentLineId (matching React CASE 1)
         val childMaterialByParent: Map<String?, OrderOverviewItem> = allLines
-            .filter {
-                it.lineType.equals("Garment_Material", ignoreCase = true) &&
-                        !it.parentLineId.isNullOrBlank()
-            }
+            .filter { it.lineType.equals("Garment_Material", ignoreCase = true) && !it.parentLineId.isNullOrBlank() }
             .associateBy { it.parentLineId }
 
-        val addonLines = allLines.filter {
-            it.lineType.equals(
-                "Garment_Addon",
-                ignoreCase = true
-            )
-        }
-
-        val addonsByParent: Map<String?, List<OrderOverviewItem>> =
-            addonLines.groupBy { item ->
-                item.parentLineId
-            }
-
+        val addonLines = allLines.filter { it.lineType.equals("Garment_Addon", ignoreCase = true) }
+        val addonsByParent: Map<String?, List<OrderOverviewItem>> = addonLines.groupBy { it.parentLineId }
 
         if (garmentLines.isNotEmpty()) {
-
             dynamicOrderItems = garmentLines.map { gItem ->
-
                 val cfg = gItem.customGarment
                 val linkedMaterial = childMaterialByParent[gItem._id]
                 val lineAddons = addonsByParent[gItem._id].orEmpty()
 
-
-                /* ───────── WORK PRICING ───────── */
-
                 val selectedWorkIds = lineAddons
-                    .mapNotNull { addon ->
-                        addon.addonWork
-                            ?.workPricingId
-                            ?.id
-                    }
-                    .filter { id ->
-                        id.isNotBlank()
-                    }
-
+                    .mapNotNull { it.addonWork?.workPricingId?.id }
+                    .filter { it.isNotBlank() }
 
                 val workPrices: Map<String, Double> = lineAddons
                     .mapNotNull { addon ->
-
-                        val wpId = addon.addonWork
-                            ?.workPricingId
-                            ?.id
-                            ?: return@mapNotNull null
-
-                        val amount = addon.unitPrice
-                            ?: addon.addonWork
-                                .workPricingId
-                                .basePrice
-                            ?: 0.0
-
+                        val wpId = addon.addonWork?.workPricingId?.id ?: return@mapNotNull null
+                        val amount = addon.unitPrice ?: addon.addonWork.workPricingId.basePrice ?: 0.0
                         wpId to amount
                     }
                     .toMap()
 
-
                 val workGstRates: Map<String, Double> = lineAddons
                     .mapNotNull { addon ->
-
-                        val wpId = addon.addonWork
-                            ?.workPricingId
-                            ?.id
-                            ?: return@mapNotNull null
-
-                        wpId to (
-                                addon.taxGroupId?.totalRate
-                                    ?: 5.0
-                                )
+                        val wpId = addon.addonWork?.workPricingId?.id ?: return@mapNotNull null
+                        wpId to (addon.taxGroupId?.totalRate ?: 5.0)
                     }
                     .toMap()
 
-
-                /* ───────── FABRIC SOURCE ───────── */
-
                 val resolvedFabricSource = when {
                     linkedMaterial != null -> "Store Provided"
-
-                    cfg?.fabricSource.equals(
-                        "Store_Provided",
-                        ignoreCase = true
-                    ) -> {
-                        "Store Provided"
-                    }
-
-                    cfg?.fabricSource.equals(
-                        "Customer_Provided",
-                        ignoreCase = true
-                    ) -> {
-                        "Customer Provided"
-                    }
-
-                    !cfg?.fabricSource.isNullOrBlank() -> {
-                        cfg.fabricSource
-                    }
-
-                    else -> {
-                        "Customer Provided"
-                    }
+                    cfg?.fabricSource.equals("Store_Provided", ignoreCase = true) -> "Store Provided"
+                    cfg?.fabricSource.equals("Customer_Provided", ignoreCase = true) -> "Customer Provided"
+                    !cfg?.fabricSource.isNullOrBlank() -> cfg.fabricSource
+                    else -> "Customer Provided"
                 }
 
-                // Restore fabric details and pricing from linked child material when present
                 val fabricSelection = cfg?.fabricNotes.orEmpty()
                 val fabricRate = linkedMaterial?.unitPrice ?: 0.0
                 val fabricMeters = linkedMaterial?.quantity?.toDouble()?.coerceAtLeast(1.0) ?: 2.5
-                val fabricGstRate = linkedMaterial?.taxGroupId?.totalRate
-                    ?: gItem.taxGroupId?.totalRate
-                    ?: 5.0
-
-                val productionTemplateId =
-                    gItem.productionTemplateId.orEmpty()
-
-                val productionTemplateName = productionTemplates
-                    .find { it.id == productionTemplateId }
-                    ?.name
-                    .orEmpty()
-
-
-                /* ───────── BUILD DYNAMIC GARMENT ───────── */
+                val fabricGstRate = linkedMaterial?.taxGroupId?.totalRate ?: gItem.taxGroupId?.totalRate ?: 5.0
+                val productionTemplateId = gItem.productionTemplateId.orEmpty()
+                val productionTemplateName = productionTemplates.find { it.id == productionTemplateId }?.name.orEmpty()
 
                 DynamicGarmentItem(
-
-                    id = gItem._id.ifBlank {
-                        UUID.randomUUID().toString()
-                    },
-
+                    id = gItem._id.ifBlank { UUID.randomUUID().toString() },
                     isItemExpanded = false,
-
                     config = ConfiguredOrderItem(
-
-                        id = gItem._id.ifBlank {
-                            UUID.randomUUID().toString()
-                        },
-
+                        id = gItem._id.ifBlank { UUID.randomUUID().toString() },
                         garmentType = cfg?.garmentName.orEmpty(),
-
-                        garmentCategory = cfg
-                            ?.categoryDisplayName
-                            .orEmpty(),
-
-                        garmentId = cfg
-                            ?.garmentId
-                            ?.id
-                            .orEmpty(),
-
-                        garmentCategoryId = cfg
-                            ?.garmentCategoryId
-                            ?.id
-                            .orEmpty(),
-
-                        segmentId = cfg
-                            ?.segmentId
-                            ?.id
-                            .orEmpty(),
-
-                        designId = cfg
-                            ?.designId
-                            ?.id
-                            .orEmpty(),
-
-                        designPreset = cfg
-                            ?.designName
-                            .orEmpty(),
-
-                        productionTemplateId =
-                            productionTemplateId,
-
-                        productionTemplateName =
-                            productionTemplateName,
-
-                        stitchingSacCode =
-                            gItem.sacCode.orEmpty(),
-
-                        colorAccent =
-                            cfg?.colorAccent.orEmpty(),
-
-                        sizeStandard =
-                            cfg?.sizeStandard.orEmpty(),
-
-                        stitchingType =
-                            cfg?.stitchingType.orEmpty(),
-
-                        quantity =
-                            gItem.quantity.coerceAtLeast(1),
-
-                        stitchingPrice =
-                            gItem.stitchingCharge,
-
-                        stitchingGstRate =
-                            gItem.taxGroupId?.totalRate ?: 5.0,
-
-                        fabricSource =
-                            resolvedFabricSource,
-
-                        fabricSelection =
-                            fabricSelection,
-
-                        fabricRate =
-                            fabricRate,
-
-                        fabricMeters =
-                            fabricMeters,
-
-                        fabricGstRate =
-                            fabricGstRate,
-
-                        selectedWorkPricingIds =
-                            selectedWorkIds,
-
-                        customWorkPrices =
-                            workPrices,
-
-                        customWorkGstRates =
-                            workGstRates,
-
-                        specialInstructions =
-                            cfg?.specialInstructions.orEmpty(),
-
-                        deliveryDate =
-                            formatIsoDateForDisplay(data.dueDate),
-
-                        isCustomizationEnabled =
-                            selectedWorkIds.isNotEmpty(),
-
-                        trialRequired =
-                            gItem.trialRequired
+                        garmentCategory = cfg?.categoryDisplayName.orEmpty(),
+                        garmentId = cfg?.garmentId?.id.orEmpty(),
+                        garmentCategoryId = cfg?.garmentCategoryId?.id.orEmpty(),
+                        segmentId = cfg?.segmentId?.id.orEmpty(),
+                        designId = cfg?.designId?.id.orEmpty(),
+                        designPreset = cfg?.designName.orEmpty(),
+                        productionTemplateId = productionTemplateId,
+                        productionTemplateName = productionTemplateName,
+                        stitchingSacCode = gItem.sacCode.orEmpty(),
+                        colorAccent = cfg?.colorAccent.orEmpty(),
+                        sizeStandard = cfg?.sizeStandard.orEmpty(),
+                        stitchingType = cfg?.stitchingType.orEmpty(),
+                        quantity = gItem.quantity.coerceAtLeast(1),
+                        stitchingPrice = gItem.stitchingCharge,
+                        stitchingGstRate = gItem.taxGroupId?.totalRate ?: 5.0,
+                        fabricSource = resolvedFabricSource,
+                        fabricSelection = fabricSelection,
+                        fabricRate = fabricRate,
+                        fabricMeters = fabricMeters,
+                        fabricGstRate = fabricGstRate,
+                        selectedWorkPricingIds = selectedWorkIds,
+                        customWorkPrices = workPrices,
+                        customWorkGstRates = workGstRates,
+                        specialInstructions = cfg?.specialInstructions.orEmpty(),
+                        deliveryDate = formatIsoDateForDisplay(data.dueDate),
+                        isCustomizationEnabled = selectedWorkIds.isNotEmpty(),
+                        trialRequired = gItem.trialRequired
                     )
                 )
             }
 
-
-            /* ───────── DELIVERY DATE FALLBACK ───────── */
-
             if (expectedDeliveryDate.isBlank()) {
-
                 expectedDeliveryDate = dynamicOrderItems
                     .filterIsInstance<DynamicGarmentItem>()
-                    .firstOrNull {
-                        it.config.deliveryDate.isNotBlank()
-                    }
-                    ?.config
-                    ?.deliveryDate
-                    .orEmpty()
+                    .firstOrNull { it.config.deliveryDate.isNotBlank() }
+                    ?.config?.deliveryDate.orEmpty()
             }
         }
 
-
-        /* ───────── 7. ATTACHMENTS ───────── */
-
-        val urls = data.attachments
-            ?.mapNotNull { attachment ->
-                attachment.url
-            }
-            .orEmpty()
-
+        val urls = data.attachments?.mapNotNull { it.url }.orEmpty()
         if (urls.isNotEmpty()) {
             existingImageUrls = urls
         }
 
-
-        /* ───────── 8. MARK PREFILL DONE ───────── */
-
         isPrefilled = true
     }
 
-    // Dynamically resolve orderType based on item types (matching React SalesOrderForm.jsx)
-    val hasGarments = remember(dynamicOrderItems) {
-        dynamicOrderItems.any { it is DynamicGarmentItem }
+    LaunchedEffect(customerDropdownList, customerId) {
+        if (customerDropdownList.isNotEmpty() && customerId.isNotBlank()) {
+            val matchedCustomer = customerDropdownList.find {
+                it.id == customerId || (customerCode.isNotBlank() && it.customerCode == customerCode)
+            }
+            if (matchedCustomer != null && !matchedCustomer.customerType.isNullOrBlank()) {
+                customerType = matchedCustomer.customerType
+            }
+        }
     }
-    val hasRetailOrFabric = remember(dynamicOrderItems) {
-        dynamicOrderItems.any { it is DynamicFabricItem || it is DynamicAccessoryItem }
-    }
+
+    val hasGarments = remember(dynamicOrderItems) { dynamicOrderItems.any { it is DynamicGarmentItem } }
+    val hasRetailOrFabric = remember(dynamicOrderItems) { dynamicOrderItems.any { it is DynamicFabricItem || it is DynamicAccessoryItem } }
+
     LaunchedEffect(hasGarments, hasRetailOrFabric, isEditMode) {
         if (isEditMode) return@LaunchedEffect
         when {
@@ -895,13 +718,10 @@ fun CreateOrderScreen(
         }
     }
 
-    // Auto-assign default workflow template to custom garments on create (matching React SalesOrderForm.jsx)
     LaunchedEffect(productionTemplates, dynamicOrderItems.size, isEditMode) {
         if (productionTemplates.isNotEmpty() && !isEditMode) {
             val defaultTemplate = productionTemplates.first()
-            val needsDefault = dynamicOrderItems.any {
-                it is DynamicGarmentItem && it.config.productionTemplateId.isBlank()
-            }
+            val needsDefault = dynamicOrderItems.any { it is DynamicGarmentItem && it.config.productionTemplateId.isBlank() }
             if (needsDefault) {
                 dynamicOrderItems = dynamicOrderItems.map { entry ->
                     if (entry is DynamicGarmentItem && entry.config.productionTemplateId.isBlank()) {
@@ -934,39 +754,8 @@ fun CreateOrderScreen(
         )
     }
 
-    val garmentStyles by settingsViewModel.garmentStyles.collectAsStateWithLifecycle()
-    val workPricingList by settingsViewModel.workPricingList.collectAsStateWithLifecycle()
-    val garmentsList by settingsViewModel.garments.collectAsStateWithLifecycle()
-    val fabricPricingList by settingsViewModel.fabricPricingList.collectAsStateWithLifecycle()
-    val designsList by settingsViewModel.designs.collectAsStateWithLifecycle()
-    val taxGroups by inventoryViewModel.taxGroups.collectAsStateWithLifecycle()
-
-    val workInfoMap = remember(workPricingList) {
-        workPricingList.associate { it.id to (it.workType to it.basePrice) }
-    }
-    val fabricPriceMap = remember(fabricPricingList) {
-        fabricPricingList.associate { it.name to it.sellingPrice }
-    }
-    val workMetaMap = remember(workPricingList) {
-        workPricingList.associate { it.id to WorkMeta(it.workType, it.sacCode.orEmpty(), it.basePrice) }
-    }
-    val taxGroupIdByRate = remember(taxGroups) {
-        taxGroups.associate { it.totalRate to it.id }
-    }
-
-    val staffList by salesViewModel.staffList.collectAsStateWithLifecycle()
-    val salespersonNames = remember(staffList) { staffList.map { it.firstName } }
-    val salespersonNameToId = remember(staffList) { staffList.associate { it.firstName to it.id } }
-
-    val customerUiState by customerViewModel.uiState.collectAsStateWithLifecycle()
-    val customerSearchResults = (customerUiState as? CustomerUiState.Success)?.customers ?: emptyList()
-
-    val branchUiState by branchViewModel.uiState.collectAsStateWithLifecycle()
-    val branches = (branchUiState as? BranchUiState.Success)?.branches ?: emptyList()
-
-    val paymentTermsList by salesViewModel.paymentTermsList.collectAsStateWithLifecycle()
-
     LaunchedEffect(Unit) {
+        customerViewModel.fetchCustomerDropdown()
         salesViewModel.fetchStaff()
         salesViewModel.fetchPaymentTermsDropdown()
         branchViewModel.loadBranches()
@@ -976,13 +765,11 @@ fun CreateOrderScreen(
         settingsViewModel.fetchFabricPricing()
         settingsViewModel.fetchDesigns()
         inventoryViewModel.fetchTaxGroups()
-//        inventoryViewModel.loadWarehouseDropdown()
         inventoryViewModel.fetchFabricList()
         inventoryViewModel.fetchAccessoryList()
         inventoryViewModel.fetchProductionTemplates()
     }
 
-    // Auto-select default payment term on create or resolve missing code in edit mode
     LaunchedEffect(paymentTermsList, paymentTermId) {
         if (paymentTermsList.isEmpty()) return@LaunchedEffect
 
@@ -1003,9 +790,7 @@ fun CreateOrderScreen(
     }
 
     val branchNames = remember(branches) {
-        branches.map { branch ->
-            branch.name?.takeIf { it.isNotBlank() } ?: branch.branchId ?: ""
-        }
+        branches.map { branch -> branch.name?.takeIf { it.isNotBlank() } ?: branch.branchId ?: "" }
     }
 
     val branchNameToIdMap = remember(branches) {
@@ -1031,15 +816,7 @@ fun CreateOrderScreen(
     var showSelectDesignDialog by remember { mutableStateOf(false) }
     var designTargetItemId by remember { mutableStateOf("") }
     var selectedPresetDesign by remember {
-        mutableStateOf(
-            DesignItem(
-                id = "",
-                name = "",
-                designType = "",
-                code = "",
-                status = ""
-            )
-        )
+        mutableStateOf(DesignItem(id = "", name = "", designType = "", code = "", status = ""))
     }
 
     val totalDiscount = discountText.toDoubleOrNull() ?: 0.0
@@ -1098,111 +875,123 @@ fun CreateOrderScreen(
                     expanded = expandedSection == "customer",
                     onHeaderClick = { expandedSection = if (expandedSection == "customer") "" else "customer" }
                 ) {
-                    var customerDropdownExpanded by remember { mutableStateOf(false) }
-                    var selectedCustomerLabel by rememberSaveable { mutableStateOf(fullName) }
+                    ReadOnlyFormOverlay(isReadOnly = isEditMode) {
+                        Column {
+                            var customerDropdownExpanded by remember { mutableStateOf(false) }
+                            var selectedCustomerLabel by rememberSaveable { mutableStateOf(fullName) }
 
-                    // Sync dropdown display label when customer details are prefilled in edit mode
-                    LaunchedEffect(fullName, phone) {
-                        if (fullName.isNotBlank() && selectedCustomerLabel.isBlank()) {
-                            selectedCustomerLabel = if (phone.isNotBlank()) "$fullName ($phone)" else fullName
-                        }
-                    }
-
-                    val customerOptions = remember(customerSearchResults) {
-                        customerSearchResults.map { "${it.name} (${it.mobile ?: "No phone"})" }
-                    }
-
-                    val customerMap = remember(customerSearchResults) {
-                        customerSearchResults.associateBy { "${it.name} (${it.mobile ?: "No phone"})" }
-                    }
-
-                    FormDropdown(
-                        label = "Customer Search & Select",
-                        value = selectedCustomerLabel.ifEmpty { "Select Customer" },
-                        expanded = customerDropdownExpanded,
-                        onExpandChange = { customerDropdownExpanded = it },
-                        options = customerOptions,
-                        onOptionSelected = { selectedLabel ->
-                            selectedCustomerLabel = selectedLabel
-                            val customer = customerMap[selectedLabel]
-                            if (customer != null) {
-                                customerId = customer.id
-                                customerCode = customer.customerCode.orEmpty()
-                                customerAddressJson = Gson().toJson(customer.address)
-                                fullName = customer.name
-                                phone = customer.mobile ?: ""
-                                emailAddress = customer.email.orEmpty()
-                                customerType = customer.customerType?.replaceFirstChar { it.uppercase() } ?: "Individual"
-                                gender = customer.gender.orEmpty()
-
-                                val resolvedAddress = listOfNotNull(
-                                    customer.address?.addressLine?.takeIf { it.isNotBlank() },
-                                    customer.address?.area?.takeIf { it.isNotBlank() },
-                                    customer.address?.city?.takeIf { it.isNotBlank() },
-                                    customer.address?.pincode?.takeIf { it.isNotBlank() }
-                                ).joinToString(", ")
-
-                                if (resolvedAddress.isNotBlank()) {
-                                    address = resolvedAddress
+                            LaunchedEffect(fullName, phone) {
+                                if (fullName.isNotBlank() && selectedCustomerLabel.isBlank()) {
+                                    selectedCustomerLabel = if (phone.isNotBlank()) "$fullName ($phone)" else fullName
                                 }
                             }
-                        },
-                        isRequired = true
-                    )
 
-                    Spacer(Modifier.height(14.dp))
+                            val customerOptions = remember(customerDropdownList) {
+                                customerDropdownList.map { "${it.fullName.orEmpty()} (${it.mobileNumber ?: "No phone"})" }
+                            }
 
-                    FormLabel("Customer Name", isRequired = true)
-                    FormTextField(
-                        value = fullName,
-                        onValueChange = { fullName = it },
-                        placeholder = "Enter customer name"
-                    )
+                            val customerMap = remember(customerDropdownList) {
+                                customerDropdownList.associateBy { "${it.fullName.orEmpty()} (${it.mobileNumber ?: "No phone"})" }
+                            }
 
-                    Spacer(Modifier.height(14.dp))
+                            // Quick Add Customer Sheet and Form State Variables
+                            var showQuickAddCustomerSheet by remember { mutableStateOf(false) }
+                            var quickSheetState by remember { mutableStateOf(SheetValue.Collapsed) }
 
-                    FormLabel("Email Address")
-                    FormTextField(
-                        value = emailAddress,
-                        onValueChange = { emailAddress = it },
-                        placeholder = "Enter email address"
-                    )
+                            var quickCustomerType by remember { mutableStateOf("Individual") }
+                            var quickGender by remember { mutableStateOf("Male") }
+                            var quickFullName by remember { mutableStateOf("") }
+                            var quickMobileNumber by remember { mutableStateOf("") }
+                            var quickEmail by remember { mutableStateOf("") }
+                            var quickFlat by remember { mutableStateOf("") }
+                            var quickStreet by remember { mutableStateOf("") }
+                            var quickCountry by remember { mutableStateOf("India") }
+                            var quickState by remember { mutableStateOf("") }
+                            var quickCity by remember { mutableStateOf("") }
+                            var quickPincode by remember { mutableStateOf("") }
 
-                    Spacer(Modifier.height(14.dp))
+                            var quickCustomerTypeExpanded by remember { mutableStateOf(false) }
+                            var quickGenderExpanded by remember { mutableStateOf(false) }
 
-                    FormDropdown(
-                        label = "Customer Type",
-                        value = customerType.ifEmpty { "Select Customer Type" },
-                        expanded = customerTypeExpanded,
-                        onExpandChange = { customerTypeExpanded = it },
-                        options = listOf("Individual", "Corporate"),
-                        onOptionSelected = { customerType = it },
-                        isRequired = true
-                    )
+                            FormDropdown(
+                                label = "Customer Search & Select",
+                                value = selectedCustomerLabel.ifEmpty { "Select Customer" },
+                                expanded = customerDropdownExpanded,
+                                onExpandChange = { customerDropdownExpanded = it },
+                                options = customerOptions.ifEmpty { listOf("Loading customers...") },
+                                onOptionSelected = { selectedLabel ->
+                                    selectedCustomerLabel = selectedLabel
+                                    val customer = customerMap[selectedLabel]
+                                    if (customer != null) {
+                                        customerId = customer.id
+                                        customerCode = customer.customerCode.orEmpty()
+                                        fullName = customer.fullName.orEmpty()
+                                        phone = customer.mobileNumber.orEmpty()
+                                        emailAddress = customer.email.orEmpty()
+                                        customerType = customer.customerType?.takeIf { it.isNotBlank() } ?: ""
+                                    }
+                                },
+                                isRequired = true,
+                                onAddCustomerClick = {
+                                    // Trigger the bottom sheet visibility flag
+                                    showQuickAddCustomerSheet = true
+                                }
+                            )
+                            Spacer(Modifier.height(14.dp))
 
-                    Spacer(Modifier.height(14.dp))
+                            FormLabel("Customer Name", isRequired = true)
+                            FormTextField(
+                                value = fullName,
+                                onValueChange = { fullName = it },
+                                placeholder = "Enter customer name"
+                            )
 
-                    FormDropdown(
-                        label = "Branch",
-                        value = selectedBranchName.ifEmpty { "Select Branch" },
-                        expanded = branchExpanded,
-                        onExpandChange = { branchExpanded = it },
-                        options = branchNames,
-                        onOptionSelected = { name ->
-                            selectedBranchName = name
-                            selectedBranchId = branchNameToIdMap[name] ?: ""
-                        },
-                        isRequired = true
-                    )
+                            Spacer(Modifier.height(14.dp))
 
-                    Spacer(Modifier.height(14.dp))
+                            FormLabel("Email Address")
+                            FormTextField(
+                                value = emailAddress,
+                                onValueChange = { emailAddress = it },
+                                placeholder = "Enter email address"
+                            )
 
-                    FormLabel("Delivery / Billing Address")
-                    FormTextArea(
-                        value = address,
-                        onValueChange = { address = it },
-                        placeholder = "Enter full delivery address..."
-                    )
+                            Spacer(Modifier.height(14.dp))
+
+                            FormDropdown(
+                                label = "Customer Type",
+                                value = customerType.ifEmpty { "Select Customer Type" },
+                                expanded = customerTypeExpanded,
+                                onExpandChange = { customerTypeExpanded = it },
+                                options = listOf("Individual", "Corporate"),
+                                onOptionSelected = { customerType = it },
+                                isRequired = true
+                            )
+
+                            Spacer(Modifier.height(14.dp))
+
+                            FormDropdown(
+                                label = "Branch",
+                                value = selectedBranchName.ifEmpty { "Select Branch" },
+                                expanded = branchExpanded,
+                                onExpandChange = { branchExpanded = it },
+                                options = branchNames,
+                                onOptionSelected = { name ->
+                                    selectedBranchName = name
+                                    selectedBranchId = branchNameToIdMap[name] ?: ""
+                                },
+                                isRequired = true
+                            )
+
+                            Spacer(Modifier.height(14.dp))
+
+                            FormLabel("Delivery / Billing Address")
+                            FormTextArea(
+                                value = address,
+                                onValueChange = { address = it },
+                                placeholder = "Enter full delivery address..."
+                            )
+                        }
+                    }
                 }
 
                 // 2. ORDER INFORMATION
@@ -1211,50 +1000,54 @@ fun CreateOrderScreen(
                     expanded = expandedSection == "order_info",
                     onHeaderClick = { expandedSection = if (expandedSection == "order_info") "" else "order_info" }
                 ) {
-                    FormLabel("Order ID")
-                    FormTextField(
-                        value = orderIdText,
-                        onValueChange = { orderIdText = it },
-                        placeholder = "e.g. ORD-2026-0001 (auto-generated if empty)"
-                    )
+                    ReadOnlyFormOverlay(isReadOnly = isEditMode) {
+                        Column {
+                            FormLabel("Order ID")
+                            FormTextField(
+                                value = orderIdText,
+                                onValueChange = { orderIdText = it },
+                                placeholder = "e.g. ORD-2026-0001 (auto-generated if empty)"
+                            )
 
-                    Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(14.dp))
 
-                    FormLabel("Order Date", isRequired = true)
-                    DatePickerField(
-                        value = orderDate,
-                        onDateSelected = { orderDate = it }
-                    )
+                            FormLabel("Order Date", isRequired = true)
+                            DatePickerField(
+                                value = orderDate,
+                                onDateSelected = { orderDate = it }
+                            )
 
-                    Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(14.dp))
 
-                    FormDropdown(
-                        label = "Order Type",
-                        value = orderType.ifEmpty { "Select Order Type" },
-                        expanded = orderTypeExpanded,
-                        onExpandChange = { orderTypeExpanded = it },
-                        options = listOf("New Stitching", "Alteration", "Repair", "Retail Sale", "Mixed"),
-                        onOptionSelected = { orderType = it },
-                        isRequired = true
-                    )
+                            FormDropdown(
+                                label = "Order Type",
+                                value = orderType.ifEmpty { "Select Order Type" },
+                                expanded = orderTypeExpanded,
+                                onExpandChange = { orderTypeExpanded = it },
+                                options = listOf("New Stitching", "Alteration", "Repair", "Retail Sale", "Mixed"),
+                                onOptionSelected = { orderType = it },
+                                isRequired = true
+                            )
 
-                    Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(14.dp))
 
-                    FormDropdown(
-                        label = "Salesperson",
-                        value = salespersonName.ifEmpty { "Select Salesperson" },
-                        expanded = salespersonExpanded,
-                        onExpandChange = { salespersonExpanded = it },
-                        options = salespersonNames.ifEmpty { listOf("Loading staff...") },
-                        onOptionSelected = { name ->
-                            val id = salespersonNameToId[name]
-                            if (id != null) {
-                                salespersonName = name
-                                salespersonId = id
-                            }
-                        },
-                        isRequired = true
-                    )
+                            FormDropdown(
+                                label = "Salesperson",
+                                value = salespersonName.ifEmpty { "Select Salesperson" },
+                                expanded = salespersonExpanded,
+                                onExpandChange = { salespersonExpanded = it },
+                                options = salespersonNames.ifEmpty { listOf("Loading staff...") },
+                                onOptionSelected = { name ->
+                                    val id = salespersonNameToId[name]
+                                    if (id != null) {
+                                        salespersonName = name
+                                        salespersonId = id
+                                    }
+                                },
+                                isRequired = true
+                            )
+                        }
+                    }
                 }
 
                 // 3. ORDER ITEMS
@@ -1263,644 +1056,644 @@ fun CreateOrderScreen(
                     expanded = expandedSection == "order_items",
                     onHeaderClick = { expandedSection = if (expandedSection == "order_items") "" else "order_items" }
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = primary_light
-                        ) {
-                            Text(
-                                text = if (dynamicOrderItems.size > 1) "Multi-item Order (${dynamicOrderItems.size})" else "Single-item Order",
-                                color = Primary,
-                                fontSize = tokens.label,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    dynamicOrderItems.forEachIndexed { index, item ->
-                        val itemNumber = index + 1
-
-                        Card(
+                    Column {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 14.dp),
-                            shape = RoundedCornerShape(tokens.cardCornerRadius),
-                            colors = CardDefaults.cardColors(containerColor = whiteBg),
-                            border = BorderStroke(1.dp, BorderGray)
+                                .padding(bottom = 12.dp),
+                            horizontalArrangement = Arrangement.End
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = primary_light
+                            ) {
+                                Text(
+                                    text = if (dynamicOrderItems.size > 1) "Multi-item Order (${dynamicOrderItems.size})" else "Single-item Order",
+                                    color = Primary,
+                                    fontSize = tokens.label,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        dynamicOrderItems.forEachIndexed { index, item ->
+                            val itemNumber = index + 1
+
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 14.dp),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                                colors = CardDefaults.cardColors(containerColor = whiteBg),
+                                border = BorderStroke(1.dp, BorderGray)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
                                     Row(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clickable {
-                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                    if (it.id == item.id) {
-                                                        when (it) {
-                                                            is DynamicGarmentItem -> it.copy(isItemExpanded = !it.isItemExpanded)
-                                                            is DynamicFabricItem -> it.copy(isItemExpanded = !it.isItemExpanded)
-                                                            is DynamicAccessoryItem -> it.copy(isItemExpanded = !it.isItemExpanded)
-                                                        }
-                                                    } else it
-                                                }
-                                            },
+                                        modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = when (item) {
-                                                is DynamicGarmentItem -> Primary
-                                                is DynamicFabricItem -> LocalTealBadgeColor
-                                                is DynamicAccessoryItem -> darkGreenBg
-                                            }
-                                        ) {
-                                            Text(
-                                                text = "ITEM #$itemNumber",
-                                                color = whiteBg,
-                                                fontSize = tokens.label,
-                                                fontWeight = FontWeight.Medium,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                            )
-                                        }
-                                        Text(
-                                            text = when (item) {
-                                                is DynamicGarmentItem -> "Garment Configuration"
-                                                is DynamicFabricItem -> "Fabric Configuration"
-                                                is DynamicAccessoryItem -> "Inventory Items"
-                                            },
-                                            fontSize = tokens.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            color = TextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        IconButton(
-                                            onClick = {
-                                                dynamicOrderItems = dynamicOrderItems.filterNot { it.id == item.id }
-                                            },
-                                            modifier = Modifier.size(32.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.DeleteOutline,
-                                                contentDescription = "Delete Item",
-                                                tint = redText,
-                                                modifier = Modifier.size(tokens.iconSize)
-                                            )
-                                        }
-
-                                        IconButton(
-                                            onClick = {
-                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                    if (it.id == item.id) {
-                                                        when (it) {
-                                                            is DynamicGarmentItem -> it.copy(isItemExpanded = !it.isItemExpanded)
-                                                            is DynamicFabricItem -> it.copy(isItemExpanded = !it.isItemExpanded)
-                                                            is DynamicAccessoryItem -> it.copy(isItemExpanded = !it.isItemExpanded)
-                                                        }
-                                                    } else it
-                                                }
-                                            },
-                                            modifier = Modifier.size(32.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (item.isItemExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                                contentDescription = null,
-                                                tint = TextSecondary
-                                            )
-                                        }
-                                    }
-                                }
-
-                                AnimatedVisibility(visible = item.isItemExpanded) {
-                                    when (item) {
-                                        is DynamicGarmentItem -> {
-                                            val currentGarment = item.config
-
-                                            Column(modifier = Modifier.padding(top = 14.dp)) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    var typeOpen by remember { mutableStateOf(false) }
-                                                    var catOpen by remember { mutableStateOf(false) }
-
-                                                    val garmentTypeOptions: List<String> = remember(garmentsList) {
-                                                        garmentsList.map { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
-                                                    }
-
-                                                    val selectedGarmentItem: GarmentItem? = remember(garmentsList, currentGarment.garmentType) {
-                                                        garmentsList.find {
-                                                            (it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name) == currentGarment.garmentType
-                                                        }
-                                                    }
-
-                                                    val availableCategoryStyles: List<GarmentStyleItem> = remember(garmentStyles, selectedGarmentItem) {
-                                                        if (selectedGarmentItem != null) {
-                                                            garmentStyles.filter { it.garment?.id == selectedGarmentItem.id }
-                                                        } else {
-                                                            emptyList()
-                                                        }
-                                                    }
-
-                                                    val categoryOptions: List<String> = remember(availableCategoryStyles) {
-                                                        availableCategoryStyles.map { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
-                                                    }
-
-                                                    Column(Modifier.weight(1.3f)) {
-                                                        val typeDisplayValue = currentGarment.garmentType.ifEmpty { "Select Garment Type" }
-                                                        val displayedTypeOptions =
-                                                            garmentTypeOptions.ifEmpty {
-                                                                listOf("Loading garments...")
+                                        Row(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clickable {
+                                                    dynamicOrderItems = dynamicOrderItems.map {
+                                                        if (it.id == item.id) {
+                                                            when (it) {
+                                                                is DynamicGarmentItem -> it.copy(isItemExpanded = !it.isItemExpanded)
+                                                                is DynamicFabricItem -> it.copy(isItemExpanded = !it.isItemExpanded)
+                                                                is DynamicAccessoryItem -> it.copy(isItemExpanded = !it.isItemExpanded)
                                                             }
-
-                                                        FormDropdown(
-                                                            label = "Garment Type",
-                                                            value = typeDisplayValue,
-                                                            expanded = typeOpen,
-                                                            onExpandChange = { typeOpen = it },
-                                                            options = displayedTypeOptions,
-                                                            onOptionSelected = { selectedTypeName ->
-                                                                val chosenGarment = garmentsList.find {
-                                                                    (it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name) == selectedTypeName
-                                                                }
-                                                                if (chosenGarment != null) {
-                                                                    settingsViewModel.fetchGarmentStyles(segmentId = null, garmentId = chosenGarment.id)
-
-                                                                    // Keep existing/default productionTemplateId if garment blueprint does not specify one
-                                                                    val resolvedTemplateId = chosenGarment.productionTemplateId
-                                                                        ?.takeIf { it.isNotBlank() }
-                                                                        ?: currentGarment.productionTemplateId.ifBlank {
-                                                                            productionTemplates.firstOrNull()?.id.orEmpty()
-                                                                        }
-
-                                                                    val updated = currentGarment.copy(
-                                                                        garmentType = selectedTypeName,
-                                                                        garmentCategory = "Select Category",
-                                                                        garmentCategoryId = "",
-                                                                        garmentId = chosenGarment.id,
-                                                                        segmentId = chosenGarment.applicableSegments.firstOrNull()?.id.orEmpty(),
-                                                                        productionTemplateId = resolvedTemplateId,
-                                                                        stitchingSacCode = chosenGarment.sacCode.orEmpty(),
-                                                                        stitchingPrice = chosenGarment.baseStitchingCharge
-                                                                    )
-                                                                    dynamicOrderItems = dynamicOrderItems.map { orderItem ->
-                                                                        if (orderItem.id == item.id) item.copy(config = updated) else orderItem
-                                                                    }
-                                                                }
-                                                            },
-                                                            isRequired = true
-                                                        )
+                                                        } else it
                                                     }
-
-                                                    Column(Modifier.weight(1.3f)) {
-                                                        val categoryDisplayValue = when {
-                                                            selectedGarmentItem == null -> "Select garment type first"
-                                                            currentGarment.garmentCategory.isNotBlank() && currentGarment.garmentCategory != "Select Category" -> currentGarment.garmentCategory
-                                                            else -> "Select Category"
-                                                        }
-
-                                                        val displayedCategoryOptions = when {
-                                                            selectedGarmentItem == null -> listOf("Select garment type first")
-                                                            categoryOptions.isEmpty() -> listOf("No categories available")
-                                                            else -> categoryOptions
-                                                        }
-
-                                                        FormDropdown(
-                                                            label = "Category",
-                                                            value = categoryDisplayValue,
-                                                            expanded = catOpen,
-                                                            onExpandChange = {
-                                                                if (selectedGarmentItem != null) catOpen = it
-                                                            },
-                                                            options = displayedCategoryOptions,
-                                                            onOptionSelected = { selectedCategoryName ->
-                                                                if (selectedGarmentItem != null) {
-                                                                    val chosenCategory = availableCategoryStyles.find {
-                                                                        (it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name) == selectedCategoryName
-                                                                    }
-                                                                    val effectiveStitching = if ((chosenCategory?.stitchingCharge ?: 0.0) > 0.0) {
-                                                                        chosenCategory!!.stitchingCharge
-                                                                    } else {
-                                                                        currentGarment.stitchingPrice
-                                                                    }
-
-                                                                    val updated = currentGarment.copy(
-                                                                        garmentCategory = selectedCategoryName,
-                                                                        garmentCategoryId = chosenCategory?.id.orEmpty(),
-                                                                        segmentId = chosenCategory?.segment?.id ?: currentGarment.segmentId,
-                                                                        stitchingPrice = effectiveStitching
-                                                                    )
-                                                                    dynamicOrderItems = dynamicOrderItems.map { orderItem ->
-                                                                        if (orderItem.id == item.id) item.copy(config = updated) else orderItem
-                                                                    }
-                                                                }
-                                                            },
-                                                            isRequired = true
-                                                        )
-                                                    }
-
-                                                    Column(Modifier.weight(0.7f)) {
-                                                        FormLabel("Qty", isRequired = true)
-                                                        FormTextField(
-                                                            value = if (currentGarment.quantity == 0) "" else currentGarment.quantity.toString(),
-                                                            onValueChange = { input ->
-                                                                val filtered = input.filter { it.isDigit() }
-                                                                val parsed = filtered.toIntOrNull() ?: 1
-                                                                val updated = currentGarment.copy(quantity = parsed)
-                                                                dynamicOrderItems = dynamicOrderItems.map { orderItem ->
-                                                                    if (orderItem.id == item.id) item.copy(config = updated) else orderItem
-                                                                }
-                                                            },
-                                                            placeholder = "1",
-                                                            keyboardType = KeyboardType.Number
-                                                        )
-                                                    }
+                                                },
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = when (item) {
+                                                    is DynamicGarmentItem -> Primary
+                                                    is DynamicFabricItem -> LocalTealBadgeColor
+                                                    is DynamicAccessoryItem -> darkGreenBg
                                                 }
-
-                                                Spacer(Modifier.height(12.dp))
-
-                                                var fabSourceOpen by remember { mutableStateOf(false) }
-                                                FormDropdown(
-                                                    label = "Fabric Source",
-                                                    value = currentGarment.fabricSource.ifEmpty { "" },
-                                                    expanded = fabSourceOpen,
-                                                    onExpandChange = { fabSourceOpen = it },
-                                                    options = listOf("Store Provided", "Customer Provided"),
-                                                    onOptionSelected = { selected ->
-                                                        if (selected == "Store Provided") {
-                                                            settingsViewModel.fetchFabricPricing()
-                                                        }
-                                                        val updated = currentGarment.copy(
-                                                            fabricSource = selected,
-                                                            fabricSelection = if (selected == "Customer Provided") "" else currentGarment.fabricSelection,
-                                                            fabricRate = if (selected == "Customer Provided") 0.0 else currentGarment.fabricRate
-                                                        )
-                                                        dynamicOrderItems = dynamicOrderItems.map {
-                                                            if (it.id == item.id) item.copy(config = updated) else it
-                                                        }
-                                                    },
-                                                    isRequired = true
+                                            ) {
+                                                Text(
+                                                    text = "ITEM #$itemNumber",
+                                                    color = whiteBg,
+                                                    fontSize = tokens.label,
+                                                    fontWeight = FontWeight.Medium,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                                 )
+                                            }
+                                            Text(
+                                                text = when (item) {
+                                                    is DynamicGarmentItem -> "Garment Configuration"
+                                                    is DynamicFabricItem -> "Fabric Configuration"
+                                                    is DynamicAccessoryItem -> "Inventory Items"
+                                                },
+                                                fontSize = tokens.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = TextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
 
-                                                Spacer(Modifier.height(12.dp))
-
-                                                if (currentGarment.fabricSource.equals("Customer Provided", ignoreCase = true)) {
-                                                    FormLabel("Customer Provided Fabric Details", isRequired = true)
-                                                    FormTextField(
-                                                        value = currentGarment.fabricSelection,
-                                                        onValueChange = { typedDetails ->
-                                                            val updated = currentGarment.copy(fabricSelection = typedDetails)
-                                                            dynamicOrderItems = dynamicOrderItems.map {
-                                                                if (it.id == item.id) item.copy(config = updated) else it
-                                                            }
-                                                        },
-                                                        placeholder = "Enter fabric details (e.g., Raw silk, Navy blue)"
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            if (!isEditMode) {
+                                                IconButton(
+                                                    onClick = {
+                                                        dynamicOrderItems = dynamicOrderItems.filterNot { it.id == item.id }
+                                                    },
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.DeleteOutline,
+                                                        contentDescription = "Delete Item",
+                                                        tint = redText,
+                                                        modifier = Modifier.size(tokens.iconSize)
                                                     )
-                                                } else {
-                                                    // API response mattum: fabric-list?fabric=true
-                                                    val garmentFabricOptions = remember(fabricItemList) {
-                                                        fabricItemList.map { it.name }
-                                                    }
+                                                }
+                                            }
 
-                                                    var fabSelectOpen by remember { mutableStateOf(false) }
-                                                    FormDropdown(
-                                                        label = "Store Provided",
-                                                        value = currentGarment.fabricSelection.ifEmpty { "Select Fabric" },
-                                                        expanded = fabSelectOpen,
-                                                        onExpandChange = { fabSelectOpen = it },
-                                                        options = garmentFabricOptions.ifEmpty { listOf("Loading fabrics...") },
-                                                        onOptionSelected = { selected ->
-                                                            val selectedFabric = fabricItemList.find { it.name == selected }
-                                                            if (selectedFabric != null) {
+                                            IconButton(
+                                                onClick = {
+                                                    dynamicOrderItems = dynamicOrderItems.map {
+                                                        if (it.id == item.id) {
+                                                            when (it) {
+                                                                is DynamicGarmentItem -> it.copy(isItemExpanded = !it.isItemExpanded)
+                                                                is DynamicFabricItem -> it.copy(isItemExpanded = !it.isItemExpanded)
+                                                                is DynamicAccessoryItem -> it.copy(isItemExpanded = !it.isItemExpanded)
+                                                            }
+                                                        } else it
+                                                    }
+                                                },
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (item.isItemExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                    contentDescription = null,
+                                                    tint = TextSecondary
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    AnimatedVisibility(visible = item.isItemExpanded) {
+                                        ReadOnlyFormOverlay(isReadOnly = isEditMode) {
+                                            when (item) {
+                                                is DynamicGarmentItem -> {
+                                                    val currentGarment = item.config
+
+                                                    Column(modifier = Modifier.padding(top = 14.dp)) {
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                        ) {
+                                                            var typeOpen by remember { mutableStateOf(false) }
+                                                            var catOpen by remember { mutableStateOf(false) }
+
+                                                            val garmentTypeOptions: List<String> = remember(garmentsList) {
+                                                                garmentsList.map { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+                                                            }
+
+                                                            val selectedGarmentItem: GarmentItem? = remember(garmentsList, currentGarment.garmentType) {
+                                                                garmentsList.find {
+                                                                    (it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name) == currentGarment.garmentType
+                                                                }
+                                                            }
+
+                                                            val availableCategoryStyles: List<GarmentStyleItem> = remember(garmentStyles, selectedGarmentItem) {
+                                                                if (selectedGarmentItem != null) {
+                                                                    garmentStyles.filter { it.garment?.id == selectedGarmentItem.id }
+                                                                } else {
+                                                                    emptyList()
+                                                                }
+                                                            }
+
+                                                            val categoryOptions: List<String> = remember(availableCategoryStyles) {
+                                                                availableCategoryStyles.map { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+                                                            }
+
+                                                            Column(Modifier.weight(1.3f)) {
+                                                                val typeDisplayValue = currentGarment.garmentType.ifEmpty { "Select Garment Type" }
+                                                                val displayedTypeOptions = garmentTypeOptions.ifEmpty { listOf("Loading garments...") }
+
+                                                                FormDropdown(
+                                                                    label = "Garment Type",
+                                                                    value = typeDisplayValue,
+                                                                    expanded = typeOpen,
+                                                                    onExpandChange = { typeOpen = it },
+                                                                    options = displayedTypeOptions,
+                                                                    onOptionSelected = { selectedTypeName ->
+                                                                        val chosenGarment = garmentsList.find {
+                                                                            (it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name) == selectedTypeName
+                                                                        }
+                                                                        if (chosenGarment != null) {
+                                                                            settingsViewModel.fetchGarmentStyles(segmentId = null, garmentId = chosenGarment.id)
+
+                                                                            val resolvedTemplateId = chosenGarment.productionTemplateId
+                                                                                ?.takeIf { it.isNotBlank() }
+                                                                                ?: currentGarment.productionTemplateId.ifBlank {
+                                                                                    productionTemplates.firstOrNull()?.id.orEmpty()
+                                                                                }
+
+                                                                            val updated = currentGarment.copy(
+                                                                                garmentType = selectedTypeName,
+                                                                                garmentCategory = "Select Category",
+                                                                                garmentCategoryId = "",
+                                                                                garmentId = chosenGarment.id,
+                                                                                segmentId = chosenGarment.applicableSegments.firstOrNull()?.id.orEmpty(),
+                                                                                productionTemplateId = resolvedTemplateId,
+                                                                                stitchingSacCode = chosenGarment.sacCode.orEmpty(),
+                                                                                stitchingPrice = chosenGarment.baseStitchingCharge
+                                                                            )
+                                                                            dynamicOrderItems = dynamicOrderItems.map { orderItem ->
+                                                                                if (orderItem.id == item.id) item.copy(config = updated) else orderItem
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    isRequired = true
+                                                                )
+                                                            }
+
+                                                            Column(Modifier.weight(1.3f)) {
+                                                                val categoryDisplayValue = when {
+                                                                    selectedGarmentItem == null -> "Select garment type first"
+                                                                    currentGarment.garmentCategory.isNotBlank() && currentGarment.garmentCategory != "Select Category" -> currentGarment.garmentCategory
+                                                                    else -> "Select Category"
+                                                                }
+
+                                                                val displayedCategoryOptions = when {
+                                                                    selectedGarmentItem == null -> listOf("Select garment type first")
+                                                                    categoryOptions.isEmpty() -> listOf("No categories available")
+                                                                    else -> categoryOptions
+                                                                }
+
+                                                                FormDropdown(
+                                                                    label = "Category",
+                                                                    value = categoryDisplayValue,
+                                                                    expanded = catOpen,
+                                                                    onExpandChange = {
+                                                                        if (selectedGarmentItem != null) catOpen = it
+                                                                    },
+                                                                    options = displayedCategoryOptions,
+                                                                    onOptionSelected = { selectedCategoryName ->
+                                                                        if (selectedGarmentItem != null) {
+                                                                            val chosenCategory = availableCategoryStyles.find {
+                                                                                (it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name) == selectedCategoryName
+                                                                            }
+                                                                            val effectiveStitching = if ((chosenCategory?.stitchingCharge ?: 0.0) > 0.0) {
+                                                                                chosenCategory!!.stitchingCharge
+                                                                            } else {
+                                                                                currentGarment.stitchingPrice
+                                                                            }
+
+                                                                            val updated = currentGarment.copy(
+                                                                                garmentCategory = selectedCategoryName,
+                                                                                garmentCategoryId = chosenCategory?.id.orEmpty(),
+                                                                                segmentId = chosenCategory?.segment?.id ?: currentGarment.segmentId,
+                                                                                stitchingPrice = effectiveStitching
+                                                                            )
+                                                                            dynamicOrderItems = dynamicOrderItems.map { orderItem ->
+                                                                                if (orderItem.id == item.id) item.copy(config = updated) else orderItem
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    isRequired = true
+                                                                )
+                                                            }
+
+                                                            Column(Modifier.weight(0.7f)) {
+                                                                FormLabel("Qty", isRequired = true)
+                                                                FormTextField(
+                                                                    value = if (currentGarment.quantity == 0) "" else currentGarment.quantity.toString(),
+                                                                    onValueChange = { input ->
+                                                                        val filtered = input.filter { it.isDigit() }
+                                                                        val parsed = filtered.toIntOrNull() ?: 1
+                                                                        val updated = currentGarment.copy(quantity = parsed)
+                                                                        dynamicOrderItems = dynamicOrderItems.map { orderItem ->
+                                                                            if (orderItem.id == item.id) item.copy(config = updated) else orderItem
+                                                                        }
+                                                                    },
+                                                                    placeholder = "1",
+                                                                    keyboardType = KeyboardType.Number
+                                                                )
+                                                            }
+                                                        }
+
+                                                        Spacer(Modifier.height(12.dp))
+
+                                                        var fabSourceOpen by remember { mutableStateOf(false) }
+                                                        FormDropdown(
+                                                            label = "Fabric Source",
+                                                            value = currentGarment.fabricSource.ifEmpty { "" },
+                                                            expanded = fabSourceOpen,
+                                                            onExpandChange = { fabSourceOpen = it },
+                                                            options = listOf("Store Provided", "Customer Provided"),
+                                                            onOptionSelected = { selected ->
+                                                                if (selected == "Store Provided") {
+                                                                    settingsViewModel.fetchFabricPricing()
+                                                                }
                                                                 val updated = currentGarment.copy(
-                                                                    fabricSelection = selectedFabric.name,
-                                                                    fabricRate = selectedFabric.sellingPrice
+                                                                    fabricSource = selected,
+                                                                    fabricSelection = if (selected == "Customer Provided") "" else currentGarment.fabricSelection,
+                                                                    fabricRate = if (selected == "Customer Provided") 0.0 else currentGarment.fabricRate
                                                                 )
                                                                 dynamicOrderItems = dynamicOrderItems.map {
                                                                     if (it.id == item.id) item.copy(config = updated) else it
                                                                 }
-                                                            }
-                                                        },
-                                                        isRequired = true
-                                                    )
-                                                }
-
-                                                Spacer(Modifier.height(12.dp))
-
-                                                var stitchTypeOpen by remember { mutableStateOf(false) }
-                                                FormDropdown(
-                                                    label = "Stitching Type",
-                                                    value = currentGarment.stitchingType,
-                                                    expanded = stitchTypeOpen,
-                                                    onExpandChange = { stitchTypeOpen = it },
-                                                    options = listOf("Normal Machine", "Hand Finished", "Double Seam"),
-                                                    onOptionSelected = { selected ->
-                                                        val updated = currentGarment.copy(stitchingType = selected)
-                                                        dynamicOrderItems = dynamicOrderItems.map {
-                                                            if (it.id == item.id) item.copy(config = updated) else it
-                                                        }
-                                                    }
-                                                )
-
-                                                Spacer(Modifier.height(12.dp))
-
-                                                var templateOpen by remember { mutableStateOf(false) }
-                                                val templateOptions = remember(productionTemplates) {
-                                                    productionTemplates.map { it.name }
-                                                }
-                                                val templateMap = remember(productionTemplates) {
-                                                    productionTemplates.associateBy { it.name }
-                                                }
-
-                                                val currentTemplateDisplay = when {
-                                                    currentGarment.productionTemplateName.isNotBlank() -> currentGarment.productionTemplateName
-                                                    currentGarment.productionTemplateId.isNotBlank() -> {
-                                                        productionTemplates.find { it.id == currentGarment.productionTemplateId }?.name ?: "Select Workflow Template"
-                                                    }
-                                                    else -> "Select Workflow Template"
-                                                }
-
-                                                FormDropdown(
-                                                    label = "Production Workflow Template",
-                                                    isRequired = true,
-                                                    value = currentTemplateDisplay,
-                                                    expanded = templateOpen,
-                                                    onExpandChange = { templateOpen = it },
-                                                    options = templateOptions.ifEmpty { listOf("Loading templates...") },
-                                                    onOptionSelected = { chosenName ->
-                                                        val selectedTmpl = templateMap[chosenName]
-                                                        val updated = currentGarment.copy(
-                                                            productionTemplateId = selectedTmpl?.id.orEmpty(),
-                                                            productionTemplateName = chosenName
+                                                            },
+                                                            isRequired = true
                                                         )
-                                                        dynamicOrderItems = dynamicOrderItems.map { orderItem ->
-                                                            if (orderItem.id == item.id) item.copy(config = updated) else orderItem
-                                                        }
-                                                    }
-                                                )
 
-                                                Spacer(Modifier.height(12.dp))
-                                                val shownDesign = designsList.find { it.id == currentGarment.designId }
-                                                    ?: selectedPresetDesign
-                                                FormLabel("Design/ Style Preset")
-                                                Surface(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clip(RoundedCornerShape(10.dp))
-                                                        .border(BorderStroke(1.dp, BorderGray), RoundedCornerShape(10.dp))
-                                                        .clickable {
-                                                            settingsViewModel.fetchDesigns()
-                                                            designTargetItemId = item.id
-                                                            showSelectDesignDialog = true
-                                                        },
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    color = whiteBg
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(10.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.SpaceBetween
-                                                    ) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                                        ) {
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .size(38.dp)
-                                                                    .clip(RoundedCornerShape(8.dp))
-                                                                    .background(grey_border),
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                val imgUrl = shownDesign.imageUrl
-                                                                if (!imgUrl.isNullOrBlank()) {
-                                                                    AsyncImage(
-                                                                        model = imgUrl,
-                                                                        contentDescription = shownDesign.name,
-                                                                        contentScale = ContentScale.Crop,
-                                                                        modifier = Modifier.fillMaxSize()
-                                                                    )
-                                                                } else {
-                                                                    Icon(
-                                                                        imageVector = Icons.Default.Checkroom,
-                                                                        contentDescription = null,
-                                                                        tint = TextSecondary,
-                                                                        modifier = Modifier.size(tokens.iconSize)
-                                                                    )
+                                                        Spacer(Modifier.height(12.dp))
+
+                                                        if (currentGarment.fabricSource.equals("Customer Provided", ignoreCase = true)) {
+                                                            FormLabel("Customer Provided Fabric Details", isRequired = true)
+                                                            FormTextField(
+                                                                value = currentGarment.fabricSelection,
+                                                                onValueChange = { typedDetails ->
+                                                                    val updated = currentGarment.copy(fabricSelection = typedDetails)
+                                                                    dynamicOrderItems = dynamicOrderItems.map {
+                                                                        if (it.id == item.id) item.copy(config = updated) else it
+                                                                    }
+                                                                },
+                                                                placeholder = "Enter fabric details (e.g., Raw silk, Navy blue)"
+                                                            )
+                                                        } else {
+                                                            val garmentFabricOptions = remember(fabricItemList) {
+                                                                fabricItemList.map { it.name }
+                                                            }
+
+                                                            var fabSelectOpen by remember { mutableStateOf(false) }
+                                                            FormDropdown(
+                                                                label = "Store Provided",
+                                                                value = currentGarment.fabricSelection.ifEmpty { "Select Fabric" },
+                                                                expanded = fabSelectOpen,
+                                                                onExpandChange = { fabSelectOpen = it },
+                                                                options = garmentFabricOptions.ifEmpty { listOf("Loading fabrics...") },
+                                                                onOptionSelected = { selected ->
+                                                                    val selectedFabric = fabricItemList.find { it.name == selected }
+                                                                    if (selectedFabric != null) {
+                                                                        val updated = currentGarment.copy(
+                                                                            fabricSelection = selectedFabric.name,
+                                                                            fabricRate = selectedFabric.sellingPrice
+                                                                        )
+                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                            if (it.id == item.id) item.copy(config = updated) else it
+                                                                        }
+                                                                    }
+                                                                },
+                                                                isRequired = true
+                                                            )
+                                                        }
+
+                                                        Spacer(Modifier.height(12.dp))
+
+                                                        var stitchTypeOpen by remember { mutableStateOf(false) }
+                                                        FormDropdown(
+                                                            label = "Stitching Type",
+                                                            value = currentGarment.stitchingType,
+                                                            expanded = stitchTypeOpen,
+                                                            onExpandChange = { stitchTypeOpen = it },
+                                                            options = listOf("Normal Machine", "Hand Finished", "Double Seam"),
+                                                            onOptionSelected = { selected ->
+                                                                val updated = currentGarment.copy(stitchingType = selected)
+                                                                dynamicOrderItems = dynamicOrderItems.map {
+                                                                    if (it.id == item.id) item.copy(config = updated) else it
                                                                 }
                                                             }
-                                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                                Text(
-                                                                    text = shownDesign.name,
-                                                                    fontSize = tokens.bodyMedium,
-                                                                    fontWeight = FontWeight.Medium,
-                                                                    color = TextPrimary
+                                                        )
+
+                                                        Spacer(Modifier.height(12.dp))
+
+                                                        var templateOpen by remember { mutableStateOf(false) }
+                                                        val templateOptions = remember(productionTemplates) {
+                                                            productionTemplates.map { it.name }
+                                                        }
+                                                        val templateMap = remember(productionTemplates) {
+                                                            productionTemplates.associateBy { it.name }
+                                                        }
+
+                                                        val currentTemplateDisplay = when {
+                                                            currentGarment.productionTemplateName.isNotBlank() -> currentGarment.productionTemplateName
+                                                            currentGarment.productionTemplateId.isNotBlank() -> {
+                                                                productionTemplates.find { it.id == currentGarment.productionTemplateId }?.name ?: "Select Workflow Template"
+                                                            }
+                                                            else -> "Select Workflow Template"
+                                                        }
+
+                                                        FormDropdown(
+                                                            label = "Production Workflow Template",
+                                                            isRequired = true,
+                                                            value = currentTemplateDisplay,
+                                                            expanded = templateOpen,
+                                                            onExpandChange = { templateOpen = it },
+                                                            options = templateOptions.ifEmpty { listOf("Loading templates...") },
+                                                            onOptionSelected = { chosenName ->
+                                                                val selectedTmpl = templateMap[chosenName]
+                                                                val updated = currentGarment.copy(
+                                                                    productionTemplateId = selectedTmpl?.id.orEmpty(),
+                                                                    productionTemplateName = chosenName
                                                                 )
-                                                                Row(
-                                                                    verticalAlignment = Alignment.CenterVertically,
-                                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                                ) {
-                                                                    Text(text = shownDesign.designType, fontSize = tokens.caption, color = TextSecondary)
-                                                                    Text(text = "•", fontSize = tokens.caption, color = greentext)
-                                                                    Text(text = shownDesign.status, fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = greentext)
+                                                                dynamicOrderItems = dynamicOrderItems.map { orderItem ->
+                                                                    if (orderItem.id == item.id) item.copy(config = updated) else orderItem
                                                                 }
                                                             }
-                                                        }
-                                                        Icon(Icons.Default.KeyboardArrowDown, null, tint = TextSecondary, modifier = Modifier.size(tokens.iconSize))
-                                                    }
-                                                }
+                                                        )
 
-                                                Spacer(Modifier.height(12.dp))
-
-                                                val displayedItemDeliveryDate = currentGarment.deliveryDate.ifBlank { todayFormatted }
-
-                                                FormLabel("Item Delivery Date", isRequired = true)
-
-                                                DatePickerField(
-                                                    value = displayedItemDeliveryDate,
-                                                    onDateSelected = { selectedDate ->
-                                                        expectedDeliveryDate = selectedDate
-                                                        val updated = currentGarment.copy(deliveryDate = selectedDate)
-                                                        dynamicOrderItems = dynamicOrderItems.map { orderItem ->
-                                                            if (orderItem.id == item.id) item.copy(config = updated) else orderItem
-                                                        }
-                                                    }
-                                                )
-
-                                                Spacer(Modifier.height(12.dp))
-
-                                                FormLabel("Garment Special Instructions")
-                                                FormTextArea(
-                                                    value = currentGarment.specialInstructions,
-                                                    onValueChange = { newText ->
-                                                        val updated = currentGarment.copy(specialInstructions = newText)
-                                                        dynamicOrderItems = dynamicOrderItems.map {
-                                                            if (it.id == item.id) item.copy(config = updated) else it
-                                                        }
-                                                    },
-                                                    placeholder = "Specific pocket layout, double-stitch specifications, pattern matches, etc."
-                                                )
-
-                                                Spacer(Modifier.height(14.dp))
-
-                                                Surface(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    shape = RoundedCornerShape(14.dp),
-                                                    color = whiteBg,
-                                                    border = BorderStroke(1.dp, BorderGray)
-                                                ) {
-                                                    Column(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(14.dp),
-                                                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                                            verticalAlignment = Alignment.CenterVertically
+                                                        Spacer(Modifier.height(12.dp))
+                                                        val shownDesign = designsList.find { it.id == currentGarment.designId } ?: selectedPresetDesign
+                                                        FormLabel("Design/ Style Preset")
+                                                        Surface(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .clip(RoundedCornerShape(10.dp))
+                                                                .border(BorderStroke(1.dp, BorderGray), RoundedCornerShape(10.dp))
+                                                                .clickable {
+                                                                    settingsViewModel.fetchDesigns()
+                                                                    designTargetItemId = item.id
+                                                                    showSelectDesignDialog = true
+                                                                },
+                                                            shape = RoundedCornerShape(10.dp),
+                                                            color = whiteBg
                                                         ) {
                                                             Row(
-                                                                modifier = Modifier.weight(1f),
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .padding(10.dp),
                                                                 verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                                horizontalArrangement = Arrangement.SpaceBetween
                                                             ) {
-                                                                Box(Modifier.size(8.dp).clip(CircleShape).background(Primary))
-                                                                Text(
-                                                                    text = "Customization & Embellishment",
-                                                                    fontSize = tokens.bodyMedium,
-                                                                    fontWeight = FontWeight.Medium,
-                                                                    color = TextPrimary,
-                                                                    maxLines = 1,
-                                                                    overflow = TextOverflow.Ellipsis
-                                                                )
-                                                            }
-
-                                                            Surface(
-                                                                shape = RoundedCornerShape(20.dp),
-                                                                color = grey_border,
-                                                                border = BorderStroke(1.dp, sectionBorder)
-                                                            ) {
-                                                                Row(modifier = Modifier.padding(2.dp)) {
+                                                                Row(
+                                                                    verticalAlignment = Alignment.CenterVertically,
+                                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                                ) {
                                                                     Box(
                                                                         modifier = Modifier
-                                                                            .width(42.dp)
-                                                                            .height(28.dp)
-                                                                            .clip(RoundedCornerShape(16.dp))
-                                                                            .background(if (!currentGarment.isCustomizationEnabled) whiteBg else Color.Transparent)
-                                                                            .clickable {
-                                                                                val updatedConfig = currentGarment.copy(isCustomizationEnabled = false)
-                                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                                    if (it.id == item.id) item.copy(config = updatedConfig) else it
-                                                                                }
-                                                                            },
+                                                                            .size(38.dp)
+                                                                            .clip(RoundedCornerShape(8.dp))
+                                                                            .background(grey_border),
                                                                         contentAlignment = Alignment.Center
                                                                     ) {
-                                                                        Text(
-                                                                            text = "No",
-                                                                            fontSize = tokens.bodySmall,
-                                                                            fontWeight = if (!currentGarment.isCustomizationEnabled) FontWeight.Medium else FontWeight.Normal,
-                                                                            color = if (!currentGarment.isCustomizationEnabled) TextPrimary else TextSecondary
-                                                                        )
+                                                                        val imgUrl = shownDesign.imageUrl
+                                                                        if (!imgUrl.isNullOrBlank()) {
+                                                                            AsyncImage(
+                                                                                model = imgUrl,
+                                                                                contentDescription = shownDesign.name,
+                                                                                contentScale = ContentScale.Crop,
+                                                                                modifier = Modifier.fillMaxSize()
+                                                                            )
+                                                                        } else {
+                                                                            Icon(
+                                                                                imageVector = Icons.Default.Checkroom,
+                                                                                contentDescription = null,
+                                                                                tint = TextSecondary,
+                                                                                modifier = Modifier.size(tokens.iconSize)
+                                                                            )
+                                                                        }
                                                                     }
-
-                                                                    Box(
-                                                                        modifier = Modifier
-                                                                            .width(42.dp)
-                                                                            .height(28.dp)
-                                                                            .clip(RoundedCornerShape(16.dp))
-                                                                            .background(if (currentGarment.isCustomizationEnabled) Primary else Color.Transparent)
-                                                                            .clickable {
-                                                                                val updatedConfig = currentGarment.copy(isCustomizationEnabled = true)
-                                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                                    if (it.id == item.id) item.copy(config = updatedConfig) else it
-                                                                                }
-                                                                            },
-                                                                        contentAlignment = Alignment.Center
-                                                                    ) {
+                                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                                         Text(
-                                                                            text = "Yes",
-                                                                            fontSize = tokens.bodySmall,
+                                                                            text = shownDesign.name,
+                                                                            fontSize = tokens.bodyMedium,
                                                                             fontWeight = FontWeight.Medium,
-                                                                            color = if (currentGarment.isCustomizationEnabled) whiteBg else TextSecondary
+                                                                            color = TextPrimary
                                                                         )
+                                                                        Row(
+                                                                            verticalAlignment = Alignment.CenterVertically,
+                                                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                                        ) {
+                                                                            Text(text = shownDesign.designType, fontSize = tokens.caption, color = TextSecondary)
+                                                                            Text(text = "•", fontSize = tokens.caption, color = greentext)
+                                                                            Text(text = shownDesign.status, fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = greentext)
+                                                                        }
                                                                     }
                                                                 }
+                                                                Icon(Icons.Default.KeyboardArrowDown, null, tint = TextSecondary, modifier = Modifier.size(tokens.iconSize))
                                                             }
                                                         }
 
-                                                        AnimatedVisibility(
-                                                            visible = currentGarment.isCustomizationEnabled,
-                                                            enter = expandVertically() + fadeIn(),
-                                                            exit = shrinkVertically() + fadeOut()
+                                                        Spacer(Modifier.height(12.dp))
+
+                                                        val displayedItemDeliveryDate = currentGarment.deliveryDate.ifBlank { todayFormatted }
+
+                                                        FormLabel("Item Delivery Date", isRequired = true)
+
+                                                        DatePickerField(
+                                                            value = displayedItemDeliveryDate,
+                                                            onDateSelected = { selectedDate ->
+                                                                expectedDeliveryDate = selectedDate
+                                                                val updated = currentGarment.copy(deliveryDate = selectedDate)
+                                                                dynamicOrderItems = dynamicOrderItems.map { orderItem ->
+                                                                    if (orderItem.id == item.id) item.copy(config = updated) else orderItem
+                                                                }
+                                                            }
+                                                        )
+
+                                                        Spacer(Modifier.height(12.dp))
+
+                                                        FormLabel("Garment Special Instructions")
+                                                        FormTextArea(
+                                                            value = currentGarment.specialInstructions,
+                                                            onValueChange = { newText ->
+                                                                val updated = currentGarment.copy(specialInstructions = newText)
+                                                                dynamicOrderItems = dynamicOrderItems.map {
+                                                                    if (it.id == item.id) item.copy(config = updated) else it
+                                                                }
+                                                            },
+                                                            placeholder = "Specific pocket layout, double-stitch specifications, pattern matches, etc."
+                                                        )
+
+                                                        Spacer(Modifier.height(14.dp))
+
+                                                        Surface(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            shape = RoundedCornerShape(14.dp),
+                                                            color = whiteBg,
+                                                            border = BorderStroke(1.dp, BorderGray)
                                                         ) {
-                                                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                                    Text(
-                                                                        text = "WORK TYPE (MULTI-SELECT)",
-                                                                        fontSize = tokens.label,
-                                                                        fontWeight = FontWeight.Medium,
-                                                                        color = TextSecondary
-                                                                    )
+                                                            Column(
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .padding(14.dp),
+                                                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                                                            ) {
+                                                                Row(
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                                    verticalAlignment = Alignment.CenterVertically
+                                                                ) {
+                                                                    Row(
+                                                                        modifier = Modifier.weight(1f),
+                                                                        verticalAlignment = Alignment.CenterVertically,
+                                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                                    ) {
+                                                                        Box(Modifier.size(8.dp).clip(CircleShape).background(Primary))
+                                                                        Text(
+                                                                            text = "Customization & Embellishment",
+                                                                            fontSize = tokens.bodyMedium,
+                                                                            fontWeight = FontWeight.Medium,
+                                                                            color = TextPrimary,
+                                                                            maxLines = 1,
+                                                                            overflow = TextOverflow.Ellipsis
+                                                                        )
+                                                                    }
 
-                                                                    if (workPricingList.isEmpty()) {
-                                                                        Text("Loading work types...", fontSize = tokens.caption, color = TextSecondary)
-                                                                    } else {
-                                                                        @OptIn(ExperimentalLayoutApi::class)
-                                                                        FlowRow(
-                                                                            modifier = Modifier.fillMaxWidth(),
-                                                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                                                        ) {
-                                                                            workPricingList.forEach { workPricingItem ->
-                                                                                val isSelected = currentGarment.selectedWorkPricingIds.contains(workPricingItem.id)
-
-                                                                                Surface(
-                                                                                    shape = RoundedCornerShape(16.dp),
-                                                                                    color = if (isSelected) primary_light else whiteBg,
-                                                                                    border = BorderStroke(1.dp, if (isSelected) Primary else BorderGray),
-                                                                                    modifier = Modifier
-                                                                                        .clip(RoundedCornerShape(16.dp))
-                                                                                        .clickable {
-                                                                                            val currentIds = currentGarment.selectedWorkPricingIds
-                                                                                            val updatedIds = if (isSelected) {
-                                                                                                currentIds - workPricingItem.id
-                                                                                            } else {
-                                                                                                currentIds + workPricingItem.id
-                                                                                            }
-
-                                                                                            val updatedConfig = currentGarment.copy(selectedWorkPricingIds = updatedIds)
-                                                                                            dynamicOrderItems = dynamicOrderItems.map {
-                                                                                                if (it.id == item.id) item.copy(config = updatedConfig) else it
-                                                                                            }
+                                                                    Surface(
+                                                                        shape = RoundedCornerShape(20.dp),
+                                                                        color = grey_border,
+                                                                        border = BorderStroke(1.dp, sectionBorder)
+                                                                    ) {
+                                                                        Row(modifier = Modifier.padding(2.dp)) {
+                                                                            Box(
+                                                                                modifier = Modifier
+                                                                                    .width(42.dp)
+                                                                                    .height(28.dp)
+                                                                                    .clip(RoundedCornerShape(16.dp))
+                                                                                    .background(if (!currentGarment.isCustomizationEnabled) whiteBg else Color.Transparent)
+                                                                                    .clickable {
+                                                                                        val updatedConfig = currentGarment.copy(isCustomizationEnabled = false)
+                                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                                            if (it.id == item.id) item.copy(config = updatedConfig) else it
                                                                                         }
+                                                                                    },
+                                                                                contentAlignment = Alignment.Center
+                                                                            ) {
+                                                                                Text(
+                                                                                    text = "No",
+                                                                                    fontSize = tokens.bodySmall,
+                                                                                    fontWeight = if (!currentGarment.isCustomizationEnabled) FontWeight.Medium else FontWeight.Normal,
+                                                                                    color = if (!currentGarment.isCustomizationEnabled) TextPrimary else TextSecondary
+                                                                                )
+                                                                            }
+
+                                                                            Box(
+                                                                                modifier = Modifier
+                                                                                    .width(42.dp)
+                                                                                    .height(28.dp)
+                                                                                    .clip(RoundedCornerShape(16.dp))
+                                                                                    .background(if (currentGarment.isCustomizationEnabled) Primary else Color.Transparent)
+                                                                                    .clickable {
+                                                                                        val updatedConfig = currentGarment.copy(isCustomizationEnabled = true)
+                                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                                            if (it.id == item.id) item.copy(config = updatedConfig) else it
+                                                                                        }
+                                                                                    },
+                                                                                contentAlignment = Alignment.Center
+                                                                            ) {
+                                                                                Text(
+                                                                                    text = "Yes",
+                                                                                    fontSize = tokens.bodySmall,
+                                                                                    fontWeight = FontWeight.Medium,
+                                                                                    color = if (currentGarment.isCustomizationEnabled) whiteBg else TextSecondary
+                                                                                )
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+
+                                                                AnimatedVisibility(
+                                                                    visible = currentGarment.isCustomizationEnabled,
+                                                                    enter = expandVertically() + fadeIn(),
+                                                                    exit = shrinkVertically() + fadeOut()
+                                                                ) {
+                                                                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                                            Text(
+                                                                                text = "WORK TYPE (MULTI-SELECT)",
+                                                                                fontSize = tokens.label,
+                                                                                fontWeight = FontWeight.Medium,
+                                                                                color = TextSecondary
+                                                                            )
+
+                                                                            if (workPricingList.isEmpty()) {
+                                                                                Text("Loading work types...", fontSize = tokens.caption, color = TextSecondary)
+                                                                            } else {
+                                                                                @OptIn(ExperimentalLayoutApi::class)
+                                                                                FlowRow(
+                                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                                                                 ) {
-                                                                                    Text(
-                                                                                        text = if (isSelected) "✓ ${workPricingItem.workType}" else workPricingItem.workType,
-                                                                                        fontSize = tokens.caption,
-                                                                                        fontWeight = FontWeight.Medium,
-                                                                                        color = if (isSelected) Primary else TextPrimary,
-                                                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                                                                    )
+                                                                                    workPricingList.forEach { workPricingItem ->
+                                                                                        val isSelected = currentGarment.selectedWorkPricingIds.contains(workPricingItem.id)
+
+                                                                                        Surface(
+                                                                                            shape = RoundedCornerShape(16.dp),
+                                                                                            color = if (isSelected) primary_light else whiteBg,
+                                                                                            border = BorderStroke(1.dp, if (isSelected) Primary else BorderGray),
+                                                                                            modifier = Modifier
+                                                                                                .clip(RoundedCornerShape(16.dp))
+                                                                                                .clickable {
+                                                                                                    val currentIds = currentGarment.selectedWorkPricingIds
+                                                                                                    val updatedIds = if (isSelected) {
+                                                                                                        currentIds - workPricingItem.id
+                                                                                                    } else {
+                                                                                                        currentIds + workPricingItem.id
+                                                                                                    }
+
+                                                                                                    val updatedConfig = currentGarment.copy(selectedWorkPricingIds = updatedIds)
+                                                                                                    dynamicOrderItems = dynamicOrderItems.map {
+                                                                                                        if (it.id == item.id) item.copy(config = updatedConfig) else it
+                                                                                                    }
+                                                                                                }
+                                                                                        ) {
+                                                                                            Text(
+                                                                                                text = if (isSelected) "✓ ${workPricingItem.workType}" else workPricingItem.workType,
+                                                                                                fontSize = tokens.caption,
+                                                                                                fontWeight = FontWeight.Medium,
+                                                                                                color = if (isSelected) Primary else TextPrimary,
+                                                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                                                            )
+                                                                                        }
+                                                                                    }
                                                                                 }
                                                                             }
                                                                         }
@@ -1910,509 +1703,497 @@ fun CreateOrderScreen(
                                                         }
                                                     }
                                                 }
-                                            }
-                                        }
 
-                                        is DynamicFabricItem -> {
-                                            // Selected inventory item, used to read its own warehouses and bins
-                                            val selectedFabricInv = fabricItemList.find {
-                                                it._id == item.itemId || it.id == item.itemId
-                                            }
-
-                                            // Warehouses that belong to the selected fabric
-                                            val availableWarehouses = selectedFabricInv?.warehouses ?: emptyList()
-                                            val warehouseOptions = availableWarehouses.map { it.warehouseName }
-
-                                            // Bins that belong to the selected warehouse
-                                            val selectedWarehouseDto = availableWarehouses.find { it.warehouseId == item.warehouseId }
-                                            val availableBins = selectedWarehouseDto?.bins ?: emptyList()
-                                            val binOptions = availableBins.map { bin ->
-                                                "${bin.binName} (Available: ${bin.availableQuantity.toInt()})"
-                                            }
-
-                                            Column(
-                                                modifier = Modifier.padding(top = 14.dp),
-                                                verticalArrangement = Arrangement.spacedBy(14.dp)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                                ) {
-                                                    val fabricOptions = remember(fabricItemList) {
-                                                        fabricItemList.map { inv ->
-                                                            if (inv.sku.isNotBlank()) "${inv.name} (${inv.sku})" else inv.name
-                                                        }
-                                                    }
-                                                    val fabricMap = remember(fabricItemList) {
-                                                        fabricItemList.associateBy { inv ->
-                                                            if (inv.sku.isNotBlank()) "${inv.name} (${inv.sku})" else inv.name
-                                                        }
+                                                is DynamicFabricItem -> {
+                                                    val selectedFabricInv = fabricItemList.find {
+                                                        it._id == item.itemId || it.id == item.itemId
                                                     }
 
-                                                    var fabSelectOpen by remember { mutableStateOf(false) }
+                                                    val availableWarehouses = selectedFabricInv?.warehouses ?: emptyList()
+                                                    val warehouseOptions = availableWarehouses.map { it.warehouseName }
 
-                                                    Column(modifier = Modifier.weight(1.4f)) {
-                                                        Row(Modifier.fillMaxWidth()) {
-                                                            if (item.selection.isNotBlank()) {
-                                                                if (item.isOutOfStock) {
-                                                                    Surface(
-                                                                        shape = RoundedCornerShape(4.dp),
-                                                                        color = redText.copy(alpha = 0.1f),
-                                                                        border = BorderStroke(1.dp, redText.copy(alpha = 0.3f))
-                                                                    ) {
-                                                                        Text(
-                                                                            text = "Out of Stock",
-                                                                            color = redText,
-                                                                            fontSize = tokens.label,
-                                                                            fontWeight = FontWeight.Medium,
-                                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                                        )
-                                                                    }
-                                                                } else {
-                                                                    Surface(
-                                                                        shape = RoundedCornerShape(4.dp),
-                                                                        color = activity_green_bg,
-                                                                        border = BorderStroke(1.dp, greenBg)
-                                                                    ) {
-                                                                        Text(
-                                                                            text = "In Stock: ${item.stockCount.toInt()} Meters",
-                                                                            color = darkGreenBg,
-                                                                            fontSize = tokens.label,
-                                                                            fontWeight = FontWeight.Medium,
-                                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                                        )
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
+                                                    val selectedWarehouseDto = availableWarehouses.find { it.warehouseId == item.warehouseId }
+                                                    val availableBins = selectedWarehouseDto?.bins ?: emptyList()
+                                                    val binOptions = availableBins.map { bin ->
+                                                        "${bin.binName} (Available: ${bin.availableQuantity.toInt()})"
+                                                    }
+
+                                                    Column(
+                                                        modifier = Modifier.padding(top = 14.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                                                    ) {
                                                         Row(
                                                             modifier = Modifier.fillMaxWidth(),
-                                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                                            verticalAlignment = Alignment.CenterVertically
+                                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                                                         ) {
-                                                            FormLabel("Fabric Selection", isRequired = true)
-                                                        }
+                                                            val fabricOptions = remember(fabricItemList) {
+                                                                fabricItemList.map { inv ->
+                                                                    if (inv.sku.isNotBlank()) "${inv.name} (${inv.sku})" else inv.name
+                                                                }
+                                                            }
+                                                            val fabricMap = remember(fabricItemList) {
+                                                                fabricItemList.associateBy { inv ->
+                                                                    if (inv.sku.isNotBlank()) "${inv.name} (${inv.sku})" else inv.name
+                                                                }
+                                                            }
 
-                                                        Spacer(Modifier.height(4.dp))
+                                                            var fabSelectOpen by remember { mutableStateOf(false) }
 
-                                                        FormDropdown(
-                                                            label = "",
-                                                            value = item.selection.ifBlank { "Select Fabric" },
-                                                            expanded = fabSelectOpen,
-                                                            onExpandChange = { fabSelectOpen = it },
-                                                            options = fabricOptions.ifEmpty { listOf("Loading fabrics...") },
-                                                            onOptionSelected = { chosenDisplay ->
-                                                                val selectedInv = fabricMap[chosenDisplay]
-                                                                val availableStock = selectedInv?.availableStock ?: 0.0
+                                                            Column(modifier = Modifier.weight(1.4f)) {
+                                                                Row(Modifier.fillMaxWidth()) {
+                                                                    if (item.selection.isNotBlank()) {
+                                                                        if (item.isOutOfStock) {
+                                                                            Surface(
+                                                                                shape = RoundedCornerShape(4.dp),
+                                                                                color = redText.copy(alpha = 0.1f),
+                                                                                border = BorderStroke(1.dp, redText.copy(alpha = 0.3f))
+                                                                            ) {
+                                                                                Text(
+                                                                                    text = "Out of Stock",
+                                                                                    color = redText,
+                                                                                    fontSize = tokens.label,
+                                                                                    fontWeight = FontWeight.Medium,
+                                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                                                )
+                                                                            }
+                                                                        } else {
+                                                                            Surface(
+                                                                                shape = RoundedCornerShape(4.dp),
+                                                                                color = activity_green_bg,
+                                                                                border = BorderStroke(1.dp, greenBg)
+                                                                            ) {
+                                                                                Text(
+                                                                                    text = "In Stock: ${item.stockCount.toInt()} Meters",
+                                                                                    color = darkGreenBg,
+                                                                                    fontSize = tokens.label,
+                                                                                    fontWeight = FontWeight.Medium,
+                                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                                                )
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                                Row(
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                                    verticalAlignment = Alignment.CenterVertically
+                                                                ) {
+                                                                    FormLabel("Fabric Selection", isRequired = true)
+                                                                }
 
-                                                                // Pre-select the first warehouse and its first bin
-                                                                val defaultWh = selectedInv?.warehouses?.firstOrNull()
-                                                                val defaultBin = defaultWh?.bins?.firstOrNull()
+                                                                Spacer(Modifier.height(4.dp))
 
-                                                                val updated = item.copy(
-                                                                    itemId = selectedInv?._id.orEmpty(),
-                                                                    selection = chosenDisplay,
-                                                                    stockCount = availableStock,
-                                                                    isOutOfStock = availableStock <= 0.0,
-                                                                    unit = if (!selectedInv?.unit.isNullOrBlank()) "${selectedInv.unit} (m)" else item.unit,
-                                                                    warehouseId = defaultWh?.warehouseId.orEmpty(),
-                                                                    warehouseName = defaultWh?.warehouseName.orEmpty(),
-                                                                    binId = defaultBin?.binId.orEmpty(),
-                                                                    binName = defaultBin?.binName.orEmpty()
+                                                                FormDropdown(
+                                                                    label = "",
+                                                                    value = item.selection.ifBlank { "Select Fabric" },
+                                                                    expanded = fabSelectOpen,
+                                                                    onExpandChange = { fabSelectOpen = it },
+                                                                    options = fabricOptions.ifEmpty { listOf("Loading fabrics...") },
+                                                                    onOptionSelected = { chosenDisplay ->
+                                                                        val selectedInv = fabricMap[chosenDisplay]
+                                                                        val availableStock = selectedInv?.availableStock ?: 0.0
+
+                                                                        val defaultWh = selectedInv?.warehouses?.firstOrNull()
+                                                                        val defaultBin = defaultWh?.bins?.firstOrNull()
+
+                                                                        val updated = item.copy(
+                                                                            itemId = selectedInv?._id.orEmpty(),
+                                                                            selection = chosenDisplay,
+                                                                            stockCount = availableStock,
+                                                                            isOutOfStock = availableStock <= 0.0,
+                                                                            unit = if (!selectedInv?.unit.isNullOrBlank()) "${selectedInv.unit} (m)" else item.unit,
+                                                                            warehouseId = defaultWh?.warehouseId.orEmpty(),
+                                                                            warehouseName = defaultWh?.warehouseName.orEmpty(),
+                                                                            binId = defaultBin?.binId.orEmpty(),
+                                                                            binName = defaultBin?.binName.orEmpty()
+                                                                        )
+                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                            if (it.id == item.id) updated else it
+                                                                        }
+                                                                    },
+                                                                    isRequired = true
                                                                 )
-                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                    if (it.id == item.id) updated else it
-                                                                }
-                                                            },
-                                                            isRequired = true
-                                                        )
-                                                    }
-
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        FormLabel("Quantity", isRequired = true)
-                                                        FormTextField(
-                                                            value = item.quantity,
-                                                            onValueChange = { qty ->
-                                                                val updated = item.copy(quantity = qty)
-                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                    if (it.id == item.id) updated else it
-                                                                }
-                                                            },
-                                                            placeholder = "1"
-                                                        )
-                                                    }
-
-                                                    var unitOpen by remember { mutableStateOf(false) }
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        FormDropdown(
-                                                            label = "Unit",
-                                                            value = item.unit.ifBlank { "Meters (m)" },
-                                                            expanded = unitOpen,
-                                                            onExpandChange = { unitOpen = it },
-                                                            options = listOf("Meters (m)", "Yards (yd)", "Pieces (pcs)"),
-                                                            onOptionSelected = { selectedUnit ->
-                                                                val updated = item.copy(unit = selectedUnit)
-                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                    if (it.id == item.id) updated else it
-                                                                }
-                                                            },
-                                                            isRequired = true
-                                                        )
-                                                    }
-                                                }
-
-                                                if (item.selection.isNotBlank()) {
-                                                    var whOpen by remember { mutableStateOf(false) }
-                                                    var binOpen by remember { mutableStateOf(false) }
-
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                                    ) {
-                                                        // Warehouse dropdown
-                                                        Column(modifier = Modifier.weight(1f)) {
-                                                            val whDisplayValue = item.warehouseName.ifBlank { "Select Warehouse" }
-                                                            FormDropdown(
-                                                                label = "Pick Warehouse",
-                                                                isRequired = true,
-                                                                value = whDisplayValue,
-                                                                expanded = whOpen,
-                                                                onExpandChange = { whOpen = it },
-                                                                options = warehouseOptions.ifEmpty { listOf("No warehouses assigned") },
-                                                                onOptionSelected = { chosenWhName ->
-                                                                    val chosenWh = availableWarehouses.find { it.warehouseName == chosenWhName }
-                                                                    val firstBin = chosenWh?.bins?.firstOrNull()
-
-                                                                    val updated = item.copy(
-                                                                        warehouseId = chosenWh?.warehouseId.orEmpty(),
-                                                                        warehouseName = chosenWh?.warehouseName.orEmpty(),
-                                                                        binId = firstBin?.binId.orEmpty(),
-                                                                        binName = firstBin?.binName.orEmpty()
-                                                                    )
-                                                                    dynamicOrderItems = dynamicOrderItems.map {
-                                                                        if (it.id == item.id) updated else it
-                                                                    }
-                                                                }
-                                                            )
-                                                        }
-
-                                                        // Bin dropdown
-                                                        Column(modifier = Modifier.weight(1f)) {
-                                                            val binPlaceholder = if (item.warehouseId.isBlank()) "Select warehouse first" else "Select Bin"
-                                                            val binDisplayValue = item.binName.ifBlank { binPlaceholder }
-
-                                                            FormDropdown(
-                                                                label = "Pick Bin",
-                                                                isRequired = true,
-                                                                value = binDisplayValue,
-                                                                expanded = binOpen,
-                                                                onExpandChange = {
-                                                                    if (item.warehouseId.isNotBlank()) binOpen = it
-                                                                },
-                                                                options = if (item.warehouseId.isBlank()) {
-                                                                    listOf("Select warehouse first")
-                                                                } else {
-                                                                    binOptions.ifEmpty { listOf("No bins available") }
-                                                                },
-                                                                onOptionSelected = { chosenBinDisplay ->
-                                                                    val chosenBin = availableBins.find {
-                                                                        "${it.binName} (Available: ${it.availableQuantity.toInt()})" == chosenBinDisplay
-                                                                    }
-                                                                    val updated = item.copy(
-                                                                        binId = chosenBin?.binId.orEmpty(),
-                                                                        binName = chosenBin?.binName.orEmpty()
-                                                                    )
-                                                                    dynamicOrderItems = dynamicOrderItems.map {
-                                                                        if (it.id == item.id) updated else it
-                                                                    }
-                                                                }
-                                                            )
-                                                        }
-                                                    }
-                                                }
-
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                                ) {
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        FormLabel("Item Delivery Date")
-                                                        DatePickerField(
-                                                            value = item.deliveryDate,
-                                                            onDateSelected = { selectedDate ->
-                                                                val updated = item.copy(deliveryDate = selectedDate)
-                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                    if (it.id == item.id) updated else it
-                                                                }
                                                             }
-                                                        )
-                                                    }
 
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        FormLabel("Fabric Instructions")
-                                                        FormTextField(
-                                                            value = item.instructions,
-                                                            onValueChange = { text ->
-                                                                val updated = item.copy(instructions = text)
-                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                    if (it.id == item.id) updated else it
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                FormLabel("Quantity", isRequired = true)
+                                                                FormTextField(
+                                                                    value = item.quantity,
+                                                                    onValueChange = { qty ->
+                                                                        val updated = item.copy(quantity = qty)
+                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                            if (it.id == item.id) updated else it
+                                                                        }
+                                                                    },
+                                                                    placeholder = "1"
+                                                                )
+                                                            }
+
+                                                            var unitOpen by remember { mutableStateOf(false) }
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                FormDropdown(
+                                                                    label = "Unit",
+                                                                    value = item.unit.ifBlank { "Meters (m)" },
+                                                                    expanded = unitOpen,
+                                                                    onExpandChange = { unitOpen = it },
+                                                                    options = listOf("Meters (m)", "Yards (yd)", "Pieces (pcs)"),
+                                                                    onOptionSelected = { selectedUnit ->
+                                                                        val updated = item.copy(unit = selectedUnit)
+                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                            if (it.id == item.id) updated else it
+                                                                        }
+                                                                    },
+                                                                    isRequired = true
+                                                                )
+                                                            }
+                                                        }
+
+                                                        if (item.selection.isNotBlank()) {
+                                                            var whOpen by remember { mutableStateOf(false) }
+                                                            var binOpen by remember { mutableStateOf(false) }
+
+                                                            Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                            ) {
+                                                                Column(modifier = Modifier.weight(1f)) {
+                                                                    val whDisplayValue = item.warehouseName.ifBlank { "Select Warehouse" }
+                                                                    FormDropdown(
+                                                                        label = "Pick Warehouse",
+                                                                        isRequired = true,
+                                                                        value = whDisplayValue,
+                                                                        expanded = whOpen,
+                                                                        onExpandChange = { whOpen = it },
+                                                                        options = warehouseOptions.ifEmpty { listOf("No warehouses assigned") },
+                                                                        onOptionSelected = { chosenWhName ->
+                                                                            val chosenWh = availableWarehouses.find { it.warehouseName == chosenWhName }
+                                                                            val firstBin = chosenWh?.bins?.firstOrNull()
+
+                                                                            val updated = item.copy(
+                                                                                warehouseId = chosenWh?.warehouseId.orEmpty(),
+                                                                                warehouseName = chosenWh?.warehouseName.orEmpty(),
+                                                                                binId = firstBin?.binId.orEmpty(),
+                                                                                binName = firstBin?.binName.orEmpty()
+                                                                            )
+                                                                            dynamicOrderItems = dynamicOrderItems.map {
+                                                                                if (it.id == item.id) updated else it
+                                                                            }
+                                                                        }
+                                                                    )
                                                                 }
-                                                            },
-                                                            placeholder = "Cut continuous meters from roll. Ensure edge selvedge is clean..."
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
 
-                                        is DynamicAccessoryItem -> {
-                                            // Selected inventory item, used to read its own warehouses and bins
-                                            val selectedAccInv = accessoryItemList.find {
-                                                it._id == item.itemId || it.id == item.itemId
-                                            }
+                                                                Column(modifier = Modifier.weight(1f)) {
+                                                                    val binPlaceholder = if (item.warehouseId.isBlank()) "Select warehouse first" else "Select Bin"
+                                                                    val binDisplayValue = item.binName.ifBlank { binPlaceholder }
 
-                                            // Warehouses that belong to the selected accessory
-                                            val availableWarehouses = selectedAccInv?.warehouses ?: emptyList()
-                                            val warehouseOptions = availableWarehouses.map { it.warehouseName }
-
-                                            // Bins that belong to the selected warehouse
-                                            val selectedWarehouseDto = availableWarehouses.find { it.warehouseId == item.warehouseId }
-                                            val availableBins = selectedWarehouseDto?.bins ?: emptyList()
-                                            val binOptions = availableBins.map { bin ->
-                                                "${bin.binName} (Available: ${bin.availableQuantity.toInt()})"
-                                            }
-
-                                            Column(
-                                                modifier = Modifier.padding(top = 14.dp),
-                                                verticalArrangement = Arrangement.spacedBy(14.dp)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                                ) {
-                                                    val accessoryOptions = remember(accessoryItemList) {
-                                                        accessoryItemList.map { inv ->
-                                                            if (inv.sku.isNotBlank()) "${inv.name} (${inv.sku})" else inv.name
-                                                        }
-                                                    }
-                                                    val accessoryMap = remember(accessoryItemList) {
-                                                        accessoryItemList.associateBy { inv ->
-                                                            if (inv.sku.isNotBlank()) "${inv.name} (${inv.sku})" else inv.name
-                                                        }
-                                                    }
-
-                                                    var accSelectOpen by remember { mutableStateOf(false) }
-
-                                                    Column(modifier = Modifier.weight(1.4f)) {
-                                                        Row(Modifier.fillMaxWidth()) {
-                                                            if (item.selection.isNotBlank()) {
-                                                                if (item.isOutOfStock) {
-                                                                    Surface(
-                                                                        shape = RoundedCornerShape(4.dp),
-                                                                        color = redText.copy(alpha = 0.1f),
-                                                                        border = BorderStroke(1.dp, redText.copy(alpha = 0.3f))
-                                                                    ) {
-                                                                        Text(
-                                                                            text = "Out of Stock",
-                                                                            color = redText,
-                                                                            fontSize = tokens.label,
-                                                                            fontWeight = FontWeight.Medium,
-                                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                                        )
-                                                                    }
-                                                                } else {
-                                                                    Surface(
-                                                                        shape = RoundedCornerShape(4.dp),
-                                                                        color = activity_green_bg,
-                                                                        border = BorderStroke(1.dp, greenBg)
-                                                                    ) {
-                                                                        Text(
-                                                                            text = "In Stock: ${item.stockCount.toInt()} Pieces",
-                                                                            color = darkGreenBg,
-                                                                            fontSize = tokens.label,
-                                                                            fontWeight = FontWeight.Medium,
-                                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                                        )
-                                                                    }
+                                                                    FormDropdown(
+                                                                        label = "Pick Bin",
+                                                                        isRequired = true,
+                                                                        value = binDisplayValue,
+                                                                        expanded = binOpen,
+                                                                        onExpandChange = {
+                                                                            if (item.warehouseId.isNotBlank()) binOpen = it
+                                                                        },
+                                                                        options = if (item.warehouseId.isBlank()) {
+                                                                            listOf("Select warehouse first")
+                                                                        } else {
+                                                                            binOptions.ifEmpty { listOf("No bins available") }
+                                                                        },
+                                                                        onOptionSelected = { chosenBinDisplay ->
+                                                                            val chosenBin = availableBins.find {
+                                                                                "${it.binName} (Available: ${it.availableQuantity.toInt()})" == chosenBinDisplay
+                                                                            }
+                                                                            val updated = item.copy(
+                                                                                binId = chosenBin?.binId.orEmpty(),
+                                                                                binName = chosenBin?.binName.orEmpty()
+                                                                            )
+                                                                            dynamicOrderItems = dynamicOrderItems.map {
+                                                                                if (it.id == item.id) updated else it
+                                                                            }
+                                                                        }
+                                                                    )
                                                                 }
                                                             }
                                                         }
+
                                                         Row(
                                                             modifier = Modifier.fillMaxWidth(),
-                                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                                            verticalAlignment = Alignment.CenterVertically
+                                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                                                         ) {
-                                                            FormLabel("Item Selection", isRequired = true)
-                                                        }
-
-                                                        Spacer(Modifier.height(4.dp))
-
-                                                        FormDropdown(
-                                                            label = "",
-                                                            value = item.selection.ifBlank { "Select Accessory" },
-                                                            expanded = accSelectOpen,
-                                                            onExpandChange = { accSelectOpen = it },
-                                                            options = accessoryOptions.ifEmpty { listOf("Loading accessories...") },
-                                                            onOptionSelected = { chosenDisplay ->
-                                                                val selectedInv = accessoryMap[chosenDisplay]
-                                                                val availableStock = selectedInv?.availableStock ?: 0.0
-
-                                                                // Pre-select the first warehouse and its first bin
-                                                                val defaultWh = selectedInv?.warehouses?.firstOrNull()
-                                                                val defaultBin = defaultWh?.bins?.firstOrNull()
-
-                                                                val updated = item.copy(
-                                                                    itemId = selectedInv?._id.orEmpty(),
-                                                                    selection = chosenDisplay,
-                                                                    stockCount = availableStock,
-                                                                    isOutOfStock = availableStock <= 0.0,
-                                                                    unit = if (!selectedInv?.unit.isNullOrBlank()) "${selectedInv.unit} (Pcs)" else item.unit,
-                                                                    warehouseId = defaultWh?.warehouseId.orEmpty(),
-                                                                    warehouseName = defaultWh?.warehouseName.orEmpty(),
-                                                                    binId = defaultBin?.binId.orEmpty(),
-                                                                    binName = defaultBin?.binName.orEmpty()
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                FormLabel("Item Delivery Date")
+                                                                DatePickerField(
+                                                                    value = item.deliveryDate,
+                                                                    onDateSelected = { selectedDate ->
+                                                                        val updated = item.copy(deliveryDate = selectedDate)
+                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                            if (it.id == item.id) updated else it
+                                                                        }
+                                                                    }
                                                                 )
-                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                    if (it.id == item.id) updated else it
-                                                                }
-                                                            },
-                                                            isRequired = true
-                                                        )
-                                                    }
-
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        FormLabel("Quantity", isRequired = true)
-                                                        FormTextField(
-                                                            value = item.quantity,
-                                                            onValueChange = { qty ->
-                                                                val updated = item.copy(quantity = qty)
-                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                    if (it.id == item.id) updated else it
-                                                                }
-                                                            },
-                                                            placeholder = "1",
-                                                            keyboardType = KeyboardType.Number
-                                                        )
-                                                    }
-
-                                                    var accUnitOpen by remember { mutableStateOf(false) }
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        FormDropdown(
-                                                            label = "Unit",
-                                                            isRequired = true,
-                                                            value = item.unit.ifBlank { "Pieces (Pcs)" },
-                                                            expanded = accUnitOpen,
-                                                            onExpandChange = { accUnitOpen = it },
-                                                            options = listOf("Pieces (Pcs)", "Spool", "Packet", "Set", "Meter (m)"),
-                                                            onOptionSelected = { selectedUnit ->
-                                                                val updated = item.copy(unit = selectedUnit)
-                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                    if (it.id == item.id) updated else it
-                                                                }
                                                             }
-                                                        )
+
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                FormLabel("Fabric Instructions")
+                                                                FormTextField(
+                                                                    value = item.instructions,
+                                                                    onValueChange = { text ->
+                                                                        val updated = item.copy(instructions = text)
+                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                            if (it.id == item.id) updated else it
+                                                                        }
+                                                                    },
+                                                                    placeholder = "Cut continuous meters from roll. Ensure edge selvedge is clean..."
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
 
-                                                if (item.selection.isNotBlank()) {
-                                                    var whOpen by remember { mutableStateOf(false) }
-                                                    var binOpen by remember { mutableStateOf(false) }
+                                                is DynamicAccessoryItem -> {
+                                                    val selectedAccInv = accessoryItemList.find {
+                                                        it._id == item.itemId || it.id == item.itemId
+                                                    }
 
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                    val availableWarehouses = selectedAccInv?.warehouses ?: emptyList()
+                                                    val warehouseOptions = availableWarehouses.map { it.warehouseName }
+
+                                                    val selectedWarehouseDto = availableWarehouses.find { it.warehouseId == item.warehouseId }
+                                                    val availableBins = selectedWarehouseDto?.bins ?: emptyList()
+                                                    val binOptions = availableBins.map { bin ->
+                                                        "${bin.binName} (Available: ${bin.availableQuantity.toInt()})"
+                                                    }
+
+                                                    Column(
+                                                        modifier = Modifier.padding(top = 14.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(14.dp)
                                                     ) {
-                                                        // Warehouse dropdown
-                                                        Column(modifier = Modifier.weight(1f)) {
-                                                            val whDisplayValue = item.warehouseName.ifBlank { "Select Warehouse" }
-                                                            FormDropdown(
-                                                                label = "Pick Warehouse",
-                                                                isRequired = true,
-                                                                value = whDisplayValue,
-                                                                expanded = whOpen,
-                                                                onExpandChange = { whOpen = it },
-                                                                options = warehouseOptions.ifEmpty { listOf("No warehouses assigned") },
-                                                                onOptionSelected = { chosenWhName ->
-                                                                    val chosenWh = availableWarehouses.find { it.warehouseName == chosenWhName }
-                                                                    val firstBin = chosenWh?.bins?.firstOrNull()
-
-                                                                    val updated = item.copy(
-                                                                        warehouseId = chosenWh?.warehouseId.orEmpty(),
-                                                                        warehouseName = chosenWh?.warehouseName.orEmpty(),
-                                                                        binId = firstBin?.binId.orEmpty(),
-                                                                        binName = firstBin?.binName.orEmpty()
-                                                                    )
-                                                                    dynamicOrderItems = dynamicOrderItems.map {
-                                                                        if (it.id == item.id) updated else it
-                                                                    }
-                                                                }
-                                                            )
-                                                        }
-
-                                                        // Bin dropdown
-                                                        Column(modifier = Modifier.weight(1f)) {
-                                                            val binPlaceholder = if (item.warehouseId.isBlank()) "Select warehouse first" else "Select Bin"
-                                                            val binDisplayValue = item.binName.ifBlank { binPlaceholder }
-
-                                                            FormDropdown(
-                                                                label = "Pick Bin",
-                                                                isRequired = true,
-                                                                value = binDisplayValue,
-                                                                expanded = binOpen,
-                                                                onExpandChange = {
-                                                                    if (item.warehouseId.isNotBlank()) binOpen = it
-                                                                },
-                                                                options = if (item.warehouseId.isBlank()) {
-                                                                    listOf("Select warehouse first")
-                                                                } else {
-                                                                    binOptions.ifEmpty { listOf("No bins available") }
-                                                                },
-                                                                onOptionSelected = { chosenBinDisplay ->
-                                                                    val chosenBin = availableBins.find {
-                                                                        "${it.binName} (Available: ${it.availableQuantity.toInt()})" == chosenBinDisplay
-                                                                    }
-                                                                    val updated = item.copy(
-                                                                        binId = chosenBin?.binId.orEmpty(),
-                                                                        binName = chosenBin?.binName.orEmpty()
-                                                                    )
-                                                                    dynamicOrderItems = dynamicOrderItems.map {
-                                                                        if (it.id == item.id) updated else it
-                                                                    }
-                                                                }
-                                                            )
-                                                        }
-                                                    }
-                                                }
-
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                                ) {
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        FormLabel("Item Delivery Date")
-                                                        DatePickerField(
-                                                            value = item.deliveryDate,
-                                                            onDateSelected = { selectedDate ->
-                                                                val updated = item.copy(deliveryDate = selectedDate)
-                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                    if (it.id == item.id) updated else it
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                        ) {
+                                                            val accessoryOptions = remember(accessoryItemList) {
+                                                                accessoryItemList.map { inv ->
+                                                                    if (inv.sku.isNotBlank()) "${inv.name} (${inv.sku})" else inv.name
                                                                 }
                                                             }
-                                                        )
-                                                    }
-
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        FormLabel("Accessory Instructions")
-                                                        FormTextField(
-                                                            value = item.instructions,
-                                                            onValueChange = { text ->
-                                                                val updated = item.copy(instructions = text)
-                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                    if (it.id == item.id) updated else it
+                                                            val accessoryMap = remember(accessoryItemList) {
+                                                                accessoryItemList.associateBy { inv ->
+                                                                    if (inv.sku.isNotBlank()) "${inv.name} (${inv.sku})" else inv.name
                                                                 }
-                                                            },
-                                                            placeholder = "Matching thread for fabric roll #B-402 for collar..."
-                                                        )
+                                                            }
+
+                                                            var accSelectOpen by remember { mutableStateOf(false) }
+
+                                                            Column(modifier = Modifier.weight(1.4f)) {
+                                                                Row(Modifier.fillMaxWidth()) {
+                                                                    if (item.selection.isNotBlank()) {
+                                                                        if (item.isOutOfStock) {
+                                                                            Surface(
+                                                                                shape = RoundedCornerShape(4.dp),
+                                                                                color = redText.copy(alpha = 0.1f),
+                                                                                border = BorderStroke(1.dp, redText.copy(alpha = 0.3f))
+                                                                            ) {
+                                                                                Text(
+                                                                                    text = "Out of Stock",
+                                                                                    color = redText,
+                                                                                    fontSize = tokens.label,
+                                                                                    fontWeight = FontWeight.Medium,
+                                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                                                )
+                                                                            }
+                                                                        } else {
+                                                                            Surface(
+                                                                                shape = RoundedCornerShape(4.dp),
+                                                                                color = activity_green_bg,
+                                                                                border = BorderStroke(1.dp, greenBg)
+                                                                            ) {
+                                                                                Text(
+                                                                                    text = "In Stock: ${item.stockCount.toInt()} Pieces",
+                                                                                    color = darkGreenBg,
+                                                                                    fontSize = tokens.label,
+                                                                                    fontWeight = FontWeight.Medium,
+                                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                                                )
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                                Row(
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                                    verticalAlignment = Alignment.CenterVertically
+                                                                ) {
+                                                                    FormLabel("Item Selection", isRequired = true)
+                                                                }
+
+                                                                Spacer(Modifier.height(4.dp))
+
+                                                                FormDropdown(
+                                                                    label = "",
+                                                                    value = item.selection.ifBlank { "Select Accessory" },
+                                                                    expanded = accSelectOpen,
+                                                                    onExpandChange = { accSelectOpen = it },
+                                                                    options = accessoryOptions.ifEmpty { listOf("Loading accessories...") },
+                                                                    onOptionSelected = { chosenDisplay ->
+                                                                        val selectedInv = accessoryMap[chosenDisplay]
+                                                                        val availableStock = selectedInv?.availableStock ?: 0.0
+
+                                                                        val defaultWh = selectedInv?.warehouses?.firstOrNull()
+                                                                        val defaultBin = defaultWh?.bins?.firstOrNull()
+
+                                                                        val updated = item.copy(
+                                                                            itemId = selectedInv?._id.orEmpty(),
+                                                                            selection = chosenDisplay,
+                                                                            stockCount = availableStock,
+                                                                            isOutOfStock = availableStock <= 0.0,
+                                                                            unit = if (!selectedInv?.unit.isNullOrBlank()) "${selectedInv.unit} (Pcs)" else item.unit,
+                                                                            warehouseId = defaultWh?.warehouseId.orEmpty(),
+                                                                            warehouseName = defaultWh?.warehouseName.orEmpty(),
+                                                                            binId = defaultBin?.binId.orEmpty(),
+                                                                            binName = defaultBin?.binName.orEmpty()
+                                                                        )
+                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                            if (it.id == item.id) updated else it
+                                                                        }
+                                                                    },
+                                                                    isRequired = true
+                                                                )
+                                                            }
+
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                FormLabel("Quantity", isRequired = true)
+                                                                FormTextField(
+                                                                    value = item.quantity,
+                                                                    onValueChange = { qty ->
+                                                                        val updated = item.copy(quantity = qty)
+                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                            if (it.id == item.id) updated else it
+                                                                        }
+                                                                    },
+                                                                    placeholder = "1",
+                                                                    keyboardType = KeyboardType.Number
+                                                                )
+                                                            }
+
+                                                            var accUnitOpen by remember { mutableStateOf(false) }
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                FormDropdown(
+                                                                    label = "Unit",
+                                                                    isRequired = true,
+                                                                    value = item.unit.ifBlank { "Pieces (Pcs)" },
+                                                                    expanded = accUnitOpen,
+                                                                    onExpandChange = { accUnitOpen = it },
+                                                                    options = listOf("Pieces (Pcs)", "Spool", "Packet", "Set", "Meter (m)"),
+                                                                    onOptionSelected = { selectedUnit ->
+                                                                        val updated = item.copy(unit = selectedUnit)
+                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                            if (it.id == item.id) updated else it
+                                                                        }
+                                                                    }
+                                                                )
+                                                            }
+                                                        }
+
+                                                        if (item.selection.isNotBlank()) {
+                                                            var whOpen by remember { mutableStateOf(false) }
+                                                            var binOpen by remember { mutableStateOf(false) }
+
+                                                            Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                            ) {
+                                                                Column(modifier = Modifier.weight(1f)) {
+                                                                    val whDisplayValue = item.warehouseName.ifBlank { "Select Warehouse" }
+                                                                    FormDropdown(
+                                                                        label = "Pick Warehouse",
+                                                                        isRequired = true,
+                                                                        value = whDisplayValue,
+                                                                        expanded = whOpen,
+                                                                        onExpandChange = { whOpen = it },
+                                                                        options = warehouseOptions.ifEmpty { listOf("No warehouses assigned") },
+                                                                        onOptionSelected = { chosenWhName ->
+                                                                            val chosenWh = availableWarehouses.find { it.warehouseName == chosenWhName }
+                                                                            val firstBin = chosenWh?.bins?.firstOrNull()
+
+                                                                            val updated = item.copy(
+                                                                                warehouseId = chosenWh?.warehouseId.orEmpty(),
+                                                                                warehouseName = chosenWh?.warehouseName.orEmpty(),
+                                                                                binId = firstBin?.binId.orEmpty(),
+                                                                                binName = firstBin?.binName.orEmpty()
+                                                                            )
+                                                                            dynamicOrderItems = dynamicOrderItems.map {
+                                                                                if (it.id == item.id) updated else it
+                                                                            }
+                                                                        }
+                                                                    )
+                                                                }
+
+                                                                Column(modifier = Modifier.weight(1f)) {
+                                                                    val binPlaceholder = if (item.warehouseId.isBlank()) "Select warehouse first" else "Select Bin"
+                                                                    val binDisplayValue = item.binName.ifBlank { binPlaceholder }
+
+                                                                    FormDropdown(
+                                                                        label = "Pick Bin",
+                                                                        isRequired = true,
+                                                                        value = binDisplayValue,
+                                                                        expanded = binOpen,
+                                                                        onExpandChange = {
+                                                                            if (item.warehouseId.isNotBlank()) binOpen = it
+                                                                        },
+                                                                        options = if (item.warehouseId.isBlank()) {
+                                                                            listOf("Select warehouse first")
+                                                                        } else {
+                                                                            binOptions.ifEmpty { listOf("No bins available") }
+                                                                        },
+                                                                        onOptionSelected = { chosenBinDisplay ->
+                                                                            val chosenBin = availableBins.find {
+                                                                                "${it.binName} (Available: ${it.availableQuantity.toInt()})" == chosenBinDisplay
+                                                                            }
+                                                                            val updated = item.copy(
+                                                                                binId = chosenBin?.binId.orEmpty(),
+                                                                                binName = chosenBin?.binName.orEmpty()
+                                                                            )
+                                                                            dynamicOrderItems = dynamicOrderItems.map {
+                                                                                if (it.id == item.id) updated else it
+                                                                            }
+                                                                        }
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                        ) {
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                FormLabel("Item Delivery Date")
+                                                                DatePickerField(
+                                                                    value = item.deliveryDate,
+                                                                    onDateSelected = { selectedDate ->
+                                                                        val updated = item.copy(deliveryDate = selectedDate)
+                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                            if (it.id == item.id) updated else it
+                                                                        }
+                                                                    }
+                                                                )
+                                                            }
+
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                FormLabel("Accessory Instructions")
+                                                                FormTextField(
+                                                                    value = item.instructions,
+                                                                    onValueChange = { text ->
+                                                                        val updated = item.copy(instructions = text)
+                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                            if (it.id == item.id) updated else it
+                                                                        }
+                                                                    },
+                                                                    placeholder = "Matching thread for fabric roll #B-402 for collar..."
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -2422,36 +2203,43 @@ fun CreateOrderScreen(
                             }
                         }
                     }
-
-                    // ADD NEW ITEM BUTTON & POPUP MENU
-                    AddItemMenuButton(
-                        options = listOf(
-                            AddItemOption(
-                                title = "Add Garment",
-                                subtitle = "Pick a garment type",
-                                icon = Icons.Default.Checkroom,
-                                tint = Primary
-                            ) {
-                                dynamicOrderItems = dynamicOrderItems + DynamicGarmentItem(isItemExpanded = true)
-                            },
-                            AddItemOption(
-                                title = "Add Fabric",
-                                subtitle = "Choose the material",
-                                icon = Icons.Default.Texture,
-                                tint = LocalTealBadgeColor
-                            ) {
-                                dynamicOrderItems = dynamicOrderItems + DynamicFabricItem(isItemExpanded = true)
-                            },
-                            AddItemOption(
-                                title = "Add Stitching",
-                                subtitle = "Add stitching details",
-                                icon = Icons.Default.ContentCut,
-                                tint = darkGreenBg
-                            ) {
-                                dynamicOrderItems = dynamicOrderItems + DynamicAccessoryItem(isItemExpanded = true)
-                            }
+                }
+                Row(Modifier.fillMaxWidth()
+                    .padding(horizontal = tokens.screenPadding)) {
+                    // Hide Add Item menu button in edit mode
+                    if (!isEditMode) {
+                        AddItemMenuButton(
+                            options = listOf(
+                                AddItemOption(
+                                    title = "Add Garment",
+                                    subtitle = "Pick a garment type",
+                                    icon = Icons.Default.Checkroom,
+                                    tint = Primary
+                                ) {
+                                    dynamicOrderItems =
+                                        dynamicOrderItems + DynamicGarmentItem(isItemExpanded = true)
+                                },
+                                AddItemOption(
+                                    title = "Add Fabric",
+                                    subtitle = "Choose the material",
+                                    icon = Icons.Default.Texture,
+                                    tint = LocalTealBadgeColor
+                                ) {
+                                    dynamicOrderItems =
+                                        dynamicOrderItems + DynamicFabricItem(isItemExpanded = true)
+                                },
+                                AddItemOption(
+                                    title = "Add Stitching",
+                                    subtitle = "Add stitching details",
+                                    icon = Icons.Default.ContentCut,
+                                    tint = darkGreenBg
+                                ) {
+                                    dynamicOrderItems =
+                                        dynamicOrderItems + DynamicAccessoryItem(isItemExpanded = true)
+                                }
+                            )
                         )
-                    )
+                    }
                 }
 
                 // 4. PRICING & CHARGES
@@ -2547,9 +2335,7 @@ fun CreateOrderScreen(
                                         val fabricLineSubtotal = fabricUnitPrice * fabricMeters
                                         val fabricGstAmount = fabricLineSubtotal * (garmentConfig.fabricGstRate / 100.0)
 
-                                        val selectedWorksList = remember(garmentConfig.selectedWorkPricingIds, workPricingList) {
-                                            workPricingList.filter { garmentConfig.selectedWorkPricingIds.contains(it.id) }
-                                        }
+                                        val selectedWorksList = workPricingList.filter { garmentConfig.selectedWorkPricingIds.contains(it.id) }
                                         val addlWorkTotal = selectedWorksList.sumOf { garmentConfig.customWorkPrices[it.id] ?: it.basePrice }
                                         val addlWorkGstAmount = selectedWorksList.sumOf {
                                             val price = garmentConfig.customWorkPrices[it.id] ?: it.basePrice
@@ -2611,23 +2397,32 @@ fun CreateOrderScreen(
                                                             overflow = TextOverflow.Ellipsis
                                                         )
 
-                                                        QuantityStepper(
-                                                            quantity = garmentConfig.quantity,
-                                                            onMinus = {
-                                                                if (garmentConfig.quantity > 1) {
-                                                                    val updated = garmentConfig.copy(quantity = garmentConfig.quantity - 1)
+                                                        if (!isEditMode) {
+                                                            QuantityStepper(
+                                                                quantity = garmentConfig.quantity,
+                                                                onMinus = {
+                                                                    if (garmentConfig.quantity > 1) {
+                                                                        val updated = garmentConfig.copy(quantity = garmentConfig.quantity - 1)
+                                                                        dynamicOrderItems = dynamicOrderItems.map {
+                                                                            if (it.id == item.id) item.copy(config = updated) else it
+                                                                        }
+                                                                    }
+                                                                },
+                                                                onPlus = {
+                                                                    val updated = garmentConfig.copy(quantity = garmentConfig.quantity + 1)
                                                                     dynamicOrderItems = dynamicOrderItems.map {
                                                                         if (it.id == item.id) item.copy(config = updated) else it
                                                                     }
                                                                 }
-                                                            },
-                                                            onPlus = {
-                                                                val updated = garmentConfig.copy(quantity = garmentConfig.quantity + 1)
-                                                                dynamicOrderItems = dynamicOrderItems.map {
-                                                                    if (it.id == item.id) item.copy(config = updated) else it
-                                                                }
-                                                            }
-                                                        )
+                                                            )
+                                                        } else {
+                                                            Text(
+                                                                text = "Qty: ${garmentConfig.quantity}",
+                                                                fontSize = tokens.bodySmall,
+                                                                fontWeight = FontWeight.Medium,
+                                                                color = TextPrimary
+                                                            )
+                                                        }
                                                     }
 
                                                     Row(
@@ -2655,8 +2450,7 @@ fun CreateOrderScreen(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                 ) {
-                                                    QuickPriceBox("Stitching",
-                                                        $$"$${formatCurrency()}$${stitchingLineSubtotal.toInt()}", Modifier.weight(1f))
+                                                    QuickPriceBox("Stitching", "${formatCurrency()}${stitchingLineSubtotal.toInt()}", Modifier.weight(1f))
                                                     QuickPriceBox("Fabric", "${formatCurrency()}${fabricLineSubtotal.toInt()}", Modifier.weight(1f))
                                                     QuickPriceBox(
                                                         label = "Addl. Work",
@@ -2674,162 +2468,162 @@ fun CreateOrderScreen(
                                                 }
 
                                                 AnimatedVisibility(visible = isCardExpanded) {
-                                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                        Surface(
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                            shape = RoundedCornerShape(8.dp),
-                                                            color = badgeGrey
-                                                        ) {
-                                                            Row(
-                                                                modifier = Modifier
-                                                                    .fillMaxWidth()
-                                                                    .padding(horizontal = 8.dp, vertical = 7.dp),
-                                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                                verticalAlignment = Alignment.CenterVertically
+                                                    ReadOnlyFormOverlay(isReadOnly = isEditMode) {
+                                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                            Surface(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                shape = RoundedCornerShape(8.dp),
+                                                                color = badgeGrey
                                                             ) {
-                                                                Text(
-                                                                    text = "Item Breakdown",
-                                                                    fontSize = tokens.caption,
-                                                                    fontWeight = FontWeight.Medium,
-                                                                    color = TextPrimary
-                                                                )
-                                                                Surface(
-                                                                    shape = RoundedCornerShape(4.dp),
-                                                                    color = primary_light
+                                                                Row(
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth()
+                                                                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                                    verticalAlignment = Alignment.CenterVertically
                                                                 ) {
                                                                     Text(
-                                                                        text = "Active Source of Truth",
-                                                                        fontSize = tokens.label,
-                                                                        color = Primary,
+                                                                        text = "Item Breakdown",
+                                                                        fontSize = tokens.caption,
                                                                         fontWeight = FontWeight.Medium,
-                                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                                                        color = TextPrimary
                                                                     )
+                                                                    Surface(
+                                                                        shape = RoundedCornerShape(4.dp),
+                                                                        color = primary_light
+                                                                    ) {
+                                                                        Text(
+                                                                            text = "Active Source of Truth",
+                                                                            fontSize = tokens.label,
+                                                                            color = Primary,
+                                                                            fontWeight = FontWeight.Medium,
+                                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                                                        )
+                                                                    }
                                                                 }
                                                             }
-                                                        }
 
-                                                        if (isStoreFabric) {
+                                                            if (isStoreFabric) {
+                                                                EditableBreakdownItemCard(
+                                                                    tag = "Fabric",
+                                                                    title = garmentConfig.fabricSelection.ifBlank { "Store Fabric" },
+                                                                    qtyLabel = "Qty (Meters)",
+                                                                    qtyValue = if (garmentConfig.fabricMeters == 0.0) "" else garmentConfig.fabricMeters.toString(),
+                                                                    onQtyChange = { input ->
+                                                                        val parsedMeters = input.toDoubleOrNull() ?: 0.0
+                                                                        val updated = garmentConfig.copy(fabricMeters = parsedMeters)
+                                                                        dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
+                                                                    },
+                                                                    rateLabel = "Rate (${formatCurrency()}/m)",
+                                                                    rateValue = if (garmentConfig.fabricRate == 0.0) "" else garmentConfig.fabricRate.toInt().toString(),
+                                                                    onRateChange = { input ->
+                                                                        val parsedRate = input.toDoubleOrNull() ?: 0.0
+                                                                        val updated = garmentConfig.copy(fabricRate = parsedRate)
+                                                                        dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
+                                                                    },
+                                                                    selectedGstRate = garmentConfig.fabricGstRate,
+                                                                    taxGroups = taxGroups,
+                                                                    onGstRateChange = { parsedGst ->
+                                                                        val updated = garmentConfig.copy(fabricGstRate = parsedGst)
+                                                                        dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
+                                                                    },
+                                                                    onDropdownOpen = { inventoryViewModel.fetchTaxGroups() },
+                                                                    gstComputed = "${formatCurrency()}${fabricGstAmount.toInt()}",
+                                                                    lineTotal = "${formatCurrency()}${(fabricLineSubtotal + fabricGstAmount).toInt()}",
+                                                                    onDelete = {
+                                                                        val updated = garmentConfig.copy(fabricSource = "Customer Provided", fabricRate = 0.0)
+                                                                        dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
+                                                                    }
+                                                                )
+                                                            }
+
                                                             EditableBreakdownItemCard(
-                                                                tag = "Fabric",
-                                                                title = garmentConfig.fabricSelection.ifBlank { "Store Fabric" },
-                                                                qtyLabel = "Qty (Meters)",
-                                                                qtyValue = if (garmentConfig.fabricMeters == 0.0) "" else garmentConfig.fabricMeters.toString(),
+                                                                tag = "Stitching",
+                                                                title = "${garmentConfig.garmentType.ifBlank { "Garment" }} Custom Stitching",
+                                                                qtyLabel = "Qty (Pcs)",
+                                                                qtyValue = garmentConfig.quantity.toString(),
                                                                 onQtyChange = { input ->
-                                                                    val parsedMeters = input.toDoubleOrNull() ?: 0.0
-                                                                    val updated = garmentConfig.copy(fabricMeters = parsedMeters)
+                                                                    val parsedQty = input.filter { it.isDigit() }.toIntOrNull() ?: 1
+                                                                    val updated = garmentConfig.copy(quantity = parsedQty)
                                                                     dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
                                                                 },
-                                                                rateLabel = "Rate (${formatCurrency()}/m)",
-                                                                rateValue = if (garmentConfig.fabricRate == 0.0) "" else garmentConfig.fabricRate.toInt().toString(),
+                                                                rateLabel = "Rate (${formatCurrency()}/pc)",
+                                                                rateValue = if (garmentConfig.stitchingPrice == 0.0) "" else garmentConfig.stitchingPrice.toInt().toString(),
                                                                 onRateChange = { input ->
-                                                                    val parsedRate = input.toDoubleOrNull() ?: 0.0
-                                                                    val updated = garmentConfig.copy(fabricRate = parsedRate)
+                                                                    val parsedPrice = input.toDoubleOrNull() ?: 0.0
+                                                                    val updated = garmentConfig.copy(stitchingPrice = parsedPrice)
                                                                     dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
                                                                 },
-                                                                selectedGstRate = garmentConfig.fabricGstRate,
+                                                                selectedGstRate = garmentConfig.stitchingGstRate,
                                                                 taxGroups = taxGroups,
                                                                 onGstRateChange = { parsedGst ->
-                                                                    val updated = garmentConfig.copy(fabricGstRate = parsedGst)
+                                                                    val updated = garmentConfig.copy(stitchingGstRate = parsedGst)
                                                                     dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
                                                                 },
                                                                 onDropdownOpen = { inventoryViewModel.fetchTaxGroups() },
-                                                                gstComputed = "${formatCurrency()}${fabricGstAmount.toInt()}",
-                                                                lineTotal = "${formatCurrency()}${(fabricLineSubtotal + fabricGstAmount).toInt()}",
+                                                                gstComputed = "${formatCurrency()}${stitchingGstAmount.toInt()}",
+                                                                lineTotal = "${formatCurrency()}${(stitchingLineSubtotal + stitchingGstAmount).toInt()}",
                                                                 onDelete = {
-                                                                    val updated = garmentConfig.copy(fabricSource = "Customer Provided", fabricRate = 0.0)
+                                                                    val updated = garmentConfig.copy(stitchingPrice = 0.0)
                                                                     dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
                                                                 }
                                                             )
-                                                        }
 
-                                                        EditableBreakdownItemCard(
-                                                            tag = "Stitching",
-                                                            title = "${garmentConfig.garmentType.ifBlank { "Garment" }} Custom Stitching",
-                                                            qtyLabel = "Qty (Pcs)",
-                                                            qtyValue = garmentConfig.quantity.toString(),
-                                                            onQtyChange = { input ->
-                                                                val parsedQty = input.filter { it.isDigit() }.toIntOrNull() ?: 1
-                                                                val updated = garmentConfig.copy(quantity = parsedQty)
-                                                                dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
-                                                            },
-                                                            rateLabel = "Rate (${formatCurrency()}/pc)",
-                                                            rateValue = if (garmentConfig.stitchingPrice == 0.0) "" else garmentConfig.stitchingPrice.toInt().toString(),
-                                                            onRateChange = { input ->
-                                                                val parsedPrice = input.toDoubleOrNull() ?: 0.0
-                                                                val updated = garmentConfig.copy(stitchingPrice = parsedPrice)
-                                                                dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
-                                                            },
-                                                            selectedGstRate = garmentConfig.stitchingGstRate,
-                                                            taxGroups = taxGroups,
-                                                            onGstRateChange = { parsedGst ->
-                                                                val updated = garmentConfig.copy(stitchingGstRate = parsedGst)
-                                                                dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
-                                                            },
-                                                            onDropdownOpen = { inventoryViewModel.fetchTaxGroups() },
-                                                            gstComputed = "${formatCurrency()}${stitchingGstAmount.toInt()}",
-                                                            lineTotal = "${formatCurrency()}${(stitchingLineSubtotal + stitchingGstAmount).toInt()}",
-                                                            onDelete = {
-                                                                val updated = garmentConfig.copy(stitchingPrice = 0.0)
-                                                                dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
-                                                            }
-                                                        )
-
-                                                        if (selectedWorksList.isNotEmpty()) {
-                                                            Surface(
-                                                                modifier = Modifier.fillMaxWidth(),
-                                                                shape = RoundedCornerShape(12.dp),
-                                                                color = modelBg,
-                                                                border = BorderStroke(1.dp, sectionBorder)
-                                                            ) {
-                                                                Column(
-                                                                    modifier = Modifier.padding(10.dp),
-                                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                            if (selectedWorksList.isNotEmpty()) {
+                                                                Surface(
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    shape = RoundedCornerShape(12.dp),
+                                                                    color = modelBg,
+                                                                    border = BorderStroke(1.dp, sectionBorder)
                                                                 ) {
-                                                                    Row(
-                                                                        modifier = Modifier.fillMaxWidth(),
-                                                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                                                        verticalAlignment = Alignment.CenterVertically
+                                                                    Column(
+                                                                        modifier = Modifier.padding(10.dp),
+                                                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                                                     ) {
-                                                                        Text(
-                                                                            text = "Additional Work (${selectedWorksList.size})",
-                                                                            fontSize = tokens.caption,
-                                                                            fontWeight = FontWeight.Medium,
-                                                                            color = TextPrimary
-                                                                        )
-                                                                    }
+                                                                        Row(
+                                                                            modifier = Modifier.fillMaxWidth(),
+                                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                                            verticalAlignment = Alignment.CenterVertically
+                                                                        ) {
+                                                                            Text(
+                                                                                text = "Additional Work (${selectedWorksList.size})",
+                                                                                fontSize = tokens.caption,
+                                                                                fontWeight = FontWeight.Medium,
+                                                                                color = TextPrimary
+                                                                            )
+                                                                        }
 
-                                                                    selectedWorksList.forEach { workItem ->
-                                                                        val currentAmount = garmentConfig.customWorkPrices[workItem.id] ?: workItem.basePrice
-                                                                        val currentGstRate = garmentConfig.customWorkGstRates[workItem.id] ?: 5.0
-                                                                        val workGst = currentAmount * (currentGstRate / 100.0)
+                                                                        selectedWorksList.forEach { workItem ->
+                                                                            val currentAmount = garmentConfig.customWorkPrices[workItem.id] ?: workItem.basePrice
+                                                                            val currentGstRate = garmentConfig.customWorkGstRates[workItem.id] ?: 5.0
+                                                                            val workGst = currentAmount * (currentGstRate / 100.0)
 
-                                                                        EditableCraftLineItemCard(
-                                                                            title = workItem.workType,
-                                                                            unitLabel = "Unit",
-                                                                            unitValue = "1 piece",
-                                                                            amount = if (currentAmount == 0.0) "" else currentAmount.toInt().toString(),
-                                                                            onAmountChange = { input ->
-                                                                                val parsedAmount = input.toDoubleOrNull() ?: 0.0
-                                                                                val updatedMap = garmentConfig.customWorkPrices + (workItem.id to parsedAmount)
-                                                                                val updated = garmentConfig.copy(customWorkPrices = updatedMap)
-                                                                                dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
-                                                                            },
-                                                                            selectedGstRate = currentGstRate,
-                                                                            taxGroups = taxGroups,
-                                                                            onGstRateChange = { parsedGst ->
-                                                                                val updatedGstMap = garmentConfig.customWorkGstRates + (workItem.id to parsedGst)
-                                                                                val updated = garmentConfig.copy(customWorkGstRates = updatedGstMap)
-                                                                                dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
-                                                                            },
-                                                                            onDropdownOpen = { inventoryViewModel.fetchTaxGroups() },
-                                                                            gstComputed = "${formatCurrency()}${workGst.toInt()}",
-                                                                            total = "${formatCurrency()}${(currentAmount + workGst).toInt()}",
-                                                                            onDelete = {
-                                                                                val updatedIds = garmentConfig.selectedWorkPricingIds - workItem.id
-                                                                                val updated = garmentConfig.copy(selectedWorkPricingIds = updatedIds)
-                                                                                dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
-                                                                            }
-                                                                        )
+                                                                            EditableCraftLineItemCard(
+                                                                                title = workItem.workType,
+                                                                                amount = if (currentAmount == 0.0) "" else currentAmount.toInt().toString(),
+                                                                                onAmountChange = { input ->
+                                                                                    val parsedAmount = input.toDoubleOrNull() ?: 0.0
+                                                                                    val updatedMap = garmentConfig.customWorkPrices + (workItem.id to parsedAmount)
+                                                                                    val updated = garmentConfig.copy(customWorkPrices = updatedMap)
+                                                                                    dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
+                                                                                },
+                                                                                selectedGstRate = currentGstRate,
+                                                                                taxGroups = taxGroups,
+                                                                                onGstRateChange = { parsedGst ->
+                                                                                    val updatedGstMap = garmentConfig.customWorkGstRates + (workItem.id to parsedGst)
+                                                                                    val updated = garmentConfig.copy(customWorkGstRates = updatedGstMap)
+                                                                                    dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
+                                                                                },
+                                                                                onDropdownOpen = { inventoryViewModel.fetchTaxGroups() },
+                                                                                gstComputed = "${formatCurrency()}${workGst.toInt()}",
+                                                                                total = "${formatCurrency()}${(currentAmount + workGst).toInt()}",
+                                                                                onDelete = {
+                                                                                    val updatedIds = garmentConfig.selectedWorkPricingIds - workItem.id
+                                                                                    val updated = garmentConfig.copy(selectedWorkPricingIds = updatedIds)
+                                                                                    dynamicOrderItems = dynamicOrderItems.map { if (it.id == item.id) item.copy(config = updated) else it }
+                                                                                }
+                                                                            )
+                                                                        }
                                                                     }
                                                                 }
                                                             }
@@ -2841,18 +2635,15 @@ fun CreateOrderScreen(
                                     }
 
                                     is DynamicFabricItem -> {
-                                        // Selected inventory item, used for its warehouses, bins, and pricing
                                         val selectedFabricInv = fabricItemList.find {
                                             it._id == item.itemId || it.id == item.itemId
                                         }
                                         val fabricQty = item.quantity.toDoubleOrNull() ?: 1.0
                                         dynamicSubtotal += (selectedFabricInv?.sellingPrice ?: 0.0) * fabricQty
 
-                                        // Warehouses that belong to the selected fabric
                                         val availableWarehouses = selectedFabricInv?.warehouses ?: emptyList()
                                         val warehouseOptions = availableWarehouses.map { it.warehouseName }
 
-                                        // Bins that belong to the selected warehouse
                                         val selectedWarehouseDto = availableWarehouses.find { it.warehouseId == item.warehouseId }
                                         val availableBins = selectedWarehouseDto?.bins ?: emptyList()
                                         val binOptions = availableBins.map { bin ->
@@ -2926,7 +2717,6 @@ fun CreateOrderScreen(
                                                             val selectedInv = fabricMap[chosenDisplay]
                                                             val availableStock = selectedInv?.availableStock ?: selectedInv?.currentStock ?: 0.0
 
-                                                            // Pre-select the first warehouse and its first bin
                                                             val defaultWh = selectedInv?.warehouses?.firstOrNull()
                                                             val defaultBin = defaultWh?.bins?.firstOrNull()
 
@@ -3069,18 +2859,15 @@ fun CreateOrderScreen(
                                     }
 
                                     is DynamicAccessoryItem -> {
-                                        // Selected inventory item, used for its warehouses, bins, and pricing
                                         val selectedAccInv = accessoryItemList.find {
                                             it._id == item.itemId || it.id == item.itemId
                                         }
                                         val accQty = item.quantity.toDoubleOrNull() ?: 1.0
                                         dynamicSubtotal += (selectedAccInv?.sellingPrice ?: 0.0) * accQty
 
-                                        // Warehouses that belong to the selected accessory
                                         val availableWarehouses = selectedAccInv?.warehouses ?: emptyList()
                                         val warehouseOptions = availableWarehouses.map { it.warehouseName }
 
-                                        // Bins that belong to the selected warehouse
                                         val selectedWarehouseDto = availableWarehouses.find { it.warehouseId == item.warehouseId }
                                         val availableBins = selectedWarehouseDto?.bins ?: emptyList()
                                         val binOptions = availableBins.map { bin ->
@@ -3154,7 +2941,6 @@ fun CreateOrderScreen(
                                                             val selectedInv = accessoryMap[chosenDisplay]
                                                             val availableStock = selectedInv?.availableStock ?: selectedInv?.currentStock ?: 0.0
 
-                                                            // Pre-select the first warehouse and its first bin
                                                             val defaultWh = selectedInv?.warehouses?.firstOrNull()
                                                             val defaultBin = defaultWh?.bins?.firstOrNull()
 
@@ -3309,13 +3095,17 @@ fun CreateOrderScreen(
                             Spacer(Modifier.height(10.dp))
                             HorizontalDivider(color = BorderGray)
                             Spacer(Modifier.height(10.dp))
-                            FormLabel("Total Discount (${formatCurrency()})")
-                            FormTextField(
-                                value = discountText,
-                                onValueChange = { discountText = it.filter { c -> c.isDigit() || c == '.' } },
-                                placeholder = "0",
-                                keyboardType = KeyboardType.Number
-                            )
+                            ReadOnlyFormOverlay(isReadOnly = isEditMode) {
+                                Column {
+                                    FormLabel("Total Discount (${formatCurrency()})")
+                                    FormTextField(
+                                        value = discountText,
+                                        onValueChange = { if (!isEditMode) discountText = it.filter { c -> c.isDigit() || c == '.' } },
+                                        placeholder = "0",
+                                        keyboardType = KeyboardType.Number
+                                    )
+                                }
+                            }
                             Spacer(Modifier.height(10.dp))
 
                             val grandTotalCalculated = (dynamicSubtotal - totalDiscount + dynamicTaxTotal).coerceAtLeast(0.0)
@@ -3360,99 +3150,97 @@ fun CreateOrderScreen(
                     expanded = expandedSection == "payment",
                     onHeaderClick = { expandedSection = if (expandedSection == "payment") "" else "payment" }
                 ) {
-                    // 1. Payment Type ("Advance" vs "Without_Payment")
-                    FormDropdown(
-                        label = "Payment Type",
-                        value = paymentType.ifEmpty { "Advance" },
-                        expanded = paymentTypeExpanded,
-                        onExpandChange = { paymentTypeExpanded = it },
-                        options = listOf("Advance", "Without_Payment"),
-                        onOptionSelected = { selectedType ->
-                            paymentType = selectedType
-                            if (selectedType == "Without_Payment") {
-                                advanceAmount = "0"
+                    ReadOnlyFormOverlay(isReadOnly = isEditMode) {
+                        Column {
+                            FormDropdown(
+                                label = "Payment Type",
+                                value = paymentType.ifEmpty { "Advance" },
+                                expanded = paymentTypeExpanded,
+                                onExpandChange = { paymentTypeExpanded = it },
+                                options = listOf("Advance", "Without_Payment"),
+                                onOptionSelected = { selectedType ->
+                                    paymentType = selectedType
+                                    if (selectedType == "Without_Payment") {
+                                        advanceAmount = "0"
+                                    }
+                                },
+                                isRequired = true
+                            )
+
+                            Spacer(Modifier.height(14.dp))
+
+                            val paymentTermOptions = remember(paymentTermsList) {
+                                paymentTermsList.map { it.name }
                             }
-                        },
-                        isRequired = true
-                    )
+                            FormDropdown(
+                                label = "Payment Terms",
+                                value = paymentTermName.ifEmpty { "Select Payment Terms" },
+                                expanded = paymentTermExpanded,
+                                onExpandChange = { paymentTermExpanded = it },
+                                options = paymentTermOptions.ifEmpty { listOf("Loading payment terms...") },
+                                onOptionSelected = { selectedTermName ->
+                                    val selectedTerm = paymentTermsList.find { it.name == selectedTermName }
+                                    if (selectedTerm != null) {
+                                        paymentTermId = selectedTerm.id
+                                        paymentTermCode = selectedTerm.code
+                                        paymentTermName = selectedTerm.name
+                                    }
+                                },
+                                isRequired = true
+                            )
 
-                    Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(14.dp))
 
-                    // 2. Payment Terms
-                    val paymentTermOptions = remember(paymentTermsList) {
-                        paymentTermsList.map { it.name }
+                            FormDropdown(
+                                label = "Payment Mode",
+                                value = paymentMode.ifEmpty { "Cash" },
+                                expanded = paymentModeExpanded,
+                                onExpandChange = { paymentModeExpanded = it },
+                                options = listOf("Cash", "UPI", "Card", "Bank_Transfer"),
+                                onOptionSelected = { paymentMode = it },
+                                isRequired = true
+                            )
+
+                            Spacer(Modifier.height(14.dp))
+
+                            FormDropdown(
+                                label = "Collected By",
+                                value = salespersonName.ifEmpty { "Select Staff Member" },
+                                expanded = collectedByExpanded,
+                                onExpandChange = { collectedByExpanded = it },
+                                options = salespersonNames.ifEmpty { listOf("Loading staff...") },
+                                onOptionSelected = { name ->
+                                    val id = salespersonNameToId[name]
+                                    if (id != null) {
+                                        salespersonName = name
+                                        salespersonId = id
+                                    }
+                                },
+                                isRequired = true
+                            )
+
+                            if (paymentType != "Without_Payment") {
+                                Spacer(Modifier.height(14.dp))
+
+                                FormLabel("Advance Amount Collected Now")
+                                FormTextField(
+                                    value = advanceAmount,
+                                    onValueChange = { advanceAmount = it.filter { c -> c.isDigit() || c == '.' } },
+                                    placeholder = "0",
+                                    keyboardType = KeyboardType.Number
+                                )
+                            }
+
+                            Spacer(Modifier.height(14.dp))
+
+                            FormLabel("Billing / Credit Notes")
+                            FormTextArea(
+                                value = billingNotes,
+                                onValueChange = { billingNotes = it },
+                                placeholder = "Note down any partial payment terms, client ledger references, or transaction notes..."
+                            )
+                        }
                     }
-                    FormDropdown(
-                        label = "Payment Terms",
-                        value = paymentTermName.ifEmpty { "Select Payment Terms" },
-                        expanded = paymentTermExpanded,
-                        onExpandChange = { paymentTermExpanded = it },
-                        options = paymentTermOptions.ifEmpty { listOf("Loading payment terms...") },
-                        onOptionSelected = { selectedTermName ->
-                            val selectedTerm = paymentTermsList.find { it.name == selectedTermName }
-                            if (selectedTerm != null) {
-                                paymentTermId = selectedTerm.id
-                                paymentTermCode = selectedTerm.code
-                                paymentTermName = selectedTerm.name
-                            }
-                        },
-                        isRequired = true
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-
-                    // 3. Payment Mode
-                    FormDropdown(
-                        label = "Payment Mode",
-                        value = paymentMode.ifEmpty { "Cash" },
-                        expanded = paymentModeExpanded,
-                        onExpandChange = { paymentModeExpanded = it },
-                        options = listOf("Cash", "UPI", "Card", "Bank_Transfer"),
-                        onOptionSelected = { paymentMode = it },
-                        isRequired = true
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-
-                    // 4. Collected By (mapped to salespersonId, matching React PaymentBillingSection.jsx)
-                    FormDropdown(
-                        label = "Collected By",
-                        value = salespersonName.ifEmpty { "Select Staff Member" },
-                        expanded = collectedByExpanded,
-                        onExpandChange = { collectedByExpanded = it },
-                        options = salespersonNames.ifEmpty { listOf("Loading staff...") },
-                        onOptionSelected = { name ->
-                            val id = salespersonNameToId[name]
-                            if (id != null) {
-                                salespersonName = name
-                                salespersonId = id
-                            }
-                        },
-                        isRequired = true
-                    )
-
-                    // 5. Advance Amount Collected Now (hidden when Without_Payment is selected)
-                    if (paymentType != "Without_Payment") {
-                        Spacer(Modifier.height(14.dp))
-
-                        FormLabel("Advance Amount Collected Now")
-                        FormTextField(
-                            value = advanceAmount,
-                            onValueChange = { advanceAmount = it.filter { c -> c.isDigit() || c == '.' } },
-                            placeholder = "0",
-                            keyboardType = KeyboardType.Number
-                        )
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-
-                    // 6. Billing / Credit Notes
-                    FormLabel("Billing / Credit Notes")
-                    FormTextArea(
-                        value = billingNotes,
-                        onValueChange = { billingNotes = it },
-                        placeholder = "Note down any partial payment terms, client ledger references, or transaction notes..."
-                    )
                 }
 
                 // 6. ATTACHMENTS & IMAGES
@@ -3461,16 +3249,18 @@ fun CreateOrderScreen(
                     expanded = expandedSection == "attachments",
                     onHeaderClick = { expandedSection = if (expandedSection == "attachments") "" else "attachments" }
                 ) {
-                    ImageUploadSection(
-                        selectedImages = selectedImages,
-                        onBrowseClick = { imagePickerLauncher.launch("image/*") },
-                        onRemoveImage = { uriToRemove ->
-                            selectedImages = selectedImages.filter { it != uriToRemove }
-                        },
-                        maxFiles = 5,
-                        title = "Order Attachments",
-                        subtitle = "Upload customer design sketches, reference photos, or fabric sample images"
-                    )
+                    ReadOnlyFormOverlay(isReadOnly = isEditMode) {
+                        ImageUploadSection(
+                            selectedImages = selectedImages,
+                            onBrowseClick = { if (!isEditMode) imagePickerLauncher.launch("image/*") },
+                            onRemoveImage = { uriToRemove ->
+                                if (!isEditMode) selectedImages = selectedImages.filter { it != uriToRemove }
+                            },
+                            maxFiles = 5,
+                            title = "Order Attachments",
+                            subtitle = if (isEditMode) "Attached design sketches and reference photos (Read-only)" else "Upload customer design sketches, reference photos, or fabric sample images"
+                        )
+                    }
                 }
             }
 
@@ -3542,7 +3332,6 @@ fun CreateOrderScreen(
                                 orderId = orderIdText.trim(),
                                 orderDate = orderDate.trim(),
                                 orderType = orderType,
-                                // Resolve effective delivery date from form or first garment item
                                 expectedDeliveryDate = expectedDeliveryDate.trim().ifBlank {
                                     itemsForDraft.filterIsInstance<DynamicGarmentItem>()
                                         .firstOrNull()?.config?.deliveryDate?.trim()
@@ -3652,27 +3441,64 @@ fun CreateOrderScreen(
 // ─────────────────────────────────────────────────────────────
 
 @Composable
+private fun ReadOnlyFormOverlay(
+    isReadOnly: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Box(modifier = modifier.fillMaxWidth()) {
+        content()
+        if (isReadOnly) {
+            Surface(
+                modifier = Modifier.matchParentSize(),
+                color = Color.Transparent,
+                onClick = {}
+            ) {}
+        }
+    }
+}
+
+@Composable
 fun DiscardOrderConfirmDialog(
     onConfirmDiscard: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Quit Order Creation?", fontWeight = FontWeight.Bold) },
-        text = { Text("Would you like to quit from Create Order? All unsaved data in this order will be cleared.") },
+        containerColor = whiteBg,
+        title = {
+            Text(
+                text = "Quit Order Creation?",
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        text = {
+            Text(
+                text = "Would you like to quit from Create Order? All unsaved data in this order will be cleared.",
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
         confirmButton = {
-            Button(
-                onClick = onConfirmDiscard,
-                colors = ButtonDefaults.buttonColors(containerColor = redText)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Discard", color = Color.White)
+                OutlinedButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Button(
+                    onClick = onConfirmDiscard,
+                    colors = ButtonDefaults.buttonColors(containerColor = redText)
+                ) {
+                    Text("Discard", color = Color.White)
+                }
             }
         },
-        dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
+        dismissButton = null
     )
 }
 
@@ -4335,8 +4161,6 @@ private fun EditableBreakdownItemCard(
 @Composable
 private fun EditableCraftLineItemCard(
     title: String,
-    unitLabel: String,
-    unitValue: String,
     amount: String,
     onAmountChange: (String) -> Unit,
     selectedGstRate: Double,
@@ -4419,7 +4243,7 @@ private fun EditableCraftLineItemCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(unitLabel, fontSize = tokens.label, color = TextSecondary)
+                    Text("Unit", fontSize = tokens.label, color = TextSecondary)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -4432,7 +4256,7 @@ private fun EditableCraftLineItemCard(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(unitValue, fontSize = tokens.label, color = TextPrimary)
+                            Text("1 piece", fontSize = tokens.label, color = TextPrimary)
                         }
                     }
                 }
@@ -4546,116 +4370,6 @@ private fun EditableCraftLineItemCard(
                     fontWeight = FontWeight.Medium,
                     color = TextPrimary
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CollapsedPricingItemCardExact(
-    number: String,
-    title: String,
-    quantity: Int,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit,
-    price: String,
-    stitching: String,
-    fabric: String,
-    addlWork: String? = null,
-    discount: String? = null,
-    gst: String,
-    containerColor: Color = whiteBg,
-    borderColor: Color = BorderGray,
-    onDelete: () -> Unit
-) {
-    val tokens = LocalAppTokens.current
-
-    val displayTitle = if (!tokens.isTablet && title.length > 15) {
-        "${title.take(15)}..."
-    } else {
-        title
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor)
-    ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f, fill = false),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = number,
-                        fontSize = tokens.caption,
-                        color = TextSecondary,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = displayTitle,
-                        fontSize = tokens.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    QuantityStepper(
-                        quantity = quantity,
-                        onMinus = onMinus,
-                        onPlus = onPlus
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = price,
-                        fontSize = tokens.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = TextPrimary,
-                        maxLines = 1
-                    )
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(20.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "Delete",
-                            tint = redText,
-                            modifier = Modifier.size(tokens.iconSize)
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                QuickPriceBox("Stitching", stitching, Modifier.weight(1f))
-                QuickPriceBox("Fabric", fabric, Modifier.weight(1f))
-                if (addlWork != null) {
-                    QuickPriceBox("Addl. Work", addlWork, Modifier.weight(1f))
-                }
-                if (discount != null) {
-                    QuickPriceBox("Disc.", discount, Modifier.weight(1f), tint = redText)
-                }
-                QuickPriceBox("GST", gst, Modifier.weight(1f), tint = darkGreenBg)
             }
         }
     }

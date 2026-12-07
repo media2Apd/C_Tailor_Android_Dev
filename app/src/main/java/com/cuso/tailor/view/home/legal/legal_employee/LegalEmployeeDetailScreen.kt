@@ -1,8 +1,8 @@
-@file:Suppress("unused", "AssignedValueIsNeverRead")
+@file:Suppress("unused", "AssignedValueIsNeverRead","unusedVariable","Deprecation")
 
 package com.cuso.tailor.view.home.legal.legal_employee
 
-import android.widget.Toast
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,9 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
@@ -216,15 +214,11 @@ fun LegalEmployeeDetailScreen(
                     recordId = item.id,
                     status = newStatus,
                     onSuccess = { msg ->
-                        Toast.makeText(
-                            context,
-                            msg.ifEmpty { "Status changed to ${legalStatusLabel(newStatus)}" },
-                            Toast.LENGTH_SHORT
-                        ).show()
+//                        Toast.makeText(context, msg.ifEmpty { "Status changed to ${legalStatusLabel(newStatus)}" }, Toast.LENGTH_SHORT).show()
                         onDone()
                     },
                     onError = { err ->
-                        Toast.makeText(context, err ?: "Failed to update status", Toast.LENGTH_SHORT).show()
+//                        Toast.makeText(context, err ?: "Failed to update status", Toast.LENGTH_SHORT).show()
                         onDone()
                     }
                 )
@@ -271,7 +265,7 @@ fun LegalEmployeeDetailScreen(
                                 label = "Download",
                                 icon = Icons.Default.FileDownload,
                                 onClick = {
-                                    Toast.makeText(context, "Exporting record...", Toast.LENGTH_SHORT).show()
+//                                    Toast.makeText(context, "Exporting record...", Toast.LENGTH_SHORT).show()
                                 }
                             ),
                             DetailAction(
@@ -281,7 +275,7 @@ fun LegalEmployeeDetailScreen(
                                     clipboardManager.setText(
                                         AnnotatedString("Employee Legal: $employeeName (${item.legalRecordNumber})")
                                     )
-                                    Toast.makeText(context, "Link copied to clipboard!", Toast.LENGTH_SHORT).show()
+//                                    Toast.makeText(context, "Link copied to clipboard!", Toast.LENGTH_SHORT).show()
                                 }
                             )
                         )

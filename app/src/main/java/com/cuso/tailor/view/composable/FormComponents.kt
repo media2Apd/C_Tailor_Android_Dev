@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -60,7 +61,6 @@ private val AccentColor = Color(0xFF3D3DFF)
 private val BorderColor = Color(0xFFE3E4E8)
 private val TitleColor = Color(0xFF111827)
 private val LabelColor = Color(0xFF8A8A99)
-
 @Suppress("UNUSED_PARAMETER")
 @Composable
 fun FormDropdown(
@@ -78,7 +78,8 @@ fun FormDropdown(
     enabled: Boolean = true,
     isError: Boolean = false,
     errorMessage: String? = null,
-    maxLines: Int = 1
+    maxLines: Int = 1,
+    onAddCustomerClick: (() -> Unit)? = null
 ) {
     val tokens = LocalAppTokens.current
     val isAppBusy by AppLoadingManager.busyState.collectAsState()
@@ -111,9 +112,44 @@ fun FormDropdown(
     Column(
         modifier = modifier.fillMaxWidth()
     ) {
-        if (!label.isNullOrEmpty()) {
-            FormLabel(text = label, isRequired = isRequired)
+        // Header row with label and optional Add Customer action
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (!label.isNullOrEmpty()) {
+                FormLabel(text = label, isRequired = isRequired)
+            }
+
+            if (label == "Customer Search & Select") {
+                Row(
+                    modifier = Modifier
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        ) { onAddCustomerClick?.invoke() }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = Primary,
+                        modifier = Modifier.size(tokens.iconSize * 0.8f)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "Add Customer",
+                        color = Primary,
+                        fontSize = tokens.caption,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
         }
+
+        Spacer(Modifier.height(tokens.screenPadding * 0.375f))
 
         Box {
             Row(

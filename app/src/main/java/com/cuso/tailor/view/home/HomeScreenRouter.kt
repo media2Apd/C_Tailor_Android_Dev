@@ -12,6 +12,7 @@ import com.cuso.tailor.view.home.reports.marketing.reports.ChannelPerformanceRep
 import android.annotation.SuppressLint
 import android.os.Build
 import android.widget.Toast
+
 import androidx.annotation.RequiresApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -808,6 +809,7 @@ fun HomeScreenRouter(
                 selectedMeasurementItem = salesState.selectedMeasurementItem,
                 onMeasurementItemSelected = salesState.onMeasurementItemSelected,
                 token = navigation.token,
+                salesViewModel = viewModels.salesViewModel,
                 customerViewModel = viewModels.customerViewModel,
                 settingsViewModel = viewModels.settingsViewModel,
                 selectedCustomer = salesState.selectedCustomer,
@@ -1861,6 +1863,7 @@ private fun SalesRouter(
     navController: NavHostController,
     widthSizeClass: WindowWidthSizeClass,
     token: String,
+    salesViewModel: SalesViewModel = hiltViewModel(),
     customerViewModel: CustomerViewModel,
     settingsViewModel: SettingsViewModel,
     selectedCustomer: CustomerItem?,
@@ -1903,7 +1906,7 @@ private fun SalesRouter(
     LaunchedEffect(orderActionState) {
         val state = orderActionState
         if (state is OrderActionState.Error) {
-            Toast.makeText(context, state.message, Toast.LENGTH_LONG).show()
+//            Toast.makeText(context, state.message, Toast.LENGTH_LONG).show()
             salesOrderViewModel.resetActionState()
         }
     }
@@ -1912,7 +1915,7 @@ private fun SalesRouter(
     LaunchedEffect(updateOrderState) {
         when (val state = updateOrderState) {
             is UpdateOrderState.Success -> {
-                Toast.makeText(context, "Order updated successfully!", Toast.LENGTH_SHORT).show()
+//                Toast.makeText(context, "Order updated successfully!", Toast.LENGTH_SHORT).show()
                 OrderFlowStore.clear()
                 measurementIndex = 0
                 onPendingOrderReviewDataChange(null)
@@ -1921,7 +1924,7 @@ private fun SalesRouter(
                 salesOrderViewModel.resetUpdateOrderState()
             }
             is UpdateOrderState.Error -> {
-                Toast.makeText(context, state.message, Toast.LENGTH_LONG).show()
+//                Toast.makeText(context, state.message, Toast.LENGTH_LONG).show()
                 salesOrderViewModel.resetUpdateOrderState()
             }
             else -> Unit
@@ -2192,6 +2195,18 @@ private fun SalesRouter(
             val draft = OrderFlowStore.draft
             val garmentItems = draft?.items?.filterIsInstance<DynamicGarmentItem>().orEmpty()
 
+            // Resolve customer ID from order draft, pending review data, or selected measurement item
+            val resolvedCustomerId = draft?.customerId?.takeIf { it.isNotBlank() }
+                ?: pendingOrderReviewData?.customerId?.takeIf { it.isNotBlank() }
+                ?: selectedMeasurementItem?.customerId.orEmpty()
+
+            // Fetch customer measurements on entry if customer ID is available
+            LaunchedEffect(resolvedCustomerId) {
+                if (resolvedCustomerId.isNotBlank()) {
+                    salesViewModel.fetchCustomerMeasurements(resolvedCustomerId)
+                }
+            }
+
             if (draft != null && pendingOrderReviewData != null && garmentItems.isNotEmpty()) {
                 val index = measurementIndex.coerceIn(0, garmentItems.lastIndex)
                 val garment = garmentItems[index]
@@ -2203,6 +2218,7 @@ private fun SalesRouter(
                         garmentId = cfg.garmentId,
                         garmentCategory = cfg.garmentCategory.takeIf { it != "Select Category" }.orEmpty(),
                         garmentCategoryId = cfg.garmentCategoryId,
+                        customerId = resolvedCustomerId,
                         orderItemId = garment.id,
                         customerName = draft.customerName,
                         customerPhone = draft.phone,
@@ -2211,17 +2227,33 @@ private fun SalesRouter(
                             if (index > 0) measurementIndex = index - 1
                             else onGoBack()
                         },
+                        onDiscard = {
+                            // Clear flow store and return to orders list
+                            OrderFlowStore.clear()
+                            measurementIndex = 0
+                            onNavigate("sales_sales_orders")
+                        },
                         onSaveMeasurement = {
                             if (index < garmentItems.lastIndex) measurementIndex = index + 1
                             else onNavigate("order_preview")
-                        }
+                        },
+                        settingsViewModel = settingsViewModel,
+                        salesViewModel = salesViewModel
                     )
                 }
             } else {
                 MeasurementEntryScreen(
                     garmentType = "Shirt",
+                    customerId = resolvedCustomerId,
                     onClose = onGoBack,
-                    onSaveMeasurement = { onGoBack() }
+                    onDiscard = {
+                        OrderFlowStore.clear()
+                        measurementIndex = 0
+                        onNavigate("sales_sales_orders")
+                    },
+                    onSaveMeasurement = { onGoBack() },
+                    settingsViewModel = settingsViewModel,
+                    salesViewModel = salesViewModel
                 )
             }
         }
@@ -2321,10 +2353,13 @@ private fun SalesRouter(
                     onClose = {
                         onGoBack()
                     },
+                    onBack = {
+                        onGoBack()
+                    },
                     onConfirmOrder = { confirm ->
                         val draft = OrderFlowStore.draft
                         if (draft == null) {
-                            Toast.makeText(context, "Order data missing, please start again", Toast.LENGTH_LONG).show()
+//                            Toast.makeText(context, "Order data missing, please start again", Toast.LENGTH_LONG).show()
                         } else if (orderActionState is OrderActionState.Loading ||
                             updateOrderState is UpdateOrderState.Loading
                         ) {
@@ -2345,7 +2380,7 @@ private fun SalesRouter(
                             )
 
                             if (built.errors.isNotEmpty()) {
-                                Toast.makeText(context, built.errors.first(), Toast.LENGTH_LONG).show()
+//                                Toast.makeText(context, built.errors.first(), Toast.LENGTH_LONG).show()
                             } else {
                                 val binaryImageParts = data.designImages.mapNotNull { uri ->
                                     uriToMultipartPart(context, uri, "attachments")
@@ -2402,7 +2437,6 @@ private fun SalesRouter(
                         onSafeNavigate("finance_create_sales_invoice", PermissionAction.CREATE)
                     },
                     onClose = {
-                        onOrderFromFinanceChange(false)
                         onGoBack()
                     },
                     onEditOrder = { reviewData ->

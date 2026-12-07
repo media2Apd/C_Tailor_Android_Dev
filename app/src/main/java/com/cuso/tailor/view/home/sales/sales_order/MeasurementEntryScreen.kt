@@ -50,6 +50,7 @@ import com.cuso.tailor.viewmodel.SalesViewModel
 import com.cuso.tailor.viewmodel.SettingsViewModel
 import com.google.gson.Gson
 import com.google.gson.JsonParser
+import java.util.Locale
 
 /**
  * Data model representing the measurement fields populated from
@@ -86,6 +87,7 @@ fun MeasurementEntryScreen(
     garmentId: String = "",
     garmentCategory: String = "",
     garmentCategoryId: String = "",
+    customerId: String = "",
     orderItemId: String = "",
     customerName: String = "",
     customerPhone: String = "",
@@ -109,18 +111,25 @@ fun MeasurementEntryScreen(
 
     var showDiscardDialog by remember { mutableStateOf(false) }
 
-    // ── API State Collection from SalesViewModel (garment-categories/view-all?garmentId=...) ──
+    // ── API State Collection from SalesViewModel (garment-categories & customer measurements) ──
     val categoriesByGarment by salesViewModel.garmentCategoriesByGarment.collectAsStateWithLifecycle()
     val isLoadingCategories by salesViewModel.isLoadingGarmentCategoriesByGarment.collectAsStateWithLifecycle()
     val selectedStyleDetail by settingsViewModel.selectedStyleDetail.collectAsStateWithLifecycle()
     val isLoadingStyleDetail by settingsViewModel.isLoadingStyleDetail.collectAsStateWithLifecycle()
+    val customerMeasurements by salesViewModel.customerMeasurements.collectAsStateWithLifecycle()
+    val isLoadingCustomerMeasurements by salesViewModel.isLoadingCustomerMeasurements.collectAsStateWithLifecycle()
 
-    // Fetch /api/sales/settings/garment-categories/view-all?garmentId={garmentId}&paginate=false&status=Active
-    LaunchedEffect(garmentId, garmentCategoryId) {
+    // Fetch garment categories and customer measurements
+    LaunchedEffect(garmentId, garmentCategoryId, customerId) {
         if (garmentId.isNotBlank()) {
             salesViewModel.fetchGarmentCategoriesByGarmentId(garmentId)
         } else if (garmentCategoryId.isNotBlank()) {
             settingsViewModel.fetchGarmentCategoryById(garmentCategoryId)
+        }
+
+        // Fetch customer measurements from API if customerId is present
+        if (customerId.isNotBlank()) {
+            salesViewModel.fetchCustomerMeasurements(customerId)
         }
     }
 
@@ -208,7 +217,7 @@ fun MeasurementEntryScreen(
         }
     }
 
-    val isLoadingFields = isLoadingCategories || isLoadingStyleDetail
+    val isLoadingFields = isLoadingCategories || isLoadingStyleDetail || isLoadingCustomerMeasurements
 
     // ── Category Display Name resolved from API response or passed argument ──
     val displayCategoryName = remember(garmentCategory, matchedCategory, selectedStyleDetail) {
@@ -242,8 +251,7 @@ fun MeasurementEntryScreen(
             savedSnapshot?.specialInstructions ?: ""
         )
     }
-
-    // ── Dynamic Measurements Map: preserves previously entered values ──
+// ── Dynamic Measurements Map: preserves previously entered values ──
     val measurementValues = remember(storeKey, initialMeasurements) {
         mutableStateMapOf<String, Float>().apply {
             putAll(initialMeasurements)
@@ -251,6 +259,36 @@ fun MeasurementEntryScreen(
             // Previously entered values should take priority
             savedSnapshot?.let {
                 putAll(it.fieldValues)
+            }
+        }
+    }
+
+    // Prefill measurement values from fetched customer measurement entries
+    LaunchedEffect(customerMeasurements, activeMeasurementFields) {
+        if (customerMeasurements.isEmpty() || activeMeasurementFields.isEmpty()) return@LaunchedEffect
+
+        // Find measurement record matching garment category or garment ID, fallback to latest record
+        val matchedRecord = customerMeasurements.firstOrNull { record ->
+            (garmentCategoryId.isNotBlank() && record.garmentCategoryId?.id == garmentCategoryId) ||
+                    (garmentId.isNotBlank() && record.garmentId?.id == garmentId)
+        } ?: customerMeasurements.firstOrNull()
+
+        // Populate field values from entries
+        matchedRecord?.measurements?.forEach { fieldItem ->
+            val fieldId = fieldItem.fieldId?.id?.takeIf { it.isNotBlank() }
+            val fieldName = fieldItem.fieldName.ifBlank { fieldItem.fieldId?.name.orEmpty() }
+            val entryValue = fieldItem.entries.firstOrNull()?.value?.toFloat() ?: return@forEach
+
+            // Match active category measurement fields by field ID or field Name
+            val targetField = activeMeasurementFields.find {
+                it.id == fieldId || it.name.equals(fieldName, ignoreCase = true)
+            }
+
+            if (targetField != null) {
+                // Prefill only if value is not set or default zero
+                if (!measurementValues.containsKey(targetField.id) || measurementValues[targetField.id] == 0f) {
+                    measurementValues[targetField.id] = entryValue
+                }
             }
         }
     }
@@ -314,8 +352,8 @@ fun MeasurementEntryScreen(
             TitleBar(
                 title = "Measurement Entry",
                 onClose = {
-                    persistMeasurement()
-                    onClose()
+                    // Show discard confirmation dialog when tapping top close (X) button
+                    showDiscardDialog = true
                 }
             )
         },
@@ -415,31 +453,31 @@ fun MeasurementEntryScreen(
                         placeholder = "Staff name"
                     )
 
-                    Spacer(Modifier.height(14.dp))
-
-                    FormLabel("Unit Selection")
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(42.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(grey_border)
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        UnitSegmentButton(
-                            label = "CM",
-                            isSelected = selectedUnit == "CM",
-                            onClick = { selectedUnit = "CM" },
-                            modifier = Modifier.weight(1f)
-                        )
-                        UnitSegmentButton(
-                            label = "IN",
-                            isSelected = selectedUnit == "IN",
-                            onClick = { selectedUnit = "IN" },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+//                    Spacer(Modifier.height(14.dp))
+//
+//                    FormLabel("Unit Selection")
+//                    Row(
+//                        modifier = Modifier
+//                            .fillMaxWidth()
+//                            .height(42.dp)
+//                            .clip(RoundedCornerShape(8.dp))
+//                            .background(grey_border)
+//                            .padding(3.dp),
+//                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+//                    ) {
+//                        UnitSegmentButton(
+//                            label = "CM",
+//                            isSelected = selectedUnit == "CM",
+//                            onClick = { selectedUnit = "CM" },
+//                            modifier = Modifier.weight(1f)
+//                        )
+//                        UnitSegmentButton(
+//                            label = "IN",
+//                            isSelected = selectedUnit == "IN",
+//                            onClick = { selectedUnit = "IN" },
+//                            modifier = Modifier.weight(1f)
+//                        )
+//                    }
 
                     Spacer(Modifier.height(14.dp))
 
@@ -540,13 +578,27 @@ fun MeasurementEntryScreen(
             }
 
             // ─────────────────────────────────────────────────────────────
-            // FLOATING ACTION BUTTON (TRAILING FAB)
+            // FLOATING BOTTOM ACTION BAR (BACK ON LEFT, SAVE ON RIGHT)
             // ─────────────────────────────────────────────────────────────
-            Box(
+            Row(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 24.dp)
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                // Back button on the left (persists draft and navigates back)
+                BackFabButton(
+                    showArrow = true,
+                    onClick = {
+                        persistMeasurement()
+                        onClose()
+                    },
+                    label = "Back"
+                )
+
+                // Save measurement button on the right
                 TrailingFabButton(
                     action = TrailingFabAction.Next(
                         label = "Save Measurement",
@@ -612,18 +664,20 @@ fun MeasurementStepperField(
     val tokens = LocalAppTokens.current
     val focusManager = LocalFocusManager.current
 
+    // Format float with standard US dot separator to avoid locale comma issues
     fun formatFloat(num: Float): String {
-        return if (num % 1 == 0f) "%.1f".format(num) else "%.2f".format(num).trimEnd('0')
-    }
-
-    var textValue by remember { mutableStateOf(formatFloat(value)) }
-
-    LaunchedEffect(value) {
-        val parsed = textValue.toFloatOrNull()
-        if (parsed != value) {
-            textValue = formatFloat(value)
+        return if (num <= 0f) {
+            "0.0"
+        } else if (num % 1 == 0f) {
+            String.format(Locale.US, "%.1f", num)
+        } else {
+            val formatted = String.format(Locale.US, "%.2f", num).trimEnd('0')
+            if (formatted.endsWith('.')) formatted + "0" else formatted
         }
     }
+
+    // Immediately sync textValue with value changes from state or API prefill
+    var textValue by remember(value) { mutableStateOf(formatFloat(value)) }
 
     Column(modifier = modifier) {
         Text(
@@ -640,16 +694,17 @@ fun MeasurementStepperField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(42.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(grey_border)
                 .border(1.dp, sectionBorder, RoundedCornerShape(8.dp)),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Decrement button
+            // Compact decrement button (36dp width leaves ample room for number and unit)
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .width(36.dp)
+                    .fillMaxHeight()
                     .clickable {
                         if (value - step >= min) {
                             val newVal = (value - step).coerceAtLeast(min)
@@ -661,69 +716,67 @@ fun MeasurementStepperField(
                 Text(
                     text = "–",
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     color = textSubdued
                 )
             }
 
-            // Central editable text field and unit label
-            Box(
+            // Central content: displays number and unit centered without clipping
+            Row(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .background(whiteBg),
-                contentAlignment = Alignment.Center
+                    .background(whiteBg)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                ) {
-                    BasicTextField(
-                        value = textValue,
-                        onValueChange = { input ->
-                            if (input.isEmpty() || input.matches(Regex("""^\d*\.?\d{0,2}$"""))) {
-                                textValue = input
-                                val parsed = input.toFloatOrNull()
-                                if (parsed != null && parsed >= min) {
-                                    onValueChange(parsed)
-                                }
+                BasicTextField(
+                    value = textValue,
+                    onValueChange = { input ->
+                        if (input.isEmpty() || input.matches(Regex("""^\d*\.?\d{0,2}$"""))) {
+                            textValue = input
+                            val parsed = input.toFloatOrNull()
+                            if (parsed != null && parsed >= min) {
+                                onValueChange(parsed)
+                            } else if (input.isEmpty()) {
+                                onValueChange(0f)
                             }
-                        },
-                        textStyle = TextStyle(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = title_color,
-                            textAlign = TextAlign.Center
-                        ),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Decimal,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = { focusManager.clearFocus() }
-                        ),
-                        singleLine = true,
-                        modifier = Modifier
-                            .width(IntrinsicSize.Min)
-                            .widthIn(min = 28.dp, max = 56.dp)
-                    )
+                        }
+                    },
+                    textStyle = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = title_color,
+                        textAlign = TextAlign.End
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { focusManager.clearFocus() }
+                    ),
+                    singleLine = true,
+                    modifier = Modifier.widthIn(min = 24.dp, max = 50.dp)
+                )
 
-                    Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(4.dp))
 
-                    Text(
-                        text = unit,
-                        fontSize = tokens.label,
-                        fontWeight = FontWeight.Medium,
-                        color = iconMuted
-                    )
-                }
+                Text(
+                    text = unit,
+                    fontSize = tokens.label,
+                    fontWeight = FontWeight.Normal,
+                    color = iconMuted,
+                    maxLines = 1
+                )
             }
 
-            // Increment button
+            // Compact increment button (36dp width)
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .width(36.dp)
+                    .fillMaxHeight()
                     .clickable {
                         val newVal = value + step
                         onValueChange(newVal)
@@ -733,7 +786,7 @@ fun MeasurementStepperField(
                 Text(
                     text = "+",
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     color = textSubdued
                 )
             }

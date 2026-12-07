@@ -3,7 +3,7 @@
 package com.cuso.tailor.view.home.legal.legal_license
 
 import android.net.Uri
-import android.widget.Toast
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -259,43 +259,43 @@ fun CreateLegalLicenseScreen(
     // ── Form Validation & Submission ──
     fun handleSubmit() {
         if (licenseType.isBlank()) {
-            Toast.makeText(context, "License type is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "License type is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (licenseName.isBlank()) {
-            Toast.makeText(context, "License name is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "License name is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (licenseNumber.isBlank()) {
-            Toast.makeText(context, "License number is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "License number is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (issuingAuthority.isBlank()) {
-            Toast.makeText(context, "Issuing authority is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Issuing authority is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (countryName.isBlank()) {
-            Toast.makeText(context, "Country is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Country is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (issueDate.isBlank()) {
-            Toast.makeText(context, "Issue date is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Issue date is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (expiryDate.isBlank()) {
-            Toast.makeText(context, "Expiry date is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Expiry date is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (selectedLicenseOwnerId.isBlank()) {
-            Toast.makeText(context, "License owner is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "License owner is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (riskLevel.isBlank()) {
-            Toast.makeText(context, "Risk level is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Risk level is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (!isEditMode && certificateFiles.isEmpty()) {
-            Toast.makeText(context, "Upload the license certificate", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Upload the license certificate", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -305,11 +305,11 @@ fun CreateLegalLicenseScreen(
         val parsedRenewal = parseDate(renewalDate)
 
         if (parsedIssue != null && parsedExpiry != null && parsedExpiry <= parsedIssue) {
-            Toast.makeText(context, "Expiry date must be after the issue date", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Expiry date must be after the issue date", Toast.LENGTH_SHORT).show()
             return
         }
         if (parsedRenewal != null && parsedExpiry != null && parsedRenewal > parsedExpiry) {
-            Toast.makeText(context, "Renewal date can't be after the expiry date", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Renewal date can't be after the expiry date", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -372,13 +372,13 @@ fun CreateLegalLicenseScreen(
                 supportingFiles = supportingParts,
                 onSuccess = {
                     isSubmitting = false
-                    Toast.makeText(context, "Legal license updated successfully", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Legal license updated successfully", Toast.LENGTH_SHORT).show()
                     viewModel.fetchLegalLicenses()
                     onClose()
                 },
                 onError = { err ->
                     isSubmitting = false
-                    Toast.makeText(context, err ?: "Failed to update legal license", Toast.LENGTH_LONG).show()
+//                    Toast.makeText(context, err ?: "Failed to update legal license", Toast.LENGTH_LONG).show()
                 }
             )
         } else {
@@ -388,13 +388,13 @@ fun CreateLegalLicenseScreen(
                 supportingFiles = supportingParts,
                 onSuccess = {
                     isSubmitting = false
-                    Toast.makeText(context, "Legal license created successfully", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Legal license created successfully", Toast.LENGTH_SHORT).show()
                     viewModel.fetchLegalLicenses()
                     onClose()
                 },
                 onError = { err ->
                     isSubmitting = false
-                    Toast.makeText(context, err ?: "Failed to create legal license", Toast.LENGTH_LONG).show()
+//                    Toast.makeText(context, err ?: "Failed to create legal license", Toast.LENGTH_LONG).show()
                 }
             )
         }

@@ -12,26 +12,13 @@
 package com.cuso.tailor.view.home.sales.sales_order
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Whatsapp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,14 +28,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.sales.OrderReviewData
 import com.cuso.tailor.ui.theme.*
-
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.home.formatIndianNumber
@@ -63,6 +48,7 @@ data class OrderConfirmData(
 fun OrderPreviewScreen(
     orderData: OrderReviewData,
     isFinalizing: Boolean = false,
+    onBack: () -> Unit = {},
     onClose: () -> Unit = {},
     onConfirmOrder: (OrderConfirmData) -> Unit = {},
     onCancel: () -> Unit = {}
@@ -157,7 +143,7 @@ fun OrderPreviewScreen(
                 title = if (isEditMode) "Update Order Preview" else "Order Preview",
                 onClose = {
                     // Ignore close taps while finalizing
-                    if (!isFinalizing) onClose()
+                    if (!isFinalizing) showDiscardDialog = true
                 }
             )
         },
@@ -410,116 +396,116 @@ fun OrderPreviewScreen(
                 // ─────────────────────────────────────────────────────────────
                 // 5. CHARGES AND PAYMENT DETAILS
                 // ─────────────────────────────────────────────────────────────
-                AccordionSection(
-                    title = "Charges & Payment Details",
-                    expanded = chargesPaymentExpanded,
-                    onHeaderClick = { chargesPaymentExpanded = !chargesPaymentExpanded }
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("+ Add Custom Charges", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = Primary)
-                        Text("Discount: ${formatCurrency()}${formatIndianNumber(discountAmount)}", fontSize = tokens.bodySmall, color = headerGrey)
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    FormLabel("Payment Method")
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(whiteBg)
-                            .border(1.dp, sectionBorder, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.CreditCard, contentDescription = null, tint = Color(0xFF334155), modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Cash Payment", fontSize = 13.sp, color = title_color, fontWeight = FontWeight.Medium)
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-
-                    FormDropdown(
-                        label = "Collected By",
-                        value = collectedBy,
-                        expanded = collectedByExpanded,
-                        onExpandChange = { collectedByExpanded = it },
-                        options = listOf("Store Associate A", "Store Associate B", "Manager"),
-                        onOptionSelected = { collectedBy = it }
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-
-                    FormLabel("Payment Type")
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable {
-                                isFullAdvance = true
-                                paymentAmountReceived = grandTotal.toInt().toString()
-                            }
-                        ) {
-                            AppRadioButton(
-                                selected = isFullAdvance,
-                                onClick = {
-                                    isFullAdvance = true
-                                    paymentAmountReceived = grandTotal.toInt().toString()
-                                }
-                            )
-                            Text("Full Advance", fontSize = 13.sp, color = Color(0xFF334155))
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable { isFullAdvance = false }
-                        ) {
-                            AppRadioButton(
-                                selected = !isFullAdvance,
-                                onClick = { isFullAdvance = false }
-                            )
-                            Text("Without Advance", fontSize = 13.sp, color = Color(0xFF334155))
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-
-                    FormLabel("Payment Amount Received")
-                    FormTextField(
-                        value = paymentAmountReceived,
-                        onValueChange = { paymentAmountReceived = it },
-                        placeholder = "${formatCurrency()} 0",
-                        keyboardType = KeyboardType.Number
-                    )
-                    Text(
-                        text = if (advancePaid > 0.0) {
-                            "* Payment of ${formatCurrency()}${formatIndianNumber(advancePaid)} will be recorded with this order."
-                        } else {
-                            "* No payment collected right now."
-                        },
-                        fontSize = 11.sp,
-                        color = headerGrey,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-
-                    FormLabel("Order Notes")
-                    FormTextArea(
-                        value = operationalNotes,
-                        onValueChange = { operationalNotes = it },
-                        placeholder = "Type any operational notes here..."
-                    )
-                }
+//                AccordionSection(
+//                    title = "Charges & Payment Details",
+//                    expanded = chargesPaymentExpanded,
+//                    onHeaderClick = { chargesPaymentExpanded = !chargesPaymentExpanded }
+//                ) {
+//                    Row(
+//                        modifier = Modifier.fillMaxWidth(),
+//                        horizontalArrangement = Arrangement.SpaceBetween
+//                    ) {
+//                        Text("+ Add Custom Charges", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = Primary)
+//                        Text("Discount: ${formatCurrency()}${formatIndianNumber(discountAmount)}", fontSize = tokens.bodySmall, color = headerGrey)
+//                    }
+//
+//                    Spacer(Modifier.height(12.dp))
+//
+//                    FormLabel("Payment Method")
+//                    Box(
+//                        modifier = Modifier
+//                            .fillMaxWidth()
+//                            .height(46.dp)
+//                            .clip(RoundedCornerShape(8.dp))
+//                            .background(whiteBg)
+//                            .border(1.dp, sectionBorder, RoundedCornerShape(8.dp))
+//                            .padding(horizontal = 12.dp),
+//                        contentAlignment = Alignment.CenterStart
+//                    ) {
+//                        Row(verticalAlignment = Alignment.CenterVertically) {
+//                            Icon(Icons.Default.CreditCard, contentDescription = null, tint = Color(0xFF334155), modifier = Modifier.size(18.dp))
+//                            Spacer(Modifier.width(8.dp))
+//                            Text("Cash Payment", fontSize = 13.sp, color = title_color, fontWeight = FontWeight.Medium)
+//                        }
+//                    }
+//
+//                    Spacer(Modifier.height(14.dp))
+//
+//                    FormDropdown(
+//                        label = "Collected By",
+//                        value = collectedBy,
+//                        expanded = collectedByExpanded,
+//                        onExpandChange = { collectedByExpanded = it },
+//                        options = listOf("Store Associate A", "Store Associate B", "Manager"),
+//                        onOptionSelected = { collectedBy = it }
+//                    )
+//
+//                    Spacer(Modifier.height(14.dp))
+//
+//                    FormLabel("Payment Type")
+//                    Row(
+//                        modifier = Modifier.fillMaxWidth(),
+//                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+//                        verticalAlignment = Alignment.CenterVertically
+//                    ) {
+//                        Row(
+//                            verticalAlignment = Alignment.CenterVertically,
+//                            modifier = Modifier.clickable {
+//                                isFullAdvance = true
+//                                paymentAmountReceived = grandTotal.toInt().toString()
+//                            }
+//                        ) {
+//                            AppRadioButton(
+//                                selected = isFullAdvance,
+//                                onClick = {
+//                                    isFullAdvance = true
+//                                    paymentAmountReceived = grandTotal.toInt().toString()
+//                                }
+//                            )
+//                            Text("Full Advance", fontSize = 13.sp, color = Color(0xFF334155))
+//                        }
+//
+//                        Row(
+//                            verticalAlignment = Alignment.CenterVertically,
+//                            modifier = Modifier.clickable { isFullAdvance = false }
+//                        ) {
+//                            AppRadioButton(
+//                                selected = !isFullAdvance,
+//                                onClick = { isFullAdvance = false }
+//                            )
+//                            Text("Without Advance", fontSize = 13.sp, color = Color(0xFF334155))
+//                        }
+//                    }
+//
+//                    Spacer(Modifier.height(14.dp))
+//
+//                    FormLabel("Payment Amount Received")
+//                    FormTextField(
+//                        value = paymentAmountReceived,
+//                        onValueChange = { paymentAmountReceived = it },
+//                        placeholder = "${formatCurrency()} 0",
+//                        keyboardType = KeyboardType.Number
+//                    )
+//                    Text(
+//                        text = if (advancePaid > 0.0) {
+//                            "* Payment of ${formatCurrency()}${formatIndianNumber(advancePaid)} will be recorded with this order."
+//                        } else {
+//                            "* No payment collected right now."
+//                        },
+//                        fontSize = 11.sp,
+//                        color = headerGrey,
+//                        modifier = Modifier.padding(top = 4.dp)
+//                    )
+//
+//                    Spacer(Modifier.height(14.dp))
+//
+//                    FormLabel("Order Notes")
+//                    FormTextArea(
+//                        value = operationalNotes,
+//                        onValueChange = { operationalNotes = it },
+//                        placeholder = "Type any operational notes here..."
+//                    )
+//                }
 
                 // ─────────────────────────────────────────────────────────────
                 // 6. PAYMENT AND INVOICE STATUS
@@ -643,79 +629,79 @@ fun OrderPreviewScreen(
                 }
             }
 
-            // ─────────────────────────────────────────────────────────────
-            // FLOATING SHARE DOCK (RIGHT-TO-LEFT SLIDING CIRCULAR PILL)
-            // ─────────────────────────────────────────────────────────────
-            val arrowRotation by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (isShareMenuExpanded) 180f else 0f,
-                animationSpec = androidx.compose.animation.core.tween(durationMillis = 300),
-                label = "ShareArrowRotation"
-            )
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 90.dp) // Positioned above bottom FABs
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(whiteBg)
-                        .border(
-                            width = 1.dp,
-                            color = Color(0xFFCBD5E1),
-                            shape = CircleShape
-                        )
-                        .padding(horizontal = 6.dp, vertical = 6.dp)
-                ) {
-                    // Expanding action buttons (slides from right to left)
-                    AnimatedVisibility(
-                        visible = isShareMenuExpanded,
-                        enter = expandHorizontally(expandFrom = Alignment.End) + fadeIn(),
-                        exit = shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut()
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(start = 8.dp, end = 4.dp)
-                        ) {
-                            ShareActionButton(
-                                label = "WhatsApp",
-                                icon = Icons.Default.Whatsapp
-                            )
-                            ShareActionButton(
-                                label = "PDF",
-                                icon = Icons.Default.Download
-                            )
-                            ShareActionButton(
-                                label = "Email",
-                                icon = Icons.Default.Email
-                            )
-                        }
-                    }
-
-                    // Circular toggle button with 180 degree rotation
-                    Surface(
-                        onClick = { isShareMenuExpanded = !isShareMenuExpanded },
-                        shape = CircleShape,
-                        color = if (isShareMenuExpanded) grey_border else whiteBg,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBackIos,
-                                contentDescription = "Toggle Share Options",
-                                tint = Primary,
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .padding(start = if (isShareMenuExpanded) 0.dp else 2.dp)
-                                    .graphicsLayer { rotationZ = arrowRotation }
-                            )
-                        }
-                    }
-                }
-            }
+//            // ─────────────────────────────────────────────────────────────
+//            // FLOATING SHARE DOCK (RIGHT-TO-LEFT SLIDING CIRCULAR PILL)
+//            // ─────────────────────────────────────────────────────────────
+//            val arrowRotation by androidx.compose.animation.core.animateFloatAsState(
+//                targetValue = if (isShareMenuExpanded) 180f else 0f,
+//                animationSpec = androidx.compose.animation.core.tween(durationMillis = 300),
+//                label = "ShareArrowRotation"
+//            )
+//
+//            Box(
+//                modifier = Modifier
+//                    .align(Alignment.BottomEnd)
+//                    .padding(end = 16.dp, bottom = 90.dp) // Positioned above bottom FABs
+//            ) {
+//                Row(
+//                    verticalAlignment = Alignment.CenterVertically,
+//                    modifier = Modifier
+//                        .clip(CircleShape)
+//                        .background(whiteBg)
+//                        .border(
+//                            width = 1.dp,
+//                            color = Color(0xFFCBD5E1),
+//                            shape = CircleShape
+//                        )
+//                        .padding(horizontal = 6.dp, vertical = 6.dp)
+//                ) {
+//                    // Expanding action buttons (slides from right to left)
+//                    AnimatedVisibility(
+//                        visible = isShareMenuExpanded,
+//                        enter = expandHorizontally(expandFrom = Alignment.End) + fadeIn(),
+//                        exit = shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut()
+//                    ) {
+//                        Row(
+//                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+//                            verticalAlignment = Alignment.CenterVertically,
+//                            modifier = Modifier.padding(start = 8.dp, end = 4.dp)
+//                        ) {
+//                            ShareActionButton(
+//                                label = "WhatsApp",
+//                                icon = Icons.Default.Whatsapp
+//                            )
+//                            ShareActionButton(
+//                                label = "PDF",
+//                                icon = Icons.Default.Download
+//                            )
+//                            ShareActionButton(
+//                                label = "Email",
+//                                icon = Icons.Default.Email
+//                            )
+//                        }
+//                    }
+//
+//                    // Circular toggle button with 180 degree rotation
+//                    Surface(
+//                        onClick = { isShareMenuExpanded = !isShareMenuExpanded },
+//                        shape = CircleShape,
+//                        color = if (isShareMenuExpanded) grey_border else whiteBg,
+//                        modifier = Modifier.size(38.dp)
+//                    ) {
+//                        Box(contentAlignment = Alignment.Center) {
+//                            Icon(
+//                                imageVector = Icons.AutoMirrored.Filled.ArrowBackIos,
+//                                contentDescription = "Toggle Share Options",
+//                                tint = Primary,
+//                                modifier = Modifier
+//                                    .size(16.dp)
+//                                    .padding(start = if (isShareMenuExpanded) 0.dp else 2.dp)
+//                                    .graphicsLayer { rotationZ = arrowRotation }
+//                            )
+//                        }
+//                    }
+//                }
+//            }
 
             // ─────────────────────────────────────────────────────────────
             // FLOATING BOTTOM ACTION BAR (CANCEL ON LEFT, CONFIRM ON RIGHT)
@@ -735,11 +721,12 @@ fun OrderPreviewScreen(
                     }
                 ) {
                     BackFabButton(
-                        showArrow = false,
+                        showArrow = true,
                         onClick = {
-                            if (!isFinalizing) showDiscardDialog = true
+                            onBack()
+//                            if (!isFinalizing) showDiscardDialog = true
                         },
-                        label = "Cancel"
+                        label = "Back"
                     )
                 }
 
@@ -797,6 +784,8 @@ private fun KeyValueRow(label: String, value: String, isValuePrimary: Boolean = 
             text = value,
             fontSize = tokens.bodySmall,
             fontWeight = if (isValuePrimary) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             color = if (isValuePrimary) Primary else title_color,
             modifier = Modifier.weight(1f, fill = false)
         )

@@ -1,6 +1,6 @@
+@file:Suppress("unused")
 package com.cuso.tailor.view.home.hr.attendance_management.shift
 
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,7 +33,7 @@ fun CreateNewListScreen(
     onSubmitSuccess: () -> Unit = {}
 ) {
     val tokens = LocalAppTokens.current
-    val context = LocalContext.current
+    LocalContext.current
     val isEditMode = !shiftIdToEdit.isNullOrBlank()
 
     var shiftName by remember { mutableStateOf("") }
@@ -125,11 +125,11 @@ fun CreateNewListScreen(
                                     shiftType = hrType,
                                     customWorkingDays = selectedDays,
                                     onSuccess = {
-                                        Toast.makeText(context, "Shift updated successfully", Toast.LENGTH_SHORT).show()
+//                                        Toast.makeText(context, "Shift updated successfully", Toast.LENGTH_SHORT).show()
                                         onSubmitSuccess()
                                     },
                                     onError = { msg ->
-                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+//                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                     }
                                 )
                             } else {
@@ -142,11 +142,11 @@ fun CreateNewListScreen(
                                     shiftType = hrType,
                                     customWorkingDays = selectedDays,
                                     onSuccess = {
-                                        Toast.makeText(context, "Shift created successfully", Toast.LENGTH_SHORT).show()
+//                                        Toast.makeText(context, "Shift created successfully", Toast.LENGTH_SHORT).show()
                                         onSubmitSuccess()
                                     },
                                     onError = { msg ->
-                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+//                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                     }
                                 )
                             }

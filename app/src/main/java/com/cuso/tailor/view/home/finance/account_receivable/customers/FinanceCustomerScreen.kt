@@ -4,8 +4,6 @@ package com.cuso.tailor.view.home.finance.account_receivable.customers
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,7 +23,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -380,44 +377,18 @@ fun CreateCustomerScreen(
         HorizontalDivider(color = dividerColor)
         Spacer(Modifier.padding(top = 10.dp))
 
-        // Tabs
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(whiteBg)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = tokens.screenPadding, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            tabs.forEachIndexed { index, tab ->
-                val isSelected = selectedTabIndex == index
-                Surface(
-                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                    color = if (isSelected) Primary else Color.Transparent,
-                    border = if (isSelected) null else BorderStroke(1.dp, BorderGray),
-                    modifier = Modifier.clickable { selectedTabIndex = index }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(tab.second),
-                            contentDescription = tab.first,
-                            tint = if (isSelected) whiteBg else TextSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = tab.first,
-                            color = if (isSelected) whiteBg else title_color,
-                            fontSize = tokens.caption,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        }
+        // Reusable SettingsTabs
+        SettingsTabs(
+            tabs = tabs.map { tab ->
+                TabItem(
+                    label = tab.first,
+                    iconPainter = tab.second
+                )
+            },
+            selectedIndex = selectedTabIndex,
+            onTabSelected = { selectedTabIndex = it },
+            modifier = Modifier.padding(horizontal = tokens.screenPadding, vertical = 8.dp)
+        )
         HorizontalDivider(color = dividerColor)
 
         // Body Content with Loading state during prefill fetch
@@ -450,11 +421,12 @@ fun CreateCustomerScreen(
 
                                 Spacer(Modifier.height(tokens.extraPadding))
                                 FormLabel(text = "Mobile Number", isRequired = true)
-                                FormTextField(
-                                    value = mobileNumber,
-                                    onValueChange = { mobileNumber = it },
-                                    placeholder = "+91 9876543210",
-                                    keyboardType = KeyboardType.Phone
+                                PhoneInputField(
+                                    phoneValue = mobileNumber,
+                                    onPhoneChange = { mobileNumber = it },
+                                    onCountryChange = { country ->
+                                        // Optional: Handle country code changes if needed
+                                    }
                                 )
 
                                 Spacer(Modifier.height(tokens.extraPadding))
@@ -488,10 +460,11 @@ fun CreateCustomerScreen(
 
                                 Spacer(Modifier.height(tokens.extraPadding))
                                 FormLabel(text = "Date of Birth")
-                                FormTextField(
+                                DatePickerField(
                                     value = dateOfBirth,
-                                    onValueChange = { dateOfBirth = it },
-                                    placeholder = "YYYY-MM-DD"
+                                    onDateSelected = { selectedDate ->
+                                        dateOfBirth = selectedDate
+                                    }
                                 )
 
                                 Spacer(Modifier.height(tokens.extraPadding))
@@ -651,6 +624,7 @@ fun CreateCustomerScreen(
                                         checked = shippingSameAsBilling,
                                         onCheckedChange = { shippingSameAsBilling = it }
                                     )
+                                    Spacer(Modifier.width(5.dp))
                                     Text(
                                         text = "Shipping Address matches Billing Address",
                                         fontSize = tokens.bodySmall,

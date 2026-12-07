@@ -1,10 +1,20 @@
-@file:Suppress("unused", "AssignedValueIsNeverRead")
-
+@file:Suppress(
+    "UNUSED_VALUE",
+    "SpellCheckingInspection",
+    "GrazieInspection",
+    "AssignedValueIsNeverRead",
+    "unused_variable",
+    "unused_parameter",
+    "UnusedMaterial3ScaffoldPaddingParameter",
+    "VariableNeverRead",
+    "deprecation"
+)
 package com.cuso.tailor.view.home.legal.legal_compliance
 
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

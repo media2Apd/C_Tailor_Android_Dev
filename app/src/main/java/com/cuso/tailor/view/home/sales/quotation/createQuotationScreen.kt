@@ -12,6 +12,7 @@ package com.cuso.tailor.view.home.sales.quotation
 
 import android.annotation.SuppressLint
 import android.widget.Toast
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -849,7 +850,7 @@ private fun Step1CustomerSelectionScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 FormDropdown(
-                    label = "Sales Executive *",
+                    label = "Sales Executive ",
                     isRequired = true,
                     value = currentExecutiveDisplay,
                     expanded = executiveDropdownExpanded,
@@ -865,7 +866,7 @@ private fun Step1CustomerSelectionScreen(
 
             Column(modifier = Modifier.weight(1f)) {
                 FormDropdown(
-                    label = "Branch *",
+                    label = "Branch ",
                     isRequired = true,
                     value = currentBranchDisplay,
                     expanded = branchDropdownExpanded,
@@ -1936,7 +1937,7 @@ private fun Step4SummaryAndPreview(
             }
             is QuotationSaveUiState.Error -> {
                 isSavingDraft = false
-                Toast.makeText(context, "Failed: ${saveState.message}", Toast.LENGTH_SHORT).show()
+//                Toast.makeText(context, "Failed: ${saveState.message}", Toast.LENGTH_SHORT).show()
                 quotationViewModel.resetState()
             }
             is QuotationSaveUiState.Loading -> isSavingDraft = true
@@ -2016,7 +2017,7 @@ private fun Step4SummaryAndPreview(
                     context.startActivity(android.content.Intent.createChooser(intent, "Share via"))
                 }
             } else {
-                Toast.makeText(context, "Could not generate PDF", Toast.LENGTH_SHORT).show()
+//                Toast.makeText(context, "Could not generate PDF", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -2211,7 +2212,7 @@ private fun Step4SummaryAndPreview(
                         quotationViewModel?.saveDraft(req)
                     }
                 } else {
-                    Toast.makeText(context, "Please select customer & salesperson", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Please select customer & salesperson", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -2238,7 +2239,7 @@ private fun Step4SummaryAndPreview(
                             isDownloading = true
                             pdfGenerator.downloadQuotationPdf(pdfData) {
                                 isDownloading = false
-                                Toast.makeText(context, "PDF saved to Downloads", Toast.LENGTH_SHORT).show()
+//                                Toast.makeText(context, "PDF saved to Downloads", Toast.LENGTH_SHORT).show()
                             }
                         }
                     }

@@ -7,7 +7,7 @@ import android.graphics.Color as AndroidColor
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
-import android.widget.Toast
+
 import androidx.core.content.FileProvider
 import com.cuso.tailor.model.legal.LegalDashboardData
 import java.io.File
@@ -16,6 +16,7 @@ import java.io.FileWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.widget.Toast
 
 object LegalDashboardExporter {
 

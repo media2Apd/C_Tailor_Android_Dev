@@ -1,3 +1,4 @@
+@file:Suppress("unused","AssignedValueIsNeverRead", "VariableNeverRead")
 package com.cuso.tailor.view.home.sales.lead
 
 import androidx.compose.foundation.background
@@ -310,16 +311,22 @@ fun ConvertLeadToOpportunityScreen(
                 }
             }
 
+            val isSubmitting = convertLeadState is OpportunityActionState.Loading
+
             // Bottom Action Bar using reusable StepNavigationFab
             StepNavigationFab(
                 showBack = true,
                 backLabel = "Cancel",
+                backEnabled = !isSubmitting,
                 showBackArrow = false,
                 onBack = onClose,
+                isLoading = isSubmitting,
                 trailingAction = TrailingFabAction.Update(
                     label = "Confirm Conversion",
-                    isLoading = convertLeadState is OpportunityActionState.Loading,
+                    enabled = !isSubmitting,
                     onClick = {
+                        if (isSubmitting) return@Update
+
                         val leadId = selectedLead?.id.orEmpty()
                         if (leadId.isBlank()) {
                             validationError = "Lead ID not found"

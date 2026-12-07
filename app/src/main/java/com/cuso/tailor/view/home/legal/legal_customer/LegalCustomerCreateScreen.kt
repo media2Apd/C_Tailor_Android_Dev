@@ -4,7 +4,7 @@ package com.cuso.tailor.view.home.legal.legal_customer
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -297,19 +297,19 @@ fun CreateLegalCustomerScreen(
     // ── Validation matching React ──
     fun validate(): Boolean {
         if (customerId.isBlank()) {
-            Toast.makeText(context, "Customer is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Customer is required", Toast.LENGTH_SHORT).show()
             return false
         }
         if (legalMatterType.isBlank()) {
-            Toast.makeText(context, "Legal matter type is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Legal matter type is required", Toast.LENGTH_SHORT).show()
             return false
         }
         if (legalOwner.isBlank()) {
-            Toast.makeText(context, "Legal owner is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Legal owner is required", Toast.LENGTH_SHORT).show()
             return false
         }
         if (disputeReference.isBlank()) {
-            Toast.makeText(context, "Dispute reference is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Dispute reference is required", Toast.LENGTH_SHORT).show()
             return false
         }
         if (effectiveDate.isNotBlank() && expiryDate.isNotBlank()) {
@@ -318,7 +318,7 @@ fun CreateLegalCustomerScreen(
                 val eff = sdf.parse(toSimpleDate(effectiveDate))
                 val exp = sdf.parse(toSimpleDate(expiryDate))
                 if (eff != null && exp != null && exp.before(eff)) {
-                    Toast.makeText(context, "Expiry date must be after the effective date", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Expiry date must be after the effective date", Toast.LENGTH_SHORT).show()
                     return false
                 }
             } catch (_: Exception) {}
@@ -373,13 +373,13 @@ fun CreateLegalCustomerScreen(
                 legalCorrespondence = correspondenceParts,
                 onSuccess = {
                     isSubmitting = false
-                    Toast.makeText(context, "Customer legal record updated successfully", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Customer legal record updated successfully", Toast.LENGTH_SHORT).show()
                     viewModel.fetchLegalCustomers()
                     onClose()
                 },
                 onError = { err ->
                     isSubmitting = false
-                    Toast.makeText(context, err ?: "Failed to update record", Toast.LENGTH_LONG).show()
+//                    Toast.makeText(context, err ?: "Failed to update record", Toast.LENGTH_LONG).show()
                 }
             )
         } else {
@@ -390,13 +390,13 @@ fun CreateLegalCustomerScreen(
                 legalCorrespondence = correspondenceParts,
                 onSuccess = {
                     isSubmitting = false
-                    Toast.makeText(context, "Customer legal record created successfully", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Customer legal record created successfully", Toast.LENGTH_SHORT).show()
                     viewModel.fetchLegalCustomers()
                     onClose()
                 },
                 onError = { err ->
                     isSubmitting = false
-                    Toast.makeText(context, err ?: "Failed to create record", Toast.LENGTH_LONG).show()
+//                    Toast.makeText(context, err ?: "Failed to create record", Toast.LENGTH_LONG).show()
                 }
             )
         }

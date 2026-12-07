@@ -1,8 +1,18 @@
-@file:Suppress("unused")
+@file:Suppress(
+    "UNUSED_VALUE",
+    "SpellCheckingInspection",
+    "GrazieInspection",
+    "AssignedValueIsNeverRead",
+    "unused_variable",
+    "unused_parameter",
+    "UnusedMaterial3ScaffoldPaddingParameter",
+    "VariableNeverRead",
+    "deprecation"
+)
 
 package com.cuso.tailor.view.home.legal.legal_documents
 
-import android.widget.Toast
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -379,11 +389,11 @@ fun LegalDocumentsScreen(
                     viewModel.deleteLegalDocument(
                         documentId = targetDoc.id,
                         onSuccess = { msg ->
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+//                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                             itemToDelete = null
                         },
                         onError = { err ->
-                            Toast.makeText(context, err ?: "Failed to delete document", Toast.LENGTH_SHORT).show()
+//                            Toast.makeText(context, err ?: "Failed to delete document", Toast.LENGTH_SHORT).show()
                             itemToDelete = null
                         }
                     )

@@ -1,8 +1,17 @@
-@file:Suppress("unused", "AssignedValueIsNeverRead")
-
+@file:Suppress(
+    "UNUSED_VALUE",
+    "SpellCheckingInspection",
+    "GrazieInspection",
+    "AssignedValueIsNeverRead",
+    "unused_variable",
+    "unused_parameter",
+    "UnusedMaterial3ScaffoldPaddingParameter",
+    "VariableNeverRead",
+    "deprecation"
+)
 package com.cuso.tailor.view.home.legal.legal_documents
 
-import android.widget.Toast
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -178,7 +187,7 @@ fun LegalDocumentDetailScreen(
                 label = "Download",
                 icon = Icons.Default.FileDownload,
                 onClick = {
-                    Toast.makeText(context, "Exporting document...", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Exporting document...", Toast.LENGTH_SHORT).show()
                 }
             ),
             DetailAction(
@@ -186,7 +195,7 @@ fun LegalDocumentDetailScreen(
                 icon = Icons.Default.Share,
                 onClick = {
                     clipboardManager.setText(AnnotatedString("Legal Document: ${detail.documentName}"))
-                    Toast.makeText(context, "Link copied to clipboard!", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Link copied to clipboard!", Toast.LENGTH_SHORT).show()
                 }
             )
         )
@@ -250,11 +259,11 @@ fun LegalDocumentDetailScreen(
                     status = "Active",
                     comments = comments,
                     onSuccess = { msg ->
-                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+//                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         showCompliantDialog = false
                     },
                     onError = { err ->
-                        Toast.makeText(context, err ?: "Failed to update status", Toast.LENGTH_SHORT).show()
+//                        Toast.makeText(context, err ?: "Failed to update status", Toast.LENGTH_SHORT).show()
                     }
                 )
             }

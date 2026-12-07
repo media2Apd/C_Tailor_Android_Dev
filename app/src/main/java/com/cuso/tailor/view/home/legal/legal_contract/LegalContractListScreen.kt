@@ -1,7 +1,16 @@
-@file:Suppress("AssignedValueIsNeverRead")
+@file:Suppress(
+    "UNUSED_VALUE",
+    "SpellCheckingInspection",
+    "GrazieInspection",
+    "AssignedValueIsNeverRead",
+    "unused_variable",
+    "unused_parameter",
+    "UnusedMaterial3ScaffoldPaddingParameter",
+    "VariableNeverRead"
+)
 package com.cuso.tailor.view.home.legal.legal_contract
 
-import android.widget.Toast
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -70,11 +79,11 @@ fun LegalContractsScreen(
                 viewModel.deleteContract(
                     contractId = targetId,
                     onSuccess = { msg ->
-                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+//                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         refreshTrigger++
                     },
                     onError = { err ->
-                        Toast.makeText(context, err ?: "Failed to delete contract", Toast.LENGTH_LONG).show()
+//                        Toast.makeText(context, err ?: "Failed to delete contract", Toast.LENGTH_LONG).show()
                     }
                 )
             }

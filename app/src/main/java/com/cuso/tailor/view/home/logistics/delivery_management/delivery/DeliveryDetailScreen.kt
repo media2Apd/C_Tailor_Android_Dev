@@ -1,6 +1,16 @@
-@file:Suppress("DEPRECATION", "AssignedValueIsNeverRead", "unused")
-
+@file:Suppress(
+    "UNUSED_VALUE",
+    "SpellCheckingInspection",
+    "GrazieInspection",
+    "AssignedValueIsNeverRead",
+    "unused_variable",
+    "unused_parameter",
+    "UnusedMaterial3ScaffoldPaddingParameter",
+    "VariableNeverRead",
+    "deprecation"
+)
 package com.cuso.tailor.view.home.logistics.delivery_management.delivery
+
 
 import android.widget.Toast
 import androidx.compose.foundation.background

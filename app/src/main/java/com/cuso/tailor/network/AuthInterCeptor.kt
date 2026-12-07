@@ -159,8 +159,9 @@ class AuthInterceptor @Inject constructor(
 
                 val jsonObj = JSONObject(resBody)
                 val newAccessToken = jsonObj.optString("accessToken")
-                val newRefreshToken = jsonObj.optString("refreshToken", refreshToken)
-                // Capture new CSRF token if provided by the backend response
+                val parsedRefreshToken = jsonObj.optString("refreshToken")
+                // Only use the new refresh token if it is not blank, otherwise keep the old valid refresh token safely
+                val newRefreshToken = parsedRefreshToken.ifBlank { refreshToken }
                 val newCsrfToken = jsonObj.optString("csrfToken", "")
 
                 if (newAccessToken.isNotBlank()) {
@@ -169,7 +170,7 @@ class AuthInterceptor @Inject constructor(
                         if (current != null) {
                             val updatedTokens = current.copy(
                                 accessToken = newAccessToken,
-                                refreshToken = newRefreshToken,
+                                refreshToken = if (newRefreshToken.isNotBlank()) newRefreshToken else current.refreshToken,
                                 csrfToken = if (newCsrfToken.isNotBlank()) newCsrfToken else current.csrfToken
                             )
                             tokensDao.insertTokens(updatedTokens)

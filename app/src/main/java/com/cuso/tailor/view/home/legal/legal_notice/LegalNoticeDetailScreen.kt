@@ -4,7 +4,7 @@ package com.cuso.tailor.view.home.legal.legal_notice
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -136,9 +136,9 @@ fun LegalNoticeDetailScreen(
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(Intent.createChooser(intent, "Export Case Data"))
-            Toast.makeText(context, "Case data exported successfully", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Case data exported successfully", Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {
-            Toast.makeText(context, "Failed to export case data", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Failed to export case data", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -461,11 +461,11 @@ fun LegalNoticeDetailScreen(
                                         onSuccess = {
                                             pendingStageAction = null
                                             viewModel.fetchLegalNoticeDetail(item.id)
-                                            Toast.makeText(context, "Case moved to $targetStageLabel", Toast.LENGTH_SHORT).show()
+//                                            Toast.makeText(context, "Case moved to $targetStageLabel", Toast.LENGTH_SHORT).show()
                                         },
                                         onError = {
                                             pendingStageAction = null
-                                            Toast.makeText(context, "Failed to update case stage", Toast.LENGTH_SHORT).show()
+//                                            Toast.makeText(context, "Failed to update case stage", Toast.LENGTH_SHORT).show()
                                         }
                                     )
                                 },
@@ -844,7 +844,7 @@ private fun UploadDocumentModal(
             Button(
                 onClick = {
                     if (uploadedUris.isEmpty()) {
-                        Toast.makeText(context, "Please select at least one file", Toast.LENGTH_SHORT).show()
+//                        Toast.makeText(context, "Please select at least one file", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
                     isUploading = true
@@ -869,11 +869,11 @@ private fun UploadDocumentModal(
                             isUploading = false
                             onDismiss()
                             viewModel.fetchLegalNoticeDetail(item.id)
-                            Toast.makeText(context, "Documents uploaded successfully", Toast.LENGTH_SHORT).show()
+//                            Toast.makeText(context, "Documents uploaded successfully", Toast.LENGTH_SHORT).show()
                         },
                         onError = {
                             isUploading = false
-                            Toast.makeText(context, "Failed to upload document", Toast.LENGTH_SHORT).show()
+//                            Toast.makeText(context, "Failed to upload document", Toast.LENGTH_SHORT).show()
                         }
                     )
                 },

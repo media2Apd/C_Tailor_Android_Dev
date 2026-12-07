@@ -3,7 +3,7 @@
 package com.cuso.tailor.view.home.legal.legal_customer
 
 import android.content.Intent
-import android.widget.Toast
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -190,7 +190,7 @@ fun LegalCustomerDetailScreen(
                 if (!firstDoc.isNullOrBlank()) {
                     context.startActivity(Intent(Intent.ACTION_VIEW, firstDoc.toUri()))
                 } else {
-                    Toast.makeText(context, "No documents available to download", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "No documents available to download", Toast.LENGTH_SHORT).show()
                 }
             }),
             DetailAction(label = "Share", icon = Icons.Default.Share, onClick = {
@@ -358,10 +358,10 @@ fun LegalCustomerDetailScreen(
                         status = dialogConfig.targetStatus,
                         onSuccess = {
                             activeDialogState = null
-                            Toast.makeText(context, "Status updated to ${dialogConfig.targetStatus}", Toast.LENGTH_SHORT).show()
+//                            Toast.makeText(context, "Status updated to ${dialogConfig.targetStatus}", Toast.LENGTH_SHORT).show()
                         },
                         onError = { err ->
-                            Toast.makeText(context, err ?: "Failed to update status", Toast.LENGTH_LONG).show()
+//                            Toast.makeText(context, err ?: "Failed to update status", Toast.LENGTH_LONG).show()
                         }
                     )
                 }
@@ -773,7 +773,7 @@ private fun DocumentsTab(record: LegalCustomerItemDto) {
 
                     Button(
                         onClick = {
-                            Toast.makeText(context, "Upload from Edit screen", Toast.LENGTH_SHORT).show()
+//                            Toast.makeText(context, "Upload from Edit screen", Toast.LENGTH_SHORT).show()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Primary),
                         shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
@@ -861,7 +861,7 @@ private fun DocumentsTab(record: LegalCustomerItemDto) {
                                             if (!docDto.documentUrl.isNullOrBlank()) {
                                                 context.startActivity(Intent(Intent.ACTION_VIEW, docDto.documentUrl.toUri()))
                                             } else {
-                                                Toast.makeText(context, "URL not available", Toast.LENGTH_SHORT).show()
+//                                                Toast.makeText(context, "URL not available", Toast.LENGTH_SHORT).show()
                                             }
                                         },
                                     contentAlignment = Alignment.Center
@@ -885,7 +885,7 @@ private fun DocumentsTab(record: LegalCustomerItemDto) {
                                             if (!docDto.documentUrl.isNullOrBlank()) {
                                                 context.startActivity(Intent(Intent.ACTION_VIEW, docDto.documentUrl.toUri()))
                                             } else {
-                                                Toast.makeText(context, "URL not available", Toast.LENGTH_SHORT).show()
+//                                                Toast.makeText(context, "URL not available", Toast.LENGTH_SHORT).show()
                                             }
                                         },
                                     contentAlignment = Alignment.Center

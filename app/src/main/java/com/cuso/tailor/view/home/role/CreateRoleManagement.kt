@@ -1,9 +1,18 @@
-@file:Suppress("UNUSED_PARAMETER", "unused", "AssignedValueIsNeverRead")
-
+@file:Suppress(
+    "UNUSED_VALUE",
+    "SpellCheckingInspection",
+    "GrazieInspection",
+    "AssignedValueIsNeverRead",
+    "unused_variable",
+    "unused_parameter",
+    "UnusedMaterial3ScaffoldPaddingParameter",
+    "VariableNeverRead",
+    "deprecation"
+)
 package com.cuso.tailor.view.home.role
 
 import android.annotation.SuppressLint
-import android.widget.Toast
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -584,7 +593,7 @@ fun CreateRoleScreen(
     // 3. Error Handling Toast
     LaunchedEffect(roleErrorMessage) {
         roleErrorMessage?.let { message ->
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+//            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             viewModel.clearRoleError()
         }
     }
@@ -658,11 +667,7 @@ fun CreateRoleScreen(
                                     hiddenSubmodules = hiddenSubmodules,
                                     fieldPermissions = fieldPermissions,
                                     onSuccess = {
-                                        Toast.makeText(
-                                            context,
-                                            if (isEdit) "Role updated successfully" else "Role created successfully",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+//                                        Toast.makeText(context, if (isEdit) "Role updated successfully" else "Role created successfully", Toast.LENGTH_SHORT).show()
                                         onRoleSaved()
                                     }
                                 )

@@ -1,13 +1,17 @@
 @file:Suppress(
-    "unused",
-    "unusedVariable",
-    "AssignedValueIsNeverUsed",
-    "AssignedValueIsNeverRead",
+    "UNUSED_VALUE",
     "SpellCheckingInspection",
-    "DEPRECATION"
+    "GrazieInspection",
+    "AssignedValueIsNeverRead",
+    "unused_variable",
+    "unused_parameter",
+    "UnusedMaterial3ScaffoldPaddingParameter",
+    "VariableNeverRead",
+    "deprecation"
 )
 
 package com.cuso.tailor.view.home.inventory.procurement.purchase_order
+
 
 import android.widget.Toast
 import androidx.annotation.DrawableRes
@@ -1140,14 +1144,14 @@ fun OrderedItemsSection(
 
 @Composable
 fun OrderItemCard(
+    modifier: Modifier = Modifier,
     title: String,
     sku: String,
     status: String,
     qty: String,
     rate: String,
     amount: String,
-    @DrawableRes itemThumbnailRes: Int? = null,
-    modifier: Modifier = Modifier
+    @DrawableRes itemThumbnailRes: Int? = null
 ) {
     val tokens = LocalAppTokens.current
 

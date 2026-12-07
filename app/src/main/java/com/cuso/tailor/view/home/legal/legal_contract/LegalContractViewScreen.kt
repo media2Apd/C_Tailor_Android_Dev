@@ -1,8 +1,17 @@
-@file:Suppress("unused", "AssignedValueIsNeverRead")
-
+@file:Suppress(
+    "UNUSED_VALUE",
+    "SpellCheckingInspection",
+    "GrazieInspection",
+    "AssignedValueIsNeverRead",
+    "unused_variable",
+    "unused_parameter",
+    "UnusedMaterial3ScaffoldPaddingParameter",
+    "VariableNeverRead",
+    "deprecation"
+)
 package com.cuso.tailor.view.home.legal.legal_contract
 
-import android.widget.Toast
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -138,11 +147,11 @@ fun ContractOverviewScreen(
                     renewalOwnerId = ownerId,
                     renewalTerms = terms,
                     onSuccess = {
-                        Toast.makeText(context, "Renewal initiated successfully", Toast.LENGTH_SHORT).show()
+//                        Toast.makeText(context, "Renewal initiated successfully", Toast.LENGTH_SHORT).show()
                         viewModel.loadContractDetail(contractId)
                     },
                     onError = { err ->
-                        Toast.makeText(context, err ?: "Failed to renew contract", Toast.LENGTH_LONG).show()
+//                        Toast.makeText(context, err ?: "Failed to renew contract", Toast.LENGTH_LONG).show()
                     }
                 )
             }
@@ -163,11 +172,11 @@ fun ContractOverviewScreen(
                     status = targetStatus,
                     approvalComments = comments,
                     onSuccess = {
-                        Toast.makeText(context, "Renewal moved to ${formatRenewalLabel(targetStatus)}", Toast.LENGTH_SHORT).show()
+//                        Toast.makeText(context, "Renewal moved to ${formatRenewalLabel(targetStatus)}", Toast.LENGTH_SHORT).show()
                         viewModel.loadContractDetail(contractId)
                     },
                     onError = { err ->
-                        Toast.makeText(context, err ?: "Failed to update renewal status", Toast.LENGTH_LONG).show()
+//                        Toast.makeText(context, err ?: "Failed to update renewal status", Toast.LENGTH_LONG).show()
                     }
                 )
             }
@@ -841,7 +850,7 @@ fun RenewContractDialog(
                             val endDate = proposedEndDate.trim()
 
                             if (startDate.isBlank() || endDate.isBlank()) {
-                                Toast.makeText(context, "Proposed start and end dates are required", Toast.LENGTH_SHORT).show()
+//                                Toast.makeText(context, "Proposed start and end dates are required", Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
 

@@ -1,8 +1,17 @@
-@file:Suppress("unused")
-
+@file:Suppress(
+    "UNUSED_VALUE",
+    "SpellCheckingInspection",
+    "GrazieInspection",
+    "AssignedValueIsNeverRead",
+    "unused_variable",
+    "unused_parameter",
+    "UnusedMaterial3ScaffoldPaddingParameter",
+    "VariableNeverRead",
+    "deprecation"
+)
 package com.cuso.tailor.view.home.legal.legal_customer
 
-import android.widget.Toast
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -381,11 +390,11 @@ fun LegalCustomerListScreen(
                     viewModel.deleteLegalCustomer(
                         recordId = targetRecord.id,
                         onSuccess = { msg ->
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+//                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                             recordToDelete = null
                         },
                         onError = { err ->
-                            Toast.makeText(context, err ?: "Failed to delete record", Toast.LENGTH_SHORT).show()
+//                            Toast.makeText(context, err ?: "Failed to delete record", Toast.LENGTH_SHORT).show()
                             recordToDelete = null
                         }
                     )

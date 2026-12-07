@@ -345,6 +345,10 @@ private fun OrderOverviewContent(
     val isCancelled = orderData.status?.equals("cancelled", ignoreCase = true) == true ||
             orderData.order.status.equals("cancelled", ignoreCase = true)
 
+    // Check if the order is already delivered
+    val isDelivered = orderData.status?.equals("delivered", ignoreCase = true) == true ||
+            orderData.order.status.equals("delivered", ignoreCase = true)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -408,29 +412,42 @@ private fun OrderOverviewContent(
 
             Spacer(Modifier.height(16.dp))
 
-            // Action Buttons Row: [Print Invoice] [Edit Order]
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            // Action Buttons Row: Hide "Edit Order" if status is Delivered
+            if (!isDelivered) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onPrintInvoice,
+                        modifier = Modifier.weight(1f).height(tokens.buttonHeight),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                        border = BorderStroke(1.5.dp, Primary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Primary)
+                    ) {
+                        Text("Print Invoice", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    OutlinedButton(
+                        onClick = onEditOrder,
+                        modifier = Modifier.weight(1f).height(tokens.buttonHeight),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                        border = BorderStroke(1.5.dp, Primary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Primary)
+                    ) {
+                        Text("Edit Order", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            } else {
+                // If Delivered, show only "Print Invoice" spanning full width
                 OutlinedButton(
                     onClick = onPrintInvoice,
-                    modifier = Modifier.weight(1f).height(tokens.buttonHeight),
+                    modifier = Modifier.fillMaxWidth().height(tokens.buttonHeight),
                     shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                     border = BorderStroke(1.5.dp, Primary),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Primary)
                 ) {
                     Text("Print Invoice", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold)
-                }
-
-                OutlinedButton(
-                    onClick = onEditOrder,
-                    modifier = Modifier.weight(1f).height(tokens.buttonHeight),
-                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                    border = BorderStroke(1.5.dp, Primary),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Primary)
-                ) {
-                    Text("Edit Order", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -453,8 +470,8 @@ private fun OrderOverviewContent(
                 }
             }
 
-            // Cancel Order Button
-            if (!isCancelled) {
+            // Cancel Order Button (completely hidden if Delivered or already Cancelled)
+            if (!isCancelled && !isDelivered) {
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = onCancelOrder,

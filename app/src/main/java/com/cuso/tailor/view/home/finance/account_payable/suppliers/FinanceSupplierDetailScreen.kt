@@ -13,7 +13,7 @@
 package com.cuso.tailor.view.home.finance.account_payable.suppliers
 
 import android.content.Intent
-import android.widget.Toast
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -437,7 +437,7 @@ private fun SupplierOverviewTab(
                 val intent = Intent(Intent.ACTION_VIEW, url.toUri())
                 context.startActivity(intent)
             } catch (e: Exception) {
-                Toast.makeText(context, "Cannot open document link", Toast.LENGTH_SHORT).show()
+//                Toast.makeText(context, "Cannot open document link", Toast.LENGTH_SHORT).show()
             }
         }
     }

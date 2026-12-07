@@ -4,6 +4,7 @@ package com.cuso.tailor.view.home.legal.legal_documents
 
 import android.net.Uri
 import android.widget.Toast
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -267,43 +268,43 @@ fun CreateUpdateLegalDocumentScreen(
     // ── 12. Form Submission with React Validation ──
     fun handleSubmit() {
         if (documentName.isBlank()) {
-            Toast.makeText(context, "Document name is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Document name is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (documentType.isBlank()) {
-            Toast.makeText(context, "Document type is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Document type is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (category.isBlank()) {
-            Toast.makeText(context, "Category is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Category is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (effectiveDate.isBlank()) {
-            Toast.makeText(context, "Effective date is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Effective date is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (countryName.isBlank()) {
-            Toast.makeText(context, "Country is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Country is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (confidentiality.isBlank()) {
-            Toast.makeText(context, "Confidentiality is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Confidentiality is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (accessLevel.isBlank()) {
-            Toast.makeText(context, "Access level is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Access level is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (riskLevel.isBlank()) {
-            Toast.makeText(context, "Risk level is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Risk level is required", Toast.LENGTH_SHORT).show()
             return
         }
         if (!isEditMode && mainDocumentFiles.isEmpty()) {
-            Toast.makeText(context, "Upload the main document", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Upload the main document", Toast.LENGTH_SHORT).show()
             return
         }
         if (mainDocumentFiles.size + supportingDocumentFiles.size > 5) {
-            Toast.makeText(context, "You can upload up to 5 files in total", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "You can upload up to 5 files in total", Toast.LENGTH_SHORT).show()
             return
         }
 

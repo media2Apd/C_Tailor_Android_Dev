@@ -2,7 +2,7 @@
 
 package com.cuso.tailor.view.home.hr.attendance_management.manual_entry
 
-import android.widget.Toast
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -109,12 +109,12 @@ fun ManualAttendanceEntryScreen(
                                 checkOut = checkOutTime,
                                 adminNote = reasonText,
                                 onSuccess = {
-                                    Toast.makeText(context, "Manual attendance created successfully", Toast.LENGTH_SHORT).show()
+//                                    Toast.makeText(context, "Manual attendance created successfully", Toast.LENGTH_SHORT).show()
                                     onSubmit()
                                 },
                                 onError = { errorMsg ->
                                     // Shows exact reason if validation fails or API errors out
-                                    Toast.makeText(context, errorMsg, Toast.LENGTH_LONG).show()
+//                                    Toast.makeText(context, errorMsg, Toast.LENGTH_LONG).show()
                                 }
                             )
                         },

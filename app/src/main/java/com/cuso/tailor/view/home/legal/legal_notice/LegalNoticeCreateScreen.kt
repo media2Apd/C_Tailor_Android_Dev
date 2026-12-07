@@ -3,7 +3,7 @@
 package com.cuso.tailor.view.home.legal.legal_notice
 
 import android.net.Uri
-import android.widget.Toast
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -283,31 +283,31 @@ fun CreateEditLegalNoticeScreen(
     // ── 7. Validation Matching Web Requirements ──
     fun validate(): Boolean {
         if (caseType.isBlank()) {
-            Toast.makeText(context, "Case type is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Case type is required", Toast.LENGTH_SHORT).show()
             return false
         }
         if (caseTitle.trim().length < 3) {
-            Toast.makeText(context, "Case title needs at least 3 characters", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Case title needs at least 3 characters", Toast.LENGTH_SHORT).show()
             return false
         }
         if (partyType.isBlank()) {
-            Toast.makeText(context, "Party type is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Party type is required", Toast.LENGTH_SHORT).show()
             return false
         }
         if (primaryPartyId.isBlank()) {
-            Toast.makeText(context, "Primary party is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Primary party is required", Toast.LENGTH_SHORT).show()
             return false
         }
         if (caseDescription.trim().length < 10) {
-            Toast.makeText(context, "Case description needs at least 10 characters", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Case description needs at least 10 characters", Toast.LENGTH_SHORT).show()
             return false
         }
         if (riskLevel.isBlank()) {
-            Toast.makeText(context, "Risk level is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Risk level is required", Toast.LENGTH_SHORT).show()
             return false
         }
         if (selectedLegalOwnerId.isBlank()) {
-            Toast.makeText(context, "Legal owner is required", Toast.LENGTH_SHORT).show()
+//            Toast.makeText(context, "Legal owner is required", Toast.LENGTH_SHORT).show()
             return false
         }
         return true
@@ -359,12 +359,12 @@ fun CreateEditLegalNoticeScreen(
                 caseDocuments = caseDocParts,
                 supportingEvidence = supportingParts,
                 onSuccess = {
-                    Toast.makeText(context, "Case updated successfully", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Case updated successfully", Toast.LENGTH_SHORT).show()
                     viewModel.fetchLegalNotices()
                     onNavigateBack()
                 },
                 onError = { err ->
-                    Toast.makeText(context, err ?: "Failed to update case", Toast.LENGTH_LONG).show()
+//                    Toast.makeText(context, err ?: "Failed to update case", Toast.LENGTH_LONG).show()
                 }
             )
         } else {
@@ -373,12 +373,12 @@ fun CreateEditLegalNoticeScreen(
                 caseDocuments = caseDocParts,
                 supportingEvidence = supportingParts,
                 onSuccess = {
-                    Toast.makeText(context, "Case created successfully", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Case created successfully", Toast.LENGTH_SHORT).show()
                     viewModel.fetchLegalNotices()
                     onNavigateBack()
                 },
                 onError = { err ->
-                    Toast.makeText(context, err ?: "Failed to create case", Toast.LENGTH_LONG).show()
+//                    Toast.makeText(context, err ?: "Failed to create case", Toast.LENGTH_LONG).show()
                 }
             )
         }

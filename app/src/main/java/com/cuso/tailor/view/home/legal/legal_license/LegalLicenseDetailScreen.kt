@@ -1,5 +1,14 @@
-@file:Suppress("unused", "AssignedValueIsNeverRead")
-
+@file:Suppress(
+    "UNUSED_VALUE",
+    "SpellCheckingInspection",
+    "GrazieInspection",
+    "AssignedValueIsNeverRead",
+    "unused_variable",
+    "unused_parameter",
+    "UnusedMaterial3ScaffoldPaddingParameter",
+    "VariableNeverRead",
+    "deprecation"
+)
 package com.cuso.tailor.view.home.legal.legal_license
 
 import android.annotation.SuppressLint
@@ -8,6 +17,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -222,7 +232,7 @@ fun LegalLicenseDetailScreen(
                     if (!firstDocUrl.isNullOrBlank()) {
                         context.startActivity(Intent(Intent.ACTION_VIEW, firstDocUrl.toUri()))
                     } else {
-                        Toast.makeText(context, "No certificate available to download", Toast.LENGTH_SHORT).show()
+//                        Toast.makeText(context, "No certificate available to download", Toast.LENGTH_SHORT).show()
                     }
                 }
             ),
@@ -321,10 +331,10 @@ fun LegalLicenseDetailScreen(
                     notes = notes,
                     onSuccess = {
                         showRenewDialog = false
-                        Toast.makeText(context, "License renewed successfully", Toast.LENGTH_SHORT).show()
+//                        Toast.makeText(context, "License renewed successfully", Toast.LENGTH_SHORT).show()
                     },
                     onError = { err ->
-                        Toast.makeText(context, err ?: "Failed to renew license", Toast.LENGTH_LONG).show()
+//                        Toast.makeText(context, err ?: "Failed to renew license", Toast.LENGTH_LONG).show()
                     }
                 )
             }
@@ -465,11 +475,11 @@ fun RenewLicenseDialog(
                     Button(
                         onClick = {
                             if (effectiveDate.isBlank()) {
-                                Toast.makeText(context, "Effective date is required", Toast.LENGTH_SHORT).show()
+//                                Toast.makeText(context, "Effective date is required", Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
                             if (expiryDate.isBlank()) {
-                                Toast.makeText(context, "Expiry date is required", Toast.LENGTH_SHORT).show()
+//                                Toast.makeText(context, "Expiry date is required", Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
                             onConfirm(effectiveDate, expiryDate, renewalNotes)
@@ -841,7 +851,7 @@ private fun RegistrationInfoTabContent(license: LegalLicenseItemDto) {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 val clip = ClipData.newPlainText("Registration Code", license.licenseNumber ?: license.licenseCode.orEmpty())
                                 clipboard.setPrimaryClip(clip)
-                                Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+//                                Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
                             }
                     )
                 }
@@ -938,7 +948,7 @@ private fun DocumentsTabContent(license: LegalLicenseItemDto) {
 
             Button(
                 onClick = {
-                    Toast.makeText(context, "Upload Document", Toast.LENGTH_SHORT).show()
+//                    Toast.makeText(context, "Upload Document", Toast.LENGTH_SHORT).show()
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = primary_light,
@@ -993,14 +1003,14 @@ private fun DocumentsTabContent(license: LegalLicenseItemDto) {
                         if (!doc.url.isNullOrBlank()) {
                             context.startActivity(Intent(Intent.ACTION_VIEW, doc.url.toUri()))
                         } else {
-                            Toast.makeText(context, "Document URL not available", Toast.LENGTH_SHORT).show()
+//                            Toast.makeText(context, "Document URL not available", Toast.LENGTH_SHORT).show()
                         }
                     },
                     onView = {
                         if (!doc.url.isNullOrBlank()) {
                             context.startActivity(Intent(Intent.ACTION_VIEW, doc.url.toUri()))
                         } else {
-                            Toast.makeText(context, "Document URL not available", Toast.LENGTH_SHORT).show()
+//                            Toast.makeText(context, "Document URL not available", Toast.LENGTH_SHORT).show()
                         }
                     }
                 )
@@ -1063,7 +1073,7 @@ private fun RenewalTabContent(license: LegalLicenseItemDto) {
                 // Action Buttons
                 Button(
                     onClick = {
-                        Toast.makeText(context, "Renewal initiated", Toast.LENGTH_SHORT).show()
+//                        Toast.makeText(context, "Renewal initiated", Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier
                         .fillMaxWidth()

@@ -822,20 +822,11 @@ private fun BillingAddressCard(
     val billing = customerProfile?.billingAddress
 
     var flatNo by remember(customerProfile) { mutableStateOf(billing?.flatNo.orEmpty()) }
-    var countryExpanded by remember { mutableStateOf(false) }
-    var stateExpanded by remember { mutableStateOf(false) }
     var selectedCountry by remember(customerProfile) {
-        mutableStateOf(billing?.countryName.orEmpty())
+        mutableStateOf(billing?.countryName.orEmpty().ifBlank { "" })
     }
     var selectedState by remember(customerProfile) {
-        val stateName = billing?.subdivisionName.orEmpty()
-        val stateCode = billing?.subdivisionCode.orEmpty()
-        val formatted = when {
-            stateName.isNotBlank() && stateCode.isNotBlank() -> "$stateName ($stateCode)"
-            stateName.isNotBlank() -> stateName
-            else -> ""
-        }
-        mutableStateOf(formatted)
+        mutableStateOf(billing?.subdivisionName.orEmpty())
     }
     var shippingMatchesBilling by remember(customerProfile) {
         mutableStateOf(customerProfile?.sameAsBillingAddress ?: true)
@@ -922,28 +913,13 @@ private fun BillingAddressCard(
 
         Spacer(Modifier.height(tokens.extraPadding))
 
-        FormLabel("Country / Region")
-        FormDropdown(
-            value = selectedCountry.ifEmpty { "Select country" },
-            expanded = countryExpanded && isEditable,
-            onExpandChange = { if (isEditable) countryExpanded = it },
-            options = listOf("India", "United Arab Emirates", "United States", "United Kingdom"),
-            onOptionSelected = { selectedCountry = it },
-            enabled = isEditable
-        )
-
-        Spacer(Modifier.height(tokens.extraPadding))
-
-        FormLabel("State / Province")
-        FormDropdown(
-            value = selectedState.ifEmpty { "Select state" },
-            expanded = stateExpanded && isEditable,
-            onExpandChange = { if (isEditable) stateExpanded = it },
-            options = listOfNotNull(selectedState.takeIf { it.isNotBlank() }).ifEmpty {
-                listOf("Tamil Nadu (TN)", "Karnataka (KA)", "Kerala (KL)", "Maharashtra (MH)", "Delhi (DL)")
-            },
-            onOptionSelected = { selectedState = it },
-            enabled = isEditable
+        // Replaced custom dropdowns with your CountryAndStatePicker component
+        CountryAndStatePicker(
+            selectedCountry = selectedCountry,
+            selectedState = selectedState,
+            enabled = isEditable,
+            onCountryChange = { selectedCountry = it },
+            onStateChange = { selectedState = it }
         )
 
         Spacer(Modifier.height(tokens.extraPadding))
@@ -957,16 +933,12 @@ private fun BillingAddressCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Checkbox(
+            AppCheckbox(
                 checked = shippingMatchesBilling,
                 onCheckedChange = { if (isEditable) shippingMatchesBilling = it },
-                enabled = isEditable,
-                colors = CheckboxDefaults.colors(
-                    checkedColor = Primary,
-                    uncheckedColor = mutedText,
-                    checkmarkColor = whiteBg
-                )
+                enabled = isEditable
             )
+            Spacer(Modifier.width(5.dp))
             Text(
                 text = "Shipping Address matches Billing Address",
                 fontSize = tokens.bodySmall,

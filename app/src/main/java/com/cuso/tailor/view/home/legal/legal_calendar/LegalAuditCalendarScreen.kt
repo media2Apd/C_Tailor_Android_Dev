@@ -1,4 +1,4 @@
-@file:Suppress("unused")
+@file:Suppress("unused","unusedVariable")
 
 package com.cuso.tailor.view.home.legal.legal_calendar
 
@@ -33,12 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import android.content.Context
 import android.content.Intent
-import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -51,7 +49,6 @@ import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.LegalViewModel
 import java.io.File
 import java.io.FileOutputStream
-import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
 import java.util.*
@@ -192,7 +189,7 @@ fun AuditLegalCalendarScreen(
                         onClick = {
                             val events = calendarData?.events.orEmpty()
                             if (events.isEmpty()) {
-                                Toast.makeText(context, "No events to export", Toast.LENGTH_SHORT).show()
+//                                Toast.makeText(context, "No events to export", Toast.LENGTH_SHORT).show()
                             } else {
                                 exportCalendarToCsv(context, events)
                             }
@@ -963,7 +960,7 @@ private fun exportCalendarToCsv(context: Context, events: List<LegalCalendarEven
             }
         }
 
-        Toast.makeText(context, "Saved to Downloads: $fileName", Toast.LENGTH_SHORT).show()
+//        Toast.makeText(context, "Saved to Downloads: $fileName", Toast.LENGTH_SHORT).show()
 
         // 4. Generate content URI from cache file (guaranteed to match FileProvider configuration)
         val contentUri: Uri = FileProvider.getUriForFile(
@@ -988,7 +985,7 @@ private fun exportCalendarToCsv(context: Context, events: List<LegalCalendarEven
 
     } catch (e: Exception) {
         e.printStackTrace()
-        Toast.makeText(context, "Export error: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+//        Toast.makeText(context, "Export error: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
     }
 }
 

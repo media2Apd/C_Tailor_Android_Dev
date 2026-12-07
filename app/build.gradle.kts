@@ -35,8 +35,8 @@ android {
         targetSdk = 36
 
         //VERSION
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
 
         buildConfigField("long", "CLOUD_PROJECT_NUMBER", "123456789012L")
     }
@@ -51,7 +51,7 @@ android {
             buildConfigField(
                 "String",
                 "BASE_URL",
-                "\"http://192.168.88.18:5000/\""
+                "\"http://192.168.88.21:5000/\""
             )
         }
 

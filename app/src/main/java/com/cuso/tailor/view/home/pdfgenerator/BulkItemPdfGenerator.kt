@@ -23,6 +23,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+
 import androidx.core.graphics.createBitmap
 import com.cuso.tailor.model.inventory.AssociatedItemDto
 import com.cuso.tailor.model.inventory.BulkItemDoc

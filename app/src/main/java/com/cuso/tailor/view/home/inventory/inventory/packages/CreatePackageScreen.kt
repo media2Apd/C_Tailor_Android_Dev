@@ -2,6 +2,7 @@
 
 package com.cuso.tailor.view.home.inventory.inventory.packages
 
+
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -76,7 +77,7 @@ fun CreatePackageScreen(
     }
 
     LaunchedEffect(packageId) {
-        if (isEditMode && packageId != null) {
+        if (isEditMode) {
             viewModel.fetchPackageDetail(packageId)
         } else {
             viewModel.fetchPicklists(page = 1, limit = 50)

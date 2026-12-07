@@ -18,7 +18,7 @@ package com.cuso.tailor.view.home
 
 import android.annotation.SuppressLint
 import android.os.Build
-import android.widget.Toast
+
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
@@ -1296,7 +1296,7 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                 editOrderId = null
             }
             is OrderOverviewState.Error -> {
-                Toast.makeText(context, "Failed to load order for editing", Toast.LENGTH_SHORT).show()
+//                Toast.makeText(context, "Failed to load order for editing", Toast.LENGTH_SHORT).show()
                 editOrderId = null
             }
             else -> Unit

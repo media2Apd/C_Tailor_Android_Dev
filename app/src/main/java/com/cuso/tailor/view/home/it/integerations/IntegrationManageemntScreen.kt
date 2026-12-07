@@ -86,6 +86,7 @@ import com.cuso.tailor.view.composable.FormLabel
 import com.cuso.tailor.view.composable.FormTextField
 import com.cuso.tailor.view.composable.SearchFilterBar
 import com.cuso.tailor.view.composable.StatusBadge
+import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.MarketingViewModel
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -174,7 +175,10 @@ fun IntegrationManagementScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0,0,0,0),
-        containerColor = Color.Transparent
+        containerColor = Color.Transparent,
+        topBar = {
+            TitleBar(title = "Integration Management", onClose = onClose)
+        }
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
@@ -191,20 +195,20 @@ fun IntegrationManagementScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(tokens.cardPadding)) {
-                        Text(
-                            text = "Integration Management",
-                            fontSize = tokens.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = title_color
-                        )
-                        Spacer(Modifier.height(gap / 2))
-                        Text(
-                            text = "Manage connected services and integrations from one place.",
-                            fontSize = tokens.caption,
-                            color = headerGrey
-                        )
-
-                        Spacer(Modifier.height(gap + gap / 2))
+//                        Text(
+//                            text = "Integration Management",
+//                            fontSize = tokens.bodyLarge,
+//                            fontWeight = FontWeight.Medium,
+//                            color = title_color
+//                        )
+//                        Spacer(Modifier.height(gap / 2))
+//                        Text(
+//                            text = "Manage connected services and integrations from one place.",
+//                            fontSize = tokens.caption,
+//                            color = headerGrey
+//                        )
+//
+//                        Spacer(Modifier.height(gap + gap / 2))
 
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),

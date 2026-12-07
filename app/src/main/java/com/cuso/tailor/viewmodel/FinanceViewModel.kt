@@ -236,7 +236,57 @@ sealed class DeletePurchaseReturnState {
     data class Error(val message: String) : DeletePurchaseReturnState()
 }
 
+// ─────────────────────────────────────────────────────────────
+// Payload & Response Data Classes for /api/sales/customers/create
+// ─────────────────────────────────────────────────────────────
 
+data class QuickBillingAddress(
+    val flatNo: String? = null,
+    val street: String? = null,
+    val city: String? = null,
+    val countryName: String = "India",
+    val countryCode: String = "IN",
+    val subdivisionName: String? = null,
+    val subdivisionCode: String? = null,
+    val pincode: String? = null
+)
+
+data class QuickCreateCustomerPayload(
+    val customerType: String,
+    val fullName: String,
+    val mobileNumber: String,
+    val email: String? = null,
+    val gender: String? = null,
+    val billingAddress: QuickBillingAddress,
+    val sameAsBillingAddress: Boolean = true
+)
+
+data class QuickCreatedCustomerDto(
+    val _id: String = "",
+    val fullName: String = "",
+    val mobileNumber: String = "",
+    val email: String? = null,
+    val customerType: String = "",
+    val gender: String? = null,
+    val billingAddress: QuickBillingAddress? = null
+)
+
+data class QuickCreateCustomerResponse(
+    val success: Boolean,
+    val message: String? = null,
+    val data: QuickCreatedCustomerDto? = null
+)
+
+// ─────────────────────────────────────────────────────────────
+// ViewModel
+// ─────────────────────────────────────────────────────────────
+
+sealed class QuickAddState {
+    object Idle : QuickAddState()
+    object Loading : QuickAddState()
+    data class Success(val customer: QuickCreatedCustomerDto) : QuickAddState()
+    data class Error(val message: String) : QuickAddState()
+}
 @HiltViewModel
 class FinanceViewModel @Inject constructor(
     private val financeRepository: FinanceRepository,
@@ -379,6 +429,42 @@ class FinanceViewModel @Inject constructor(
     private val _importStatementState = MutableStateFlow<ImportBankStatementState>(ImportBankStatementState.Idle)
     val importStatementState: StateFlow<ImportBankStatementState> = _importStatementState.asStateFlow()
 
+    // ─────────────────────────────────────────────────────────────
+    // ── QUICK ADD CUSTOMER (SALES / FINANCE) ──
+    // ─────────────────────────────────────────────────────────────
+    private val _quickAddCustomerState = MutableStateFlow<QuickAddState>(QuickAddState.Idle)
+    val quickAddCustomerState: StateFlow<QuickAddState> = _quickAddCustomerState.asStateFlow()
+
+    fun quickCreateCustomer(payload: QuickCreateCustomerPayload) {
+        launchBusy {
+            _quickAddCustomerState.value = QuickAddState.Loading
+
+            val result = repo.request<QuickCreateCustomerResponse> {
+                post("/api/sales/customers/create", payload)
+            }
+
+            result.fold(
+                onSuccess = { response ->
+                    if (response.success && response.data != null) {
+                        _quickAddCustomerState.value = QuickAddState.Success(response.data)
+                    } else {
+                        _quickAddCustomerState.value = QuickAddState.Error(
+                            response.message?.ifBlank { "Failed to create customer" } ?: "Failed to create customer"
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _quickAddCustomerState.value = QuickAddState.Error(
+                        extractErrorMessage(error, "Network error occurred")
+                    )
+                }
+            )
+        }
+    }
+
+    fun resetQuickAddState() {
+        _quickAddCustomerState.value = QuickAddState.Idle
+    }
     init {
         loadBranches()
         fetchAllDashboardData()

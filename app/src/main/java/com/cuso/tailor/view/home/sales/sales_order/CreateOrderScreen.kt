@@ -26,6 +26,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -43,12 +44,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -70,6 +76,7 @@ import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.composable.SheetValue
 import com.cuso.tailor.viewmodel.*
 import com.google.gson.Gson
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -439,6 +446,8 @@ fun CreateOrderScreen(
         )
     }
     var billingNotes by rememberSaveable { mutableStateOf("") }
+    var quickSheetState by remember { mutableStateOf(SheetValue.Hidden) }
+    var selectedCustomerLabel by rememberSaveable { mutableStateOf(fullName) }
 
     var isPrefilled by rememberSaveable { mutableStateOf(savedDraft != null) }
     var existingImageUrls by remember { mutableStateOf(initialData?.existingImageUrls ?: emptyList()) }
@@ -893,10 +902,8 @@ fun CreateOrderScreen(
                             val customerMap = remember(customerDropdownList) {
                                 customerDropdownList.associateBy { "${it.fullName.orEmpty()} (${it.mobileNumber ?: "No phone"})" }
                             }
-
-                            // Quick Add Customer Sheet and Form State Variables
-                            var showQuickAddCustomerSheet by remember { mutableStateOf(false) }
-                            var quickSheetState by remember { mutableStateOf(SheetValue.Collapsed) }
+                            var isQuickAddSheetOpen by remember { mutableStateOf(false) }
+                            var quickSheetState by remember { mutableStateOf(SheetValue.Hidden) }
 
                             var quickCustomerType by remember { mutableStateOf("Individual") }
                             var quickGender by remember { mutableStateOf("Male") }
@@ -912,6 +919,8 @@ fun CreateOrderScreen(
 
                             var quickCustomerTypeExpanded by remember { mutableStateOf(false) }
                             var quickGenderExpanded by remember { mutableStateOf(false) }
+                            var quickCountryExpanded by remember { mutableStateOf(false) }
+                            var quickStateExpanded by remember { mutableStateOf(false) }
 
                             FormDropdown(
                                 label = "Customer Search & Select",
@@ -932,11 +941,99 @@ fun CreateOrderScreen(
                                     }
                                 },
                                 isRequired = true,
-                                onAddCustomerClick = {
-                                    // Trigger the bottom sheet visibility flag
-                                    showQuickAddCustomerSheet = true
+                                actionContent = {
+                                    Row(
+                                        modifier = Modifier
+                                            .clickable(
+                                                indication = null,
+                                                interactionSource = remember { MutableInteractionSource() }
+                                            ) {
+                                                isQuickAddSheetOpen = true
+                                            }
+                                            .padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Add,
+                                            contentDescription = null,
+                                            tint = Primary,
+                                            modifier = Modifier.size(tokens.iconSize * 0.8f)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "Add Customer",
+                                            color = Primary,
+                                            fontSize = tokens.caption,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
                                 }
                             )
+
+                            if (isQuickAddSheetOpen) {
+                                val quickVm: FinanceViewModel = hiltViewModel()
+                                val quickState by quickVm.quickAddCustomerState.collectAsStateWithLifecycle()
+
+                                LaunchedEffect(quickState) {
+                                    when (val st = quickState) {
+                                        is QuickAddState.Success -> {
+                                            val c = st.customer
+                                            customerId = c._id
+                                            fullName = c.fullName
+                                            phone = c.mobileNumber
+                                            emailAddress = c.email.orEmpty()
+                                            customerType = c.customerType
+                                            gender = c.gender.orEmpty()
+
+                                            val addr = c.billingAddress
+                                            if (addr != null) {
+                                                address = listOfNotNull(addr.flatNo, addr.street, addr.city, addr.subdivisionName, addr.pincode)
+                                                    .filter { it.isNotBlank() }
+                                                    .joinToString(", ")
+                                            }
+
+                                            selectedCustomerLabel = "${c.fullName} (${c.mobileNumber})"
+                                            DynamicIslandManager.showSuccess("Customer created successfully")
+                                            quickVm.resetQuickAddState()
+                                            isQuickAddSheetOpen = false
+                                        }
+                                        is QuickAddState.Error -> {
+                                            DynamicIslandManager.showError(st.message)
+                                            quickVm.resetQuickAddState()
+                                        }
+                                        else -> {}
+                                    }
+                                }
+
+                                QuickAddCustomerSheet(
+                                    onDismiss = { isQuickAddSheetOpen = false },
+                                    isCreating = quickState is QuickAddState.Loading,
+                                    onSave = { type, genderVal, nameVal, mobileVal, emailVal, flatVal, streetVal, cityVal, stateVal, pincodeVal ->
+
+                                        // Constructing exact payload structure from screenshot
+                                        val payload = QuickCreateCustomerPayload(
+                                            customerType = type,
+                                            fullName = nameVal.trim(),
+                                            mobileNumber = mobileVal.trim(),
+                                            email = emailVal.trim().takeIf { it.isNotBlank() },
+                                            gender = genderVal,
+                                            billingAddress = QuickBillingAddress(
+                                                flatNo = flatVal.trim().takeIf { it.isNotBlank() },
+                                                street = streetVal.trim().takeIf { it.isNotBlank() },
+                                                city = cityVal.trim().takeIf { it.isNotBlank() },
+                                                countryName = "India",
+                                                countryCode = "IN",
+                                                subdivisionName = stateVal.trim().takeIf { it.isNotBlank() } ?: "Andaman and Nicobar Islands",
+                                                subdivisionCode = "AN",
+                                                pincode = pincodeVal.trim().takeIf { it.isNotBlank() }
+                                            ),
+                                            sameAsBillingAddress = true
+                                        )
+
+                                        quickVm.quickCreateCustomer(payload)
+                                    }
+                                )
+                            }
                             Spacer(Modifier.height(14.dp))
 
                             FormLabel("Customer Name", isRequired = true)
@@ -4415,4 +4512,274 @@ private fun QuickPriceBox(
             Text(value, fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = tint)
         }
     }
+}
+private data class QuickCustomer(
+    val customerType: String,
+    val gender: String,
+    val fullName: String,
+    val mobile: String,
+    val email: String,
+    val address: String
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuickAddCustomerSheet(
+    onDismiss: () -> Unit,
+    isCreating: Boolean,
+    onSave: (String, String, String, String, String, String, String, String, String, String) -> Unit
+) {
+    val tokens = LocalAppTokens.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+
+    var type by rememberSaveable { mutableStateOf("Individual") }
+    var gender by rememberSaveable { mutableStateOf("Male") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var mobile by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var flat by rememberSaveable { mutableStateOf("") }
+    var street by rememberSaveable { mutableStateOf("") }
+    var country by rememberSaveable { mutableStateOf("India") }
+    var state by rememberSaveable { mutableStateOf("") }
+    var city by rememberSaveable { mutableStateOf("") }
+    var pincode by rememberSaveable { mutableStateOf("") }
+    var error by rememberSaveable { mutableStateOf("") }
+
+    var typeOpen by remember { mutableStateOf(false) }
+    var genderOpen by remember { mutableStateOf(false) }
+    var countryOpen by remember { mutableStateOf(false) }
+    var stateOpen by remember { mutableStateOf(false) }
+
+    val close: () -> Unit = {
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    }
+
+    val blockSheetScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset = available
+
+            override suspend fun onPostFling(
+                consumed: Velocity,
+                available: Velocity
+            ): Velocity = available
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = whiteBg,
+        shape = RoundedCornerShape(
+            topStart = tokens.cardCornerRadius,
+            topEnd = tokens.cardCornerRadius
+        ),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = sectionBorder) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.92f)
+                .imePadding()
+        ) {
+            // Header (fixed)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = tokens.screenPadding, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Quick Add Customer",
+                        fontSize = tokens.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        "Create and link a new customer profile",
+                        fontSize = tokens.caption,
+                        color = TextSecondary
+                    )
+                }
+                IconButton(onClick = close) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = iconMuted,
+                        modifier = Modifier.size(tokens.iconSize)
+                    )
+                }
+            }
+            HorizontalDivider(color = sectionBorder)
+
+            // Form (scroll)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(Primary_background)
+                    .nestedScroll(blockSheetScroll)
+                    .verticalScroll(rememberScrollState())
+                    .padding(tokens.screenPadding),
+            ) {
+                QuickSectionTitle("PROFILE CLASSIFICATION")
+                Spacer(Modifier.padding(top = tokens.screenPadding))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        FormDropdown(
+                            label = "Customer Type",
+                            value = type,
+                            expanded = typeOpen,
+                            onExpandChange = { typeOpen = it },
+                            options = listOf("Individual", "Corporate"),
+                            onOptionSelected = { type = it },
+                            isRequired = true
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        FormDropdown(
+                            label = "Gender",
+                            value = gender,
+                            expanded = genderOpen,
+                            onExpandChange = { genderOpen = it },
+                            options = listOf("Male", "Female", "Other"),
+                            onOptionSelected = { gender = it }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.padding(top = tokens.screenPadding))
+                QuickSectionTitle("PRIMARY INFORMATION")
+                Spacer(Modifier.padding(top = tokens.screenPadding))
+
+                FormLabel("Full Name", isRequired = true)
+                FormTextField(
+                    value = name,
+                    onValueChange = { name = it; error = "" },
+                    placeholder = "e.g. Rajesh Mehta"
+                )
+                FormLabel("Mobile Number", isRequired = true)
+                PhoneInputField(
+                    phoneValue = mobile,
+                    onPhoneChange = { mobile = it; error = "" },
+                    onCountryChange = { country ->
+                        // Optional: you can capture selected country code here if needed
+                    }
+                )
+                FormLabel("Email Address (Optional)")
+                FormTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    placeholder = "rajesh.mehta@gmail.com",
+                    keyboardType = KeyboardType.Email
+                )
+
+                Spacer(Modifier.padding(top = tokens.screenPadding))
+                QuickSectionTitle("REGISTERED BILLING ADDRESS")
+                Spacer(Modifier.padding(top = tokens.screenPadding))
+
+                FormLabel("Flat / Door / Building No.")
+                FormTextField(
+                    value = flat,
+                    onValueChange = { flat = it },
+                    placeholder = "e.g. Suite 402, Trade Center"
+                )
+                FormLabel("Street / Area / Landmark")
+                FormTextField(
+                    value = street,
+                    onValueChange = { street = it },
+                    placeholder = "e.g. Industrial Area Phase 2"
+                )
+
+                CountryAndStatePicker(
+                    selectedCountry = country,
+                    selectedState = state,
+                    onCountryChange = { country = it },
+                    onStateChange = { state = it }
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        FormLabel("City")
+                        FormTextField(
+                            value = city,
+                            onValueChange = { city = it },
+                            placeholder = "e.g. Chennai"
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        FormLabel("Pincode")
+                        FormTextField(
+                            value = pincode,
+                            onValueChange = { pincode = it },
+                            placeholder = "e.g. 600001",
+                            keyboardType = KeyboardType.Number
+                        )
+                    }
+                }
+            }
+
+            // Footer (fixed)
+            HorizontalDivider(color = sectionBorder)
+            if (error.isNotEmpty()) {
+                Text(
+                    error,
+                    color = redText,
+                    fontSize = tokens.caption,
+                    modifier = Modifier.padding(horizontal = tokens.screenPadding, vertical = 4.dp)
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = tokens.screenPadding, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = close,
+                    modifier = Modifier.weight(1f).height(tokens.buttonHeight),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Text("Cancel", color = TextPrimary, fontSize = tokens.bodySmall)
+                }
+                Button(
+                    onClick = {
+                        if (name.isBlank() || mobile.isBlank()) {
+                            error = "Please fill Name & Mobile"
+                        } else {
+                            onSave(type, gender, name, mobile, email, flat, street, city, state, pincode)
+                        }
+                    },
+                    enabled = !isCreating,
+                    modifier = Modifier.weight(1.5f).height(tokens.buttonHeight),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Primary)
+                ) {
+                    if (isCreating) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = whiteBg, strokeWidth = 2.dp)
+                    } else {
+                        Text("Save Customer", color = whiteBg, fontSize = tokens.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickSectionTitle(text: String) {
+    Text(
+        text = text,
+        fontSize = LocalAppTokens.current.caption,
+        fontWeight = FontWeight.Medium,
+        color = title_color
+    )
 }

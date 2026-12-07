@@ -1,5 +1,6 @@
 package com.cuso.tailor.view.composable
 
+import android.annotation.SuppressLint
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
@@ -14,7 +15,6 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -71,6 +71,7 @@ fun Modifier.blurScrim(radius: Dp): Modifier = this.then(
     } else Modifier
 )
 
+@SuppressLint("ConfigurationScreenWidthHeight")
 @Composable
 fun SmoothBottomSheet(
     state: SheetValue,
@@ -96,8 +97,12 @@ fun SmoothBottomSheet(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().background(Color.Transparent)) {
-        val containerHeightPx = with(density) { maxHeight.toPx() }
+    // Fix: Use LocalConfiguration to get screen height safely without crashing inside vertical scroll parents
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val screenHeightDp = configuration.screenHeightDp.dp
+
+    Box(modifier = modifier.fillMaxSize().background(Color.Transparent)) {
+        val containerHeightPx = with(density) { screenHeightDp.toPx() }
         val peekHeightPx = collapsedFraction?.let { containerHeightPx * it }
             ?: with(density) { peekHeight.toPx() }
         val topInsetPx = expandedFraction?.let { containerHeightPx * (1f - it) }
@@ -137,7 +142,7 @@ fun SmoothBottomSheet(
             )
         }
 
-        if (state == SheetValue.Hidden && offsetY.value >= hiddenY) return@BoxWithConstraints
+        if (state == SheetValue.Hidden && offsetY.value >= hiddenY) return@Box
 
         val cornerFraction = (offsetY.value / collapsedY).coerceIn(0f, 1f)
         val cornerRadius = collapsedCornerRadius * cornerFraction
@@ -224,7 +229,7 @@ fun SmoothBottomSheet(
                         }
                     )
             ) {
-                // Centered Dashed Drag Handle (Fades out when fully expanded)
+                // Centered Dashed Drag Handle
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -243,7 +248,7 @@ fun SmoothBottomSheet(
                     }
                 }
 
-                // Header Row (Title, Subtitle / Custom Content + Close Icon)
+                // Header Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

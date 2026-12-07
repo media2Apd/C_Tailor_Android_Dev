@@ -35,7 +35,6 @@ object DatabaseModule {
 
         val dbName = "cusotailor_db"
 
-        // Existing unencrypted DB irundha crash aagama irukka clean pannum
         val dbFile = context.getDatabasePath(dbName)
         if (dbFile.exists() && isUnencryptedSqlite(dbFile)) {
             dbFile.delete()

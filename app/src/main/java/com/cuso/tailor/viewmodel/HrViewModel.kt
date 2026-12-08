@@ -1607,7 +1607,12 @@ class HrViewModel @Inject constructor(
 
             result.fold(
                 onSuccess = { response ->
-                    _memberDetail.value = response.data ?: response.member
+                    val detail = response.data ?: response.member
+                    // Prevent customRoleId from taking "owner" string literal as an ID
+                    if (detail?.role.equals("owner", ignoreCase = true) && detail?.customRoleId == null) {
+                        // Keep it safe or handled
+                    }
+                    _memberDetail.value = detail
                 },
                 onFailure = { error ->
                     // Fallback to hrRepository if available

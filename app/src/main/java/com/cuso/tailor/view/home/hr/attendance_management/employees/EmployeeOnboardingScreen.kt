@@ -74,6 +74,7 @@ import kotlinx.coroutines.delay
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
 import java.util.regex.Pattern
 
@@ -336,40 +337,47 @@ fun EmployeeOnboardingScreen(
         designationViewModel.loadDesignations()
     }
 
-    // Load existing member if editing
-    LaunchedEffect(memberIdToLoad) {
+    // Load existing member ONLY if editing mode is active
+    LaunchedEffect(memberIdToLoad, isEditMode) {
         if (isEditMode && !memberIdToLoad.isNullOrBlank()) {
             hrViewModel.fetchMemberDetail(memberIdToLoad)
+        } else {
+            hrViewModel.clearMemberDetail()
         }
     }
 
-    // Hydrate form state from fetched member details
-    LaunchedEffect(memberDetail) {
+    // Hydrate form state ONLY in Edit Mode
+    // Hydrate form state ONLY in Edit Mode matching all API response fields
+    LaunchedEffect(memberDetail, isEditMode) {
+        if (!isEditMode) return@LaunchedEffect
         val m = memberDetail ?: return@LaunchedEffect
 
         firstName = m.firstName.orEmpty()
         lastName = m.lastName.orEmpty()
-        personalMail = m.personalMail ?: m.email.orEmpty()
+        personalMail = m.personalMail ?: m.email ?: m.userId?.email.orEmpty()
         workMobile = m.workMobile ?: m.userId?.mobile.orEmpty()
         personalMobile = m.personalMobile.orEmpty()
         dob = formatDateForDisplay(m.dob)
-        gender = m.gender?.replaceFirstChar { it.uppercase() }.orEmpty()
+        gender = m.gender?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }.orEmpty()
 
-        m.permanentAddress?.let { addr ->
-            countryCode = addr.countryCode.orEmpty()
-            countryName = addr.countryName.orEmpty()
-            subdivisionCode = addr.subdivisionCode.orEmpty()
-            subdivisionName = addr.subdivisionName.orEmpty()
-            city = addr.city.orEmpty()
-            flatNo = addr.flatNo.orEmpty()
-            areaZone = addr.areaZone.orEmpty()
-            pincode = addr.pincode.orEmpty()
-            streetAddress = addr.street.orEmpty()
+        // 1. Permanent Address prefill
+        val pAddr = m.permanentAddress
+        if (pAddr != null) {
+            countryCode = pAddr.countryCode.orEmpty()
+            countryName = pAddr.countryName.orEmpty()
+            subdivisionCode = pAddr.subdivisionCode.orEmpty()
+            subdivisionName = pAddr.subdivisionName.orEmpty()
+            city = pAddr.city.orEmpty()
+            flatNo = pAddr.flatNo.orEmpty()
+            areaZone = pAddr.areaZone.orEmpty()
+            pincode = pAddr.pincode.orEmpty()
+            streetAddress = pAddr.street.orEmpty()
         }
 
+        // 2. Temporary Address prefill
         hasTemporaryAddress = m.hasTemporaryAddress
-        if (!m.hasTemporaryAddress && m.temporaryAddress != null) {
-            val tAddr = m.temporaryAddress
+        val tAddr = m.temporaryAddress
+        if (tAddr != null) {
             tempCountryCode = tAddr.countryCode.orEmpty()
             tempCountryName = tAddr.countryName.orEmpty()
             tempSubdivisionCode = tAddr.subdivisionCode.orEmpty()
@@ -384,7 +392,7 @@ fun EmployeeOnboardingScreen(
         aadhaarNo = m.aadhaarNo.orEmpty()
         panNo = m.panNo.orEmpty()
         passportNo = m.passportNo.orEmpty()
-        martialStatus = m.martialStatus?.replaceFirstChar { it.uppercase() }.orEmpty()
+        martialStatus = m.martialStatus?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }.orEmpty()
         bloodGroup = m.bloodGroup.orEmpty()
         emergencyContactName = m.emergencyContactName.orEmpty()
         emergencyContactMobile = m.emergencyContactMobile.orEmpty()
@@ -392,8 +400,9 @@ fun EmployeeOnboardingScreen(
         uanNo = m.uanNo.orEmpty()
         esicNumber = m.esicNumber.orEmpty()
         pfAccountNo = m.pfAccountNo.orEmpty()
-        payFrequency = m.payFrequency?.replaceFirstChar { it.uppercase() }.orEmpty()
+        payFrequency = m.payFrequency?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }.orEmpty()
 
+        // Bank Details mapping
         accountHolderName = m.accountHolderName.orEmpty()
         accountNumber = m.accountNumber.orEmpty()
         ifscCode = m.ifscCode.orEmpty()
@@ -406,7 +415,7 @@ fun EmployeeOnboardingScreen(
                 NomineeEntry(
                     id = nom._id ?: UUID.randomUUID().toString(),
                     name = nom.name.orEmpty(),
-                    relationship = nom.relationship?.replaceFirstChar { it.uppercase() }.orEmpty(),
+                    relationship = nom.relationship?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }.orEmpty(),
                     sharePercent = nom.share?.toString().orEmpty()
                 )
             )
@@ -445,24 +454,51 @@ fun EmployeeOnboardingScreen(
         }
 
         employeeCode = m.memberId ?: m.employeeCode.orEmpty()
-        doj = formatDateForDisplay(m.doj)
+        doj = formatDateForDisplay(m.doj ?: m.joinedAt)
+
+        // Department, Designation, Branch references
         departmentId = m.departmentId?._id.orEmpty()
         designationId = m.designationId?._id.orEmpty()
         branchId = m.branchId?._id.orEmpty()
+
+        // Allowed branches for regional scope
+        allowedBranches.clear()
+        m.allowedBranches?.let { allowedBranches.addAll(it) }
 
         shiftId = m.shiftId.orEmpty()
         reportingTo = m.reportingTo.orEmpty()
         secondaryReportingTo = m.secondaryReportingTo.orEmpty()
         workingDistrict = m.workingDistrict.orEmpty()
-        employmentType = m.employmentType?.lowercase() ?: ""
+        employmentType = m.employmentType?.lowercase().orEmpty()
 
-        val roleId = m.customRoleId?._id ?: m.role.orEmpty()
-        customRoleId = roleId
-        if (roleId.isNotBlank()) {
-            hrViewModel.fetchRoleById(roleId)
+        // Match customRoleId or find from roles list by ID/Name
+        val matchedRoleId = m.customRoleId?._id
+            ?: roles.find { it._id == m.role || it.name.equals(m.role, ignoreCase = true) }?._id
+            ?: m.role.orEmpty()
+
+        customRoleId = matchedRoleId
+        if (customRoleId.isNotBlank()) {
+            hrViewModel.fetchRoleById(customRoleId)
         }
 
         existingProfilePictureUrl = m.profilePicture
+    }
+
+    // Secondary effect to ensure role matches as soon as roles list finishes loading
+    LaunchedEffect(roles, memberDetail) {
+        if (!isEditMode) return@LaunchedEffect
+        val m = memberDetail ?: return@LaunchedEffect
+        if (customRoleId.isBlank() && !m.role.isNullOrBlank()) {
+            val matched = roles.find {
+                it._id == m.customRoleId?._id ||
+                        it.name.equals(m.role, ignoreCase = true) ||
+                        it._id == m.role
+            }
+            if (matched != null) {
+                customRoleId = matched._id
+                hrViewModel.fetchRoleById(matched._id)
+            }
+        }
     }
 
     // Success & Error feedback
@@ -1888,6 +1924,8 @@ fun EmployeeOnboardingScreen(
                                 Text(
                                     text = "Please select a role first to configure branch access",
                                     fontSize = tokens.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = mutedText
                                 )
                             }

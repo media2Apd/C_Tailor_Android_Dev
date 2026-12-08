@@ -21,7 +21,8 @@ import com.cuso.tailor.model.inventory.TriggerConditionPayload
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.DynamicIslandManager
 import com.cuso.tailor.view.composable.*
-import com.cuso.tailor.view.home.sales.lead.MiniSwitch
+import com.cuso.tailor.view.composable.MiniSwitch
+
 import com.cuso.tailor.viewmodel.InventoryViewModel
 
 @Composable

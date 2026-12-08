@@ -85,6 +85,8 @@ import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.Authenticate
 import com.cuso.tailor.viewmodel.PermissionViewModel
 import com.cuso.tailor.R
+import com.cuso.tailor.view.composable.PhoneInputField
+
 private data class ProfileMenuItem(
     val icon: Int,
     val iconBg: Color,
@@ -498,17 +500,27 @@ fun EditProfileScreen(
 
             Column {
                 FormLabel(text = "Phone Number")
-                FormTextField(
-                    value = phoneNumber,
-                    onValueChange = { input ->
+//                FormTextField(
+//                    value = phoneNumber,
+//                    onValueChange = { input ->
+//                        phoneNumber = input.filter { it.isDigit() }.take(15)
+//                    },
+//                    keyboardType = KeyboardType.Phone,
+//                    placeholder = "Enter phone number",
+//                    enabled = !isUpdatingProfile,
+//                    borderColor = sectionBorder,
+//                    textColor = TextPrimary,
+//                    placeholderColor = TextSecondary
+//                )
+                PhoneInputField(
+                    phoneValue = phoneNumber,
+                    onPhoneChange = {input ->
                         phoneNumber = input.filter { it.isDigit() }.take(15)
                     },
-                    keyboardType = KeyboardType.Phone,
-                    placeholder = "Enter phone number",
                     enabled = !isUpdatingProfile,
-                    borderColor = sectionBorder,
-                    textColor = TextPrimary,
-                    placeholderColor = TextSecondary
+                    onCountryChange = { country ->
+                        // Optional: Handle country code changes if needed
+                    }
                 )
             }
         }
@@ -834,13 +846,13 @@ fun ProfileSecurityScreen(
                                             modifier = Modifier
                                                 .size(tokens.fieldHeight * 0.9f)
                                                 .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
-                                                .background(if (is2faEnabled) greenBg else orangeBg),
+                                                .background(if (is2faEnabled) greenBg else redBg),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Outlined.Smartphone,
+                                                painter = painterResource(R.drawable.ic_mobile),
                                                 contentDescription = null,
-                                                tint = if (is2faEnabled) greentext else orangeText,
+                                                tint = if (is2faEnabled) greentext else redText,
                                                 modifier = Modifier.size(tokens.iconSize)
                                             )
                                         }

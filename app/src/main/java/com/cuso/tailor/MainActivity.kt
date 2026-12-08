@@ -5,7 +5,8 @@
     "AssignedValueIsNeverRead",
     "unused_variable",
     "unused_parameter",
-    "UnusedMaterial3ScaffoldPaddingParameter"
+    "UnusedMaterial3ScaffoldPaddingParameter",
+    "deprecation"
 )
 
 package com.cuso.tailor
@@ -85,6 +86,7 @@ import com.cuso.tailor.utils.LocalCurrencySymbol
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContracts
 import com.cuso.tailor.view.composable.ForceUpdateBlockScreen
+import com.google.android.play.core.appupdate.AppUpdateInfo
 import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.appupdate.AppUpdateOptions
@@ -114,34 +116,37 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var appUpdateManager: AppUpdateManager
 
-    // User update cancel panna block screen kaatta
+    // True while a new update is available
     private var isForceUpdateBlocked by mutableStateOf(false)
 
+    // Receives the result of the Play update popup
     private val updateResultLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        if (result.resultCode != RESULT_OK) {
-            isForceUpdateBlocked = true
-        } else {
-            isForceUpdateBlocked = false
-        }
+        // Keep the app blocked if the user cancels or the update fails
+        isForceUpdateBlocked = result.resultCode != RESULT_OK
     }
 
-    private fun checkForForceUpdate(fallbackToPlayStore: Boolean = false) {
+    private fun checkForForceUpdate(
+        fallbackToPlayStore: Boolean = false,
+        showPopup: Boolean = true
+    ) {
         appUpdateManager.appUpdateInfo
             .addOnSuccessListener { appUpdateInfo ->
-                val isUpdateAvailable =
-                    appUpdateInfo.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE
+                val availability = appUpdateInfo.updateAvailability()
+                val isUpdateAvailable = availability == UpdateAvailability.UPDATE_AVAILABLE
                 val isImmediateAllowed =
                     appUpdateInfo.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)
 
-                if (isUpdateAvailable && isImmediateAllowed) {
+                // Block when an update exists, unblock when there is none
+                if (isUpdateAvailable) {
+                    isForceUpdateBlocked = true
+                } else if (availability == UpdateAvailability.UPDATE_NOT_AVAILABLE) {
                     isForceUpdateBlocked = false
-                    appUpdateManager.startUpdateFlowForResult(
-                        appUpdateInfo,
-                        updateResultLauncher,
-                        AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build()
-                    )
+                }
+
+                if (isUpdateAvailable && isImmediateAllowed && showPopup) {
+                    startImmediateUpdate(appUpdateInfo)
                 } else if (fallbackToPlayStore) {
                     openPlayStoreForUpdate()
                 }
@@ -153,22 +158,27 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+    // Continues an immediate update that was interrupted
     private fun resumeImmediateUpdateIfInProgress() {
         appUpdateManager.appUpdateInfo.addOnSuccessListener { appUpdateInfo ->
             if (appUpdateInfo.updateAvailability() ==
                 UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
             ) {
-                appUpdateManager.startUpdateFlowForResult(
-                    appUpdateInfo,
-                    updateResultLauncher,
-                    AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build()
-                )
+                isForceUpdateBlocked = true
+                startImmediateUpdate(appUpdateInfo)
             }
         }
     }
 
+    private fun startImmediateUpdate(appUpdateInfo: AppUpdateInfo) {
+        appUpdateManager.startUpdateFlowForResult(
+            appUpdateInfo,
+            updateResultLauncher,
+            AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build()
+        )
+    }
+
     private fun openPlayStoreForUpdate() {
-        val packageName = packageName
         try {
             startActivity(
                 Intent(Intent.ACTION_VIEW, "market://details?id=$packageName".toUri())
@@ -195,9 +205,8 @@ class MainActivity : ComponentActivity() {
         isDeveloperModeOn = checkDeveloperMode()
         if (!isDeveloperModeOn && ::appUpdateManager.isInitialized) {
             resumeImmediateUpdateIfInProgress()
-            if (isForceUpdateBlocked) {
-                checkForForceUpdate()
-            }
+            // Refresh the block state without reopening the popup
+            checkForForceUpdate(showPopup = false)
         }
     }
 
@@ -223,11 +232,7 @@ class MainActivity : ComponentActivity() {
         FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
             if (task.isSuccessful) {
                 val token = task.result
-                android.util.Log.e("FCM_TOKEN_CHECK", "==================================================")
-                android.util.Log.e("FCM_TOKEN_CHECK", "DEVICE FCM TOKEN: $token")
-                android.util.Log.e("FCM_TOKEN_CHECK", "==================================================")
             } else {
-                android.util.Log.e("FCM_TOKEN_CHECK", "Failed to get token: ${task.exception?.message}")
             }
         }
 
@@ -264,12 +269,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (isDeveloperModeOn) {
-                // Developer mode ON: block screen mattum, API edhuvum hit aagadhu
+                // Developer mode has first priority
                 CusoTailorTheme {
                     DeveloperModeBlockScreen()
                 }
             } else if (isForceUpdateBlocked) {
-                // Force Update cancel panna block screen mattum kaattum
+                // New update available: show only the update block screen
                 CusoTailorTheme {
                     ForceUpdateBlockScreen(
                         onUpdateClick = {
@@ -280,98 +285,98 @@ class MainActivity : ComponentActivity() {
             } else {
                 // Render UI once authentication check is complete (OS splash covers null state)
                 isLoggedInState?.let { isLoggedIn ->
-                val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
-                val tokens = getAdaptiveTokens(windowSizeClass.widthSizeClass)
-                val isAppBusy by AppLoadingManager.busyState.collectAsState()
+                    val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
+                    val tokens = getAdaptiveTokens(windowSizeClass.widthSizeClass)
+                    val isAppBusy by AppLoadingManager.busyState.collectAsState()
 
-                        var globalSuccessMessage by remember { mutableStateOf<String?>(null) }
-                        var globalErrorMessage by remember { mutableStateOf<String?>(null) }
+                    var globalSuccessMessage by remember { mutableStateOf<String?>(null) }
+                    var globalErrorMessage by remember { mutableStateOf<String?>(null) }
 
-                        LaunchedEffect(Unit) {
-                            DynamicIslandManager.successMessage.collect { message ->
-                                globalErrorMessage = null
-                                globalSuccessMessage = message
-                            }
+                    LaunchedEffect(Unit) {
+                        DynamicIslandManager.successMessage.collect { message ->
+                            globalErrorMessage = null
+                            globalSuccessMessage = message
                         }
+                    }
 
-                        LaunchedEffect(Unit) {
-                            DynamicIslandManager.errorMessage.collect { message ->
-                                globalSuccessMessage = null
-                                globalErrorMessage = message
-                            }
+                    LaunchedEffect(Unit) {
+                        DynamicIslandManager.errorMessage.collect { message ->
+                            globalSuccessMessage = null
+                            globalErrorMessage = message
                         }
-                val activeCurrencySymbol by CurrencyHelper.symbolFlow.collectAsState()
+                    }
+                    val activeCurrencySymbol by CurrencyHelper.symbolFlow.collectAsState()
 
-                CompositionLocalProvider(
-                    LocalAppTokens provides tokens,
-                    LocalIsAppBusy provides isAppBusy,
-                    LocalCurrencySymbol provides activeCurrencySymbol
-                ) {
-                    CusoTailorTheme {
-                        NoRippleProvider {
-                            val focusManager = LocalFocusManager.current
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .pointerInput(Unit) {
-                                        detectTapGestures(onTap = {
-                                            focusManager.clearFocus()
-                                        })
-                                    }
-                            ) {
+                    CompositionLocalProvider(
+                        LocalAppTokens provides tokens,
+                        LocalIsAppBusy provides isAppBusy,
+                        LocalCurrencySymbol provides activeCurrencySymbol
+                    ) {
+                        CusoTailorTheme {
+                            NoRippleProvider {
+                                val focusManager = LocalFocusManager.current
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .pointerInput(Unit) {
+                                            detectTapGestures(onTap = {
+                                                focusManager.clearFocus()
+                                            })
+                                        }
+                                ) {
 
-                                Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
-                                    AppNav(
-                                        activity = this@MainActivity,
-                                        startLoggedIn = isLoggedIn,
-                                        widthSizeClass = windowSizeClass.widthSizeClass
-                                    )
-                                }
-
-                                // Global Overlay Window: floats above any Dialog or Screen without dimming background
-                                if (globalSuccessMessage != null || globalErrorMessage != null) {
-                                    Dialog(
-                                        onDismissRequest = {
-                                            globalSuccessMessage = null
-                                            globalErrorMessage = null
-                                        },
-                                        properties = DialogProperties(
-                                            usePlatformDefaultWidth = false,
-                                            dismissOnBackPress = false,
-                                            dismissOnClickOutside = false,
-                                            decorFitsSystemWindows = false
+                                    Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
+                                        AppNav(
+                                            activity = this@MainActivity,
+                                            startLoggedIn = isLoggedIn,
+                                            widthSizeClass = windowSizeClass.widthSizeClass
                                         )
-                                    ) {
-                                        // Allow touches and focus to pass through to underlying screens and dialogs
-                                        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-                                        SideEffect {
-                                            dialogWindow?.let { window ->
-                                                window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                                                window.setDimAmount(0f)
-                                                window.addFlags(
-                                                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                                                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                                                            WindowManager.LayoutParams.FLAG_SECURE
+                                    }
+
+                                    // Global Overlay Window: floats above any Dialog or Screen without dimming background
+                                    if (globalSuccessMessage != null || globalErrorMessage != null) {
+                                        Dialog(
+                                            onDismissRequest = {
+                                                globalSuccessMessage = null
+                                                globalErrorMessage = null
+                                            },
+                                            properties = DialogProperties(
+                                                usePlatformDefaultWidth = false,
+                                                dismissOnBackPress = false,
+                                                dismissOnClickOutside = false,
+                                                decorFitsSystemWindows = false
+                                            )
+                                        ) {
+                                            // Allow touches and focus to pass through to underlying screens and dialogs
+                                            val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+                                            SideEffect {
+                                                dialogWindow?.let { window ->
+                                                    window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                                                    window.setDimAmount(0f)
+                                                    window.addFlags(
+                                                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                                                                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                                                                WindowManager.LayoutParams.FLAG_SECURE
+                                                    )
+                                                }
+                                            }
+                                            Box(modifier = Modifier.fillMaxSize()) {
+                                                DynamicIslandSuccess(
+                                                    message = globalSuccessMessage,
+                                                    onDismiss = { globalSuccessMessage = null }
+                                                )
+
+                                                DynamicIslandError(
+                                                    message = globalErrorMessage,
+                                                    onDismiss = { globalErrorMessage = null }
                                                 )
                                             }
-                                        }
-                                        Box(modifier = Modifier.fillMaxSize()) {
-                                            DynamicIslandSuccess(
-                                                message = globalSuccessMessage,
-                                                onDismiss = { globalSuccessMessage = null }
-                                            )
-
-                                            DynamicIslandError(
-                                                message = globalErrorMessage,
-                                                onDismiss = { globalErrorMessage = null }
-                                            )
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                }
                 }
             }
         }

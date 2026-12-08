@@ -30,7 +30,8 @@ import com.cuso.tailor.view.composable.FormTextField
 import com.cuso.tailor.view.composable.StepNavigationFab
 import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.view.composable.TrailingFabAction
-import com.cuso.tailor.view.home.sales.lead.MiniSwitch
+import com.cuso.tailor.view.composable.MiniSwitch
+
 import com.cuso.tailor.viewmodel.InventoryViewModel
 import com.cuso.tailor.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay

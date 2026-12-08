@@ -36,24 +36,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextSecondary
-import com.cuso.tailor.ui.theme.grey_border
 import com.cuso.tailor.ui.theme.primary_light
+import com.cuso.tailor.ui.theme.sectionBorder
 import com.cuso.tailor.ui.theme.whiteBg
 
-// ─────────────────────────────────────────────────────────────
-// Reusable Settings Tabs Component
-// ─────────────────────────────────────────────────────────────
-
-/**
- * Data class for tab items.
- * icon -> use this if you have a Material ImageVector
- * iconPainter -> use this if you have a drawable resource (vector drawable xml etc.)
- * Both are optional; pass whichever one you have. If both are null, no icon is shown.
- */
 data class TabItem(
     val label: String,
     val icon: ImageVector? = null,
@@ -61,58 +50,51 @@ data class TabItem(
     val badge: String? = null
 )
 
-/**
- * Reusable tabs component with a fixed height.
- *
- * Behavior:
- * - Few tabs: every tab gets an equal share of the full width.
- * - Many tabs: tabs keep their natural width and the row scrolls horizontally.
- * - The selected tab is scrolled into view automatically.
- */
 @Composable
 fun SettingsTabs(
     tabs: List<TabItem>,
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = 40.dp,
+    height: Dp? = null,
     containerColor: Color = whiteBg,
     selectedBackgroundColor: Color = primary_light,
     selectedTextColor: Color = Primary,
     unselectedTextColor: Color = TextSecondary,
     selectedIconColor: Color = Primary,
     unselectedIconColor: Color = TextSecondary,
-    borderColor: Color = grey_border,
-    cornerRadius: Dp = 12.dp,
-    selectedCornerRadius: Dp = 10.dp
+    borderColor: Color = sectionBorder,
+    cornerRadius: Dp? = null,
+    selectedCornerRadius: Dp? = null
 ) {
     if (tabs.isEmpty()) return
+    val tokens = LocalAppTokens.current
 
-    // Inner spacing of the container and the gap between tabs
-    val containerPadding = 4.dp
-    val tabSpacing = 4.dp
+    val effectiveHeight = height ?: tokens.buttonHeight
+    val effectiveCornerRadius = cornerRadius ?: (tokens.cardCornerRadius * 0.45f)
+    val effectiveSelectedCornerRadius = selectedCornerRadius ?: (tokens.cardCornerRadius * 0.35f)
 
-    val containerShape = RoundedCornerShape(cornerRadius)
-    val tabShape = RoundedCornerShape(selectedCornerRadius)
+    val containerPadding = tokens.extraPadding * 0.3f
+    val tabSpacing = tokens.extraPadding * 0.3f
+
+    val containerShape = RoundedCornerShape(effectiveCornerRadius)
+    val tabShape = RoundedCornerShape(effectiveSelectedCornerRadius)
 
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
 
-    // Left offset and width (in px) of every tab inside the scrollable row
     val tabBounds = remember { mutableStateMapOf<Int, Pair<Int, Int>>() }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .height(effectiveHeight)
             .clip(containerShape)
             .background(containerColor, containerShape)
     ) {
-        // Width each tab needs so that a small number of tabs fills the full width
         val equalTabWidth = (maxWidth - containerPadding * 2 - tabSpacing * (tabs.size - 1)) / tabs.size
         val viewportPx = with(density) { maxWidth.roundToPx() }
 
-        // Keep the selected tab visible (centered when possible)
         val selectedBounds = tabBounds[selectedIndex]
         LaunchedEffect(selectedIndex, selectedBounds, viewportPx) {
             selectedBounds?.let { (left, width) ->
@@ -135,7 +117,6 @@ fun SettingsTabs(
                 Row(
                     modifier = Modifier
                         .fillMaxHeight()
-                        // Equal share when few tabs, grows with content when many tabs
                         .widthIn(min = equalTabWidth)
                         .onGloballyPositioned { coordinates ->
                             tabBounds[index] = coordinates.positionInParent().x.toInt() to coordinates.size.width
@@ -143,56 +124,55 @@ fun SettingsTabs(
                         .clip(tabShape)
                         .background(if (isSelected) selectedBackgroundColor else Color.Transparent, tabShape)
                         .clickable { onTabSelected(index) }
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = tokens.cardPadding * 0.5f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    // Icon (ImageVector) takes priority, otherwise fall back to the drawable resource
                     when {
                         tab.icon != null -> {
                             Icon(
                                 imageVector = tab.icon,
                                 contentDescription = tab.label,
                                 tint = tint,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(tokens.iconSize)
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(tokens.extraPadding * 0.4f))
                         }
                         tab.iconPainter != null -> {
                             Icon(
                                 painter = painterResource(id = tab.iconPainter),
                                 contentDescription = tab.label,
                                 tint = tint,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(tokens.iconSize)
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(tokens.extraPadding * 0.4f))
                         }
                     }
 
                     Text(
                         text = tab.label,
-                        fontSize = 14.sp,
+                        fontSize = tokens.bodySmall,
                         maxLines = 1,
                         softWrap = false,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                         color = if (isSelected) selectedTextColor else unselectedTextColor
                     )
 
                     if (tab.badge != null) {
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(tokens.extraPadding * 0.3f))
                         Box(
                             modifier = Modifier
                                 .background(
                                     if (isSelected) selectedTextColor else unselectedTextColor,
                                     CircleShape
                                 )
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .padding(horizontal = tokens.extraPadding * 0.45f, vertical = tokens.extraPadding * 0.15f)
                         ) {
                             Text(
                                 text = tab.badge,
-                                fontSize = 10.sp,
+                                fontSize = tokens.label,
                                 color = whiteBg,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Medium
                             )
                         }
                     }

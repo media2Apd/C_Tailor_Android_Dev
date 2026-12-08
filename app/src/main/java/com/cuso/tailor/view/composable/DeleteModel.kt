@@ -36,12 +36,28 @@ fun DeleteModel(
     val tokens = LocalAppTokens.current
     var isConfirmed by remember { mutableStateOf(false) }
 
+    // Dialog sizing driven by adaptive tokens:
+    // - Phone: 90% of the screen width (same as before)
+    // - Tablet: narrow card with a max width so it doesn't stretch across the screen
+    val dialogMaxWidth = if (tokens.isTablet) 420.dp else 360.dp
+    val dialogWidthFraction = if (tokens.isTablet) 0.5f else 0.9f
+
+    // Spacing and sizes derived from tokens so they scale per device
+    val horizontalPadding = tokens.cardPadding + 4.dp
+    val verticalPadding = tokens.cardPadding + 8.dp
+    val iconCircleSize = tokens.imageDp + 20.dp
+    val warningIconSize = tokens.iconSize + 16.dp
+    val closeButtonSize = tokens.iconSize + 18.dp
+    val closeIconSize = tokens.iconSize + 6.dp
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(0.9f),
+            modifier = Modifier
+                .fillMaxWidth(dialogWidthFraction)
+                .widthIn(max = dialogMaxWidth), // Limits the width on tablets
             shape = RoundedCornerShape(28.dp),
             color = Color.White,
             tonalElevation = 0.dp,
@@ -51,13 +67,13 @@ fun DeleteModel(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                        .padding(horizontal = horizontalPadding, vertical = verticalPadding),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     // Warning icon inside light red circle
                     Box(
                         modifier = Modifier
-                            .size(80.dp)
+                            .size(iconCircleSize)
                             .background(redText.copy(alpha = 0.1f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
@@ -65,7 +81,7 @@ fun DeleteModel(
                             painter = painterResource(R.drawable.ic_amber),
                             contentDescription = null,
                             tint = redText,
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(warningIconSize)
                         )
                     }
 
@@ -174,13 +190,13 @@ fun DeleteModel(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 12.dp, end = 12.dp)
-                        .size(36.dp)
+                        .size(closeButtonSize)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Close",
                         tint = Color(0xFF111827),
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(closeIconSize)
                     )
                 }
             }

@@ -556,9 +556,11 @@ data class MemberDetail(
     val organizationId: MemberOrganizationRef? = null,
     val role: String? = null,
     val branchId: MemberBranchRef? = null,
+    val allowedBranches: List<String>? = emptyList(),
     val workingBranchId: String? = null,
     val departmentId: MemberDepartmentRef? = null,
     val designationId: MemberDesignationRef? = null,
+    @JsonAdapter(StringOrObjectIdDeserializer::class)
     val shiftId: String? = null,
     val firstName: String? = null,
     val lastName: String? = null,

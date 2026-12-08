@@ -40,7 +40,8 @@ import com.cuso.tailor.adaptive_screen.AppDesignTokens
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.view.composable.*
-import com.cuso.tailor.view.home.sales.lead.MiniSwitch
+import com.cuso.tailor.view.composable.MiniSwitch
+
 import java.util.Locale
 import java.util.UUID
 import androidx.core.graphics.toColorInt

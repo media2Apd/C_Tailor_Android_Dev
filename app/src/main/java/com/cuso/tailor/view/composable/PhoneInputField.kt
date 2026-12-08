@@ -9,13 +9,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -28,41 +31,42 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.cuso.tailor.model.sales.countries
+import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.sales.Country
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.filled.Refresh
+import com.cuso.tailor.model.sales.countries
+import com.cuso.tailor.ui.theme.TextLog
 import com.cuso.tailor.ui.theme.blackTitle
-import com.cuso.tailor.ui.theme.grey_border
+import com.cuso.tailor.ui.theme.disabledbox
+import com.cuso.tailor.ui.theme.iconMuted
+import com.cuso.tailor.ui.theme.light_grey
+import com.cuso.tailor.ui.theme.mutedText
 import com.cuso.tailor.ui.theme.redText
+import com.cuso.tailor.ui.theme.sectionBorder
 import com.cuso.tailor.ui.theme.whiteBg
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 
-//  library instance, no hardcoded data
+// Library instance, no hardcoded data
 private val phoneUtil: PhoneNumberUtil = PhoneNumberUtil.getInstance()
 
-//  returns max national number digit length for a given ISO country code
+// Returns max national number digit length for a given ISO country code
 fun maxDigitsFor(iso: String): Int {
     return try {
         val example = phoneUtil.getExampleNumber(iso.uppercase())
         example?.nationalNumber?.toString()?.length ?: 15
     } catch (_: Exception) {
-        15   // safe fallback for unsupported ISO codes
+        15 // Safe fallback for unsupported ISO codes
     }
 }
 
-
-
-//  inserts "-" after the 5th digit visually, underlying value stays plain digits
+// Inserts "-" after the 5th digit visually, underlying value stays plain digits
 class PhoneNumberVisualTransformation : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val digits = text.text
@@ -92,12 +96,13 @@ fun PhoneInputField(
     onPhoneChange: (String) -> Unit,
     onCountryChange: (Country) -> Unit,
     enabled: Boolean = true,
-    isLoading: Boolean = false ,
+    isLoading: Boolean = false,
     onRetry: () -> Unit = {},
-    showRetryButton: Boolean = false,   //  controls whether reload icon shows at all
+    showRetryButton: Boolean = false,
     isError: Boolean = false,
     errorMessage: String? = null
 ) {
+    val tokens = LocalAppTokens.current
     var expanded by remember { mutableStateOf(false) }
     var selectedCountry by remember {
         mutableStateOf(
@@ -105,28 +110,27 @@ fun PhoneInputField(
         )
     }
 
-    // per-country max digit limit, derived from libphonenumber (no hardcoding)
+    // Per-country max digit limit, derived from libphonenumber
     val maxDigits = maxDigitsFor(selectedCountry.iso)
 
     Column {
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
+                .height(tokens.fieldHeight)
                 .border(
                     1.dp,
-                    if (isError) redText else grey_border,   // red border on error
-                    RoundedCornerShape(8.dp)
+                    if (isError) redText else sectionBorder,
+                    RoundedCornerShape(tokens.cardCornerRadius * 0.45f)
                 )
                 .background(
-                    if (enabled) whiteBg else Color(0xFFF2F2F2),
-                    RoundedCornerShape(8.dp)
+                    if (enabled) whiteBg else light_grey,
+                    RoundedCornerShape(tokens.cardCornerRadius * 0.45f)
                 )
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = tokens.cardPadding * 0.5f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // ── Country picker ── (unchanged)
+            // Country picker
             Box {
                 Row(
                     modifier = Modifier
@@ -134,26 +138,31 @@ fun PhoneInputField(
                             if (enabled) Modifier.clickable { expanded = true }
                             else Modifier
                         )
-                        .padding(end = 8.dp),
+                        .padding(end = tokens.extraPadding * 0.5f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = selectedCountry.flag, fontSize = 16.sp)
+                    Text(
+                        text = selectedCountry.flag,
+                        fontSize = tokens.bodyLarge
+                    )
                     Icon(
-                        Icons.Default.ArrowDropDown,
+                        imageVector = Icons.Default.ArrowDropDown,
                         contentDescription = null,
-                        tint = Color.Gray
+                        tint = if (enabled) iconMuted else disabledbox,
+                        modifier = Modifier.size(tokens.iconSize)
                     )
                     Box(
                         modifier = Modifier
                             .width(1.dp)
-                            .height(18.dp)
-                            .background(Color(0xFFD1D5DB))
+                            .height(tokens.fieldHeight * 0.45f)
+                            .background(disabledbox)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(tokens.extraPadding * 0.5f))
                     Text(
                         text = selectedCountry.code,
-                        color = if (enabled) Color(0xFF374151) else Color(0xFF9CA3AF),
-                        fontSize = 14.sp
+                        color = if (enabled) TextLog else mutedText,
+                        fontSize = tokens.bodySmall,
+                        fontWeight = FontWeight.Normal
                     )
                 }
 
@@ -161,23 +170,23 @@ fun PhoneInputField(
                     expanded = expanded && enabled,
                     onDismissRequest = { expanded = false },
                     modifier = Modifier
-                        .height(400.dp)
+                        .heightIn(max = tokens.fieldHeight * 8f)
                         .background(whiteBg)
                 ) {
                     countries.forEach { country ->
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    "${country.flag} ${country.name} (${country.code})",
+                                    text = "${country.flag} ${country.name} (${country.code})",
                                     color = blackTitle,
-                                    fontSize = 14.sp
+                                    fontSize = tokens.bodySmall,
+                                    fontWeight = FontWeight.Normal
                                 )
                             },
                             onClick = {
                                 selectedCountry = country
                                 onCountryChange(country)
                                 expanded = false
-                                //   NEW — trim number if it exceeds new country's max digit length
                                 val newMax = maxDigitsFor(country.iso)
                                 if (phoneValue.length > newMax) {
                                     onPhoneChange(phoneValue.take(newMax))
@@ -188,32 +197,36 @@ fun PhoneInputField(
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(tokens.extraPadding * 0.5f))
 
-            // ── Phone number input ──
+            // Phone number input
             BasicTextField(
                 value = phoneValue,
                 onValueChange = { input ->
                     val digitsOnly = input.filter { it.isDigit() }
-                    if (digitsOnly.length <= maxDigits) onPhoneChange(digitsOnly)   //   CHANGED — country-specific cap
+                    if (digitsOnly.length <= maxDigits) {
+                        onPhoneChange(digitsOnly)
+                    }
                 },
                 modifier = Modifier.weight(1f),
                 enabled = enabled,
                 singleLine = true,
                 textStyle = LocalTextStyle.current.copy(
-                    color = if (enabled) Color(0xFF374151) else Color(0xFF9CA3AF),
-                    fontSize = 14.sp
+                    color = if (enabled) TextLog else mutedText,
+                    fontSize = tokens.bodySmall,
+                    fontWeight = FontWeight.Normal
                 ),
-                cursorBrush = SolidColor(Color(0xFF374151)),
+                cursorBrush = SolidColor(TextLog),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                visualTransformation = PhoneNumberVisualTransformation(),   //   NEW — shows "-" after 5 digits
+                visualTransformation = PhoneNumberVisualTransformation(),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (phoneValue.isEmpty()) {
                             Text(
-                                "Enter phone number",
-                                color = Color(0xFF9CA3AF),
-                                fontSize = 14.sp
+                                text = "Enter phone number",
+                                color = mutedText,
+                                fontSize = tokens.bodyMedium,
+                                fontWeight = FontWeight.Normal
                             )
                         }
                         inner()
@@ -221,28 +234,34 @@ fun PhoneInputField(
                 }
             )
 
-            // ── Loading indicator (inside the box, trailing end) ──
-
+            // Loading indicator & Retry Action
             if (isLoading) {
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(tokens.extraPadding * 0.5f))
                 CirculerProgressIndicatorSmall()
-            } else if (showRetryButton) {          //   CHANGED — only render reload icon when explicitly enabled
-                Spacer(modifier = Modifier.width(8.dp))
+            } else if (showRetryButton) {
+                Spacer(modifier = Modifier.width(tokens.extraPadding * 0.5f))
                 Icon(
-                    Icons.Default.Refresh, null,
-                    modifier = Modifier.size(20.dp).clickable { onRetry() },
-                    tint = Color.Gray
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Retry",
+                    modifier = Modifier
+                        .size(tokens.iconSize)
+                        .clickable { onRetry() },
+                    tint = iconMuted
                 )
             }
         }
 
-        //   NEW — inline error message below the field
+        // Inline error message
         if (isError && !errorMessage.isNullOrBlank()) {
             Text(
                 text = errorMessage,
                 color = redText,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                fontSize = tokens.label,
+                fontWeight = FontWeight.Normal,
+                modifier = Modifier.padding(
+                    top = tokens.extraPadding * 0.25f,
+                    start = tokens.extraPadding * 0.25f
+                )
             )
         }
     }

@@ -5,73 +5,128 @@
 )
 package com.cuso.tailor.view.composable
 
-import androidx.compose.foundation.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.*
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.cuso.tailor.R
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
-import com.cuso.tailor.ui.theme.*
+import com.cuso.tailor.ui.theme.Primary
+import com.cuso.tailor.ui.theme.PrimaryBorder
+import com.cuso.tailor.ui.theme.TextLog
+import com.cuso.tailor.ui.theme.disabledbox
+import com.cuso.tailor.ui.theme.grey_border
+import com.cuso.tailor.ui.theme.headerGrey
+import com.cuso.tailor.ui.theme.iconMuted
+import com.cuso.tailor.ui.theme.light_grey
+import com.cuso.tailor.ui.theme.mutedText
+import com.cuso.tailor.ui.theme.primary_light
+import com.cuso.tailor.ui.theme.redText
+import com.cuso.tailor.ui.theme.sectionBorder
+import com.cuso.tailor.ui.theme.title_color
+import com.cuso.tailor.ui.theme.whiteBg
 import com.cuso.tailor.utils.AppLoadingManager
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Calendar
+import java.util.Locale
 
 // ─────────────────────────────────────────────────────────────
-// PALETTE (shared by the date picker, the date range picker and the time picker)
+// PALETTE
 // ─────────────────────────────────────────────────────────────
 
-// Holds every color used by the picker dialogs.
-// The values below are the exact colors from the light / dark design.
 data class DatePickerPalette(
-    val surface: Color,       // Dialog background
-    val text: Color,          // Primary text (dates, hour/minute digits)
-    val subtext: Color,       // Weekday letters, "SELECT DATE" label, unselected PM/AM
-    val accent: Color,        // Selected day, selector, OK button
-    val onAccent: Color,      // Text on top of accent
-    val accentSoft: Color,    // Tint behind selected hour box / selected AM-PM / range band
-    val onAccentSoft: Color,  // Text on top of accentSoft
-    val link: Color,          // Cancel text, today ring, pencil icon
-    val icon: Color,          // Chevrons, keyboard icon
-    val divider: Color,       // Thin divider line
-    val outline: Color,       // Borders (text field, AM/PM outline)
-    val fieldFill: Color      // Unselected minute box, clock dial face
+    val surface: Color,
+    val text: Color,
+    val subtext: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val accentSoft: Color,
+    val onAccentSoft: Color,
+    val link: Color,
+    val icon: Color,
+    val divider: Color,
+    val outline: Color,
+    val fieldFill: Color
 )
 
-// Same palette for the time picker
 typealias TimePickerPalette = DatePickerPalette
 
 private val LightPickerPalette = DatePickerPalette(
-    surface = Color(0xFFFFFFFF),
-    text = Color(0xFF1F2430),
-    subtext = Color(0xFF6B7280),
-    accent = Color(0xFF4F46E5),
-    onAccent = Color(0xFFFFFFFF),
-    accentSoft = Color(0xFFE0E7FF),
-    onAccentSoft = Color(0xFF3730A3),
-    link = Color(0xFF4F46E5),
-    icon = Color(0xFF374151),
-    divider = Color(0xFFE5E7EB),
-    outline = Color(0xFFD1D5DB),
-    fieldFill = Color(0xFFF3F4F6)
+    surface = whiteBg,
+    text = title_color,
+    subtext = headerGrey,
+    accent = Primary,
+    onAccent = whiteBg,
+    accentSoft = primary_light,
+    onAccentSoft = Primary,
+    link = Primary,
+    icon = TextLog,
+    divider = sectionBorder,
+    outline = sectionBorder,
+    fieldFill = light_grey
 )
 
 private val DarkPickerPalette = DatePickerPalette(
@@ -89,8 +144,6 @@ private val DarkPickerPalette = DatePickerPalette(
     fieldFill = Color(0xFF2A2D3A)
 )
 
-// Picks light or dark based on the app's current MaterialTheme surface,
-// so it follows the app theme (not just the system setting).
 @Composable
 private fun rememberDatePickerPalette(): DatePickerPalette {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -122,9 +175,6 @@ fun DatePickerField(
     val tokens = LocalAppTokens.current
     var showPicker by remember { mutableStateOf(false) }
 
-    // Combine the caller's enabled flag with the global "app busy" state,
-    // so this field automatically disables whenever any API call
-    // (create, update, etc.) is in flight app-wide.
     val isAppBusy by AppLoadingManager.busyState.collectAsState()
     val effectiveEnabled = enabled && !isAppBusy
 
@@ -135,7 +185,7 @@ fun DatePickerField(
             .fillMaxWidth()
             .alpha(if (effectiveEnabled) 1f else 0.6f)
             .then(
-                if (isError) Modifier.border(1.dp, redText, RoundedCornerShape(8.dp))
+                if (isError) Modifier.border(1.dp, redText, RoundedCornerShape(tokens.cardCornerRadius * 0.45f))
                 else Modifier
             )
     ) {
@@ -146,7 +196,6 @@ fun DatePickerField(
         )
 
         if (!effectiveEnabled) {
-            // Invisible overlay that blocks clicks when the field is disabled
             Box(modifier = Modifier.matchParentSize().clickable(enabled = false) {})
         }
     }
@@ -174,7 +223,6 @@ private fun CustomDatePickerDialog(
     val tokens = LocalAppTokens.current
     val today = remember { Calendar.getInstance() }
 
-    // If the field already has a valid date (DD-MM-YYYY), open on that date.
     val initial = remember(initialDate) {
         validateAndParseDate(initialDate.filter { it.isDigit() })
     }
@@ -191,12 +239,8 @@ private fun CustomDatePickerDialog(
 
     var isManualEntry by remember { mutableStateOf(false) }
     var manualDigits by remember { mutableStateOf(initialDate.filter { it.isDigit() }) }
-
-    // --- Error State ---
     var manualError by remember { mutableStateOf<String?>(null) }
 
-    // Moves the calendar by one month and keeps the selected day valid
-    // (e.g. 31 Jan -> Feb becomes 28/29 Feb instead of an invalid date).
     fun shiftMonth(delta: Int) {
         var m = displayMonth + delta
         var y = displayYear
@@ -224,53 +268,54 @@ private fun CustomDatePickerDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.width(342.dp),
-            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier
+                .padding(tokens.screenPadding)
+                .widthIn(max = tokens.imageDp * 5.5f)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = palette.surface
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-
-                // Header: small label + big selected date + edit/calendar toggle
+            Column(modifier = Modifier.padding(tokens.cardPadding)) {
                 Text(
                     text = if (isManualEntry) "ENTER DATE" else "SELECT DATE",
                     color = palette.subtext,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp
+                    fontSize = tokens.label,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = tokens.label * 0.12f
                 )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp),
+                        .padding(top = tokens.extraPadding * 0.4f),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = if (isManualEntry) "Type a date" else headerText,
                         color = palette.text,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = tokens.bodyLarge,
+                        fontWeight = FontWeight.Medium
                     )
                     IconButton(
                         onClick = {
                             isManualEntry = !isManualEntry
-                            manualError = null // Clear any error when switching modes
+                            manualError = null
                         },
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(tokens.fieldHeight)
                             .background(palette.accentSoft, CircleShape)
                     ) {
                         Icon(
                             imageVector = if (isManualEntry) Icons.Default.CalendarMonth else Icons.Default.Edit,
                             contentDescription = if (isManualEntry) "Switch to calendar" else "Switch to text input",
                             tint = palette.link,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(tokens.iconSize)
                         )
                     }
                 }
 
                 HorizontalDivider(
-                    modifier = Modifier.padding(top = 14.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(vertical = tokens.extraPadding * 0.8f),
                     color = palette.divider
                 )
 
@@ -282,15 +327,15 @@ private fun CustomDatePickerDialog(
                                 val filtered = input.filter { it.isDigit() }
                                 if (filtered.length <= 8) {
                                     manualDigits = filtered
-                                    manualError = null // Clear error while typing
+                                    manualError = null
                                 }
                             },
-                            placeholder = { Text("DD-MM-YYYY", color = palette.subtext) },
+                            placeholder = { Text("DD-MM-YYYY", color = palette.subtext, fontSize = tokens.bodyMedium) },
                             singleLine = true,
-                            isError = manualError != null, // Border turns red when validation fails
+                            isError = manualError != null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             visualTransformation = DateTransformation(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = palette.accent,
                                 unfocusedBorderColor = palette.outline,
@@ -302,20 +347,19 @@ private fun CustomDatePickerDialog(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        // Show error message below the field, or the format hint if no error
                         if (manualError != null) {
                             Text(
                                 text = manualError!!,
                                 color = redText,
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                                fontSize = tokens.label,
+                                modifier = Modifier.padding(top = tokens.extraPadding * 0.25f, start = tokens.extraPadding * 0.25f)
                             )
                         } else {
                             Text(
-                                "Format: DD-MM-YYYY",
+                                text = "Format: DD-MM-YYYY",
                                 fontSize = tokens.label,
                                 color = palette.subtext,
-                                modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                                modifier = Modifier.padding(top = tokens.extraPadding * 0.25f, start = tokens.extraPadding * 0.25f)
                             )
                         }
                     }
@@ -332,18 +376,18 @@ private fun CustomDatePickerDialog(
                     )
                 }
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(tokens.extraPadding))
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) {
                         Text(
-                            "Cancel",
+                            text = "Cancel",
                             color = palette.link,
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.Medium
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(tokens.extraPadding * 0.5f))
                     Button(
                         onClick = {
                             if (isManualEntry) {
@@ -354,7 +398,7 @@ private fun CustomDatePickerDialog(
                                     if (result != null) {
                                         onConfirm(result.first, result.second, result.third)
                                     } else {
-                                        manualError = "Invalid date entered" // Example: 32-13-2024
+                                        manualError = "Invalid date entered"
                                     }
                                 }
                             } else {
@@ -366,14 +410,14 @@ private fun CustomDatePickerDialog(
                             contentColor = palette.onAccent
                         ),
                         shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 28.dp),
-                        modifier = Modifier.height(44.dp)
+                        contentPadding = PaddingValues(horizontal = tokens.cardPadding),
+                        modifier = Modifier.height(tokens.buttonHeight)
                     ) {
                         Text(
-                            "OK",
+                            text = "OK",
                             color = palette.onAccent,
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.Bold
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
@@ -382,9 +426,6 @@ private fun CustomDatePickerDialog(
     }
 }
 
-/**
- * Strict validation: returns null if the entered date is invalid.
- */
 private fun validateAndParseDate(digits: String): Triple<Int, Int, Int>? {
     if (digits.length != 8) return null
     return try {
@@ -392,26 +433,21 @@ private fun validateAndParseDate(digits: String): Triple<Int, Int, Int>? {
         val m = digits.substring(2, 4).toInt()
         val y = digits.substring(4, 8).toInt()
 
-        // Strict check: disallow rollover dates (e.g. 32 Jan -> Feb 1)
         val cal = Calendar.getInstance()
         cal.isLenient = false
         cal.set(Calendar.YEAR, y)
         cal.set(Calendar.MONTH, m - 1)
         cal.set(Calendar.DAY_OF_MONTH, d)
+        cal.time
 
-        cal.time // Triggers an exception if the date is invalid
-
-        if (y !in 1900..2100) return null // Reasonable year range
+        if (y !in 1900..2100) return null
 
         Triple(d, m, y)
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         null
     }
 }
 
-/**
- * Visual transformation that inserts dashes as the user types digits (DD-MM-YYYY).
- */
 class DateTransformation : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val trimmed = if (text.text.length >= 8) text.text.substring(0, 8) else text.text
@@ -440,38 +476,39 @@ class DateTransformation : VisualTransformation {
     }
 }
 
-// The clickable field shown on the form (before the picker dialog opens).
-// Uses the app's static colors (not the picker palette), unchanged from before.
 @Composable
 fun FormDateField(
     value: String,
     onClick: () -> Unit,
     palette: DatePickerPalette = rememberDatePickerPalette()
 ) {
+    val tokens = LocalAppTokens.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(40.dp)
-            .background(whiteBg, RoundedCornerShape(8.dp))
-            .border(1.dp, grey_border, RoundedCornerShape(8.dp))
+            .height(tokens.fieldHeight)
+            .background(whiteBg, RoundedCornerShape(tokens.cardCornerRadius * 0.45f))
+            .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.45f))
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() }
             ) { onClick() }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = tokens.cardPadding * 0.5f),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
             text = value.ifEmpty { "dd-mm-yyyy" },
-            fontSize = 14.sp,
-            color = if (value.isEmpty()) Color(0xFF9CA3AF) else Color(0xFF374151),
+            fontSize = tokens.bodySmall,
+            fontWeight = FontWeight.Normal,
+            color = if (value.isEmpty()) mutedText else TextLog,
             modifier = Modifier.weight(1f)
         )
         Icon(
             painter = painterResource(R.drawable.ic_calendar_2),
             contentDescription = null,
-            modifier = Modifier.size(18.dp)
+            tint = iconMuted,
+            modifier = Modifier.size(tokens.iconSize)
         )
     }
 }
@@ -487,40 +524,39 @@ private fun DatePickerCalendarGrid(
     onPrevMonth: () -> Unit,
     onNextMonth: () -> Unit
 ) {
-    // Month title + prev/next chevrons
+    val tokens = LocalAppTokens.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            "${MonthNames[displayMonth]} $displayYear",
+            text = "${MonthNames[displayMonth]} $displayYear",
             color = palette.text,
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp
+            fontWeight = FontWeight.Medium,
+            fontSize = tokens.bodyMedium
         )
         Row {
-            IconButton(onClick = onPrevMonth, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month", tint = palette.icon)
+            IconButton(onClick = onPrevMonth, modifier = Modifier.size(tokens.fieldHeight)) {
+                Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month", tint = palette.icon, modifier = Modifier.size(tokens.iconSize))
             }
-            IconButton(onClick = onNextMonth, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Default.ChevronRight, contentDescription = "Next month", tint = palette.icon)
+            IconButton(onClick = onNextMonth, modifier = Modifier.size(tokens.fieldHeight)) {
+                Icon(Icons.Default.ChevronRight, contentDescription = "Next month", tint = palette.icon, modifier = Modifier.size(tokens.iconSize))
             }
         }
     }
 
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(tokens.extraPadding * 0.3f))
 
-    // Weekday labels
     Row(modifier = Modifier.fillMaxWidth()) {
         listOf("S", "M", "T", "W", "T", "F", "S").forEach { d ->
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(32.dp),
+                    .height(tokens.fieldHeight * 0.75f),
                 contentAlignment = Alignment.Center
             ) {
-                Text(d, color = palette.subtext, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(d, color = palette.subtext, fontSize = tokens.caption, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -532,7 +568,6 @@ private fun DatePickerCalendarGrid(
     val firstDay = calendar.get(Calendar.DAY_OF_WEEK) - 1
     val maxDays = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
 
-    // Build the full grid: leading blanks for offset, then all days of the month
     val days = buildList<Int?> {
         repeat(firstDay) { add(null) }
         for (i in 1..maxDays) add(i)
@@ -561,8 +596,8 @@ private fun DatePickerCalendarGrid(
                     if (day != null) {
                         Text(
                             text = day.toString(),
-                            fontSize = 14.sp,
-                            fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = tokens.bodySmall,
+                            fontWeight = if (isSelected || isToday) FontWeight.Medium else FontWeight.Normal,
                             color = when {
                                 isSelected -> palette.onAccent
                                 isToday -> palette.link
@@ -578,23 +613,19 @@ private fun DatePickerCalendarGrid(
 }
 
 // ─────────────────────────────────────────────────────────────
-// DATE RANGE PICKER (start date + end date)
+// DATE RANGE PICKER
 // ─────────────────────────────────────────────────────────────
 
-// A date is stored as one comparable Int: yyyymmdd (the month is 1-based).
 private fun dateKey(day: Int, month: Int, year: Int): Int = year * 10000 + month * 100 + day
 
-// Converts a date key into the DD-MM-YYYY string used across the app
 private fun keyToString(key: Int): String =
     String.format(Locale.US, "%02d-%02d-%04d", key % 100, (key / 100) % 100, key / 10000)
 
-// Converts a DD-MM-YYYY string into a date key, or null when the text is not a valid date
 private fun stringToKey(value: String): Int? {
     val parsed = validateAndParseDate(value.filter { it.isDigit() }) ?: return null
     return dateKey(parsed.first, parsed.second, parsed.third)
 }
 
-// Short label such as "Nov 2" used in the dialog header summary
 private fun keyToShortLabel(key: Int): String {
     val c = Calendar.getInstance().apply {
         clear()
@@ -603,8 +634,6 @@ private fun keyToShortLabel(key: Int): String {
     return SimpleDateFormat("MMM d", Locale.getDefault()).format(c.time)
 }
 
-// The clickable filter field shown on the screen.
-// Shows "start to end" and opens the range dialog on click.
 @Composable
 fun DateRangePickerField(
     startDate: String,
@@ -617,14 +646,11 @@ fun DateRangePickerField(
     val tokens = LocalAppTokens.current
     var showPicker by remember { mutableStateOf(false) }
 
-    // Combine the caller's enabled flag with the global "app busy" state
     val isAppBusy by AppLoadingManager.busyState.collectAsState()
     val effectiveEnabled = enabled && !isAppBusy
 
     val palette = rememberDatePickerPalette()
-    val shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
-    val placeholderColor = Color(0xFF9CA3AF)
-    val valueColor = Color(0xFF374151)
+    val shape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f)
 
     Row(
         modifier = modifier
@@ -632,33 +658,37 @@ fun DateRangePickerField(
             .height(tokens.fieldHeight)
             .alpha(if (effectiveEnabled) 1f else 0.6f)
             .background(whiteBg, shape)
-            .border(tokens.extraPadding / 10, if (isError) redText else grey_border, shape)
+            .border(1.dp, if (isError) redText else sectionBorder, shape)
             .clickable(enabled = effectiveEnabled) { showPicker = true }
-            .padding(horizontal = tokens.cardPadding * 0.6f),
+            .padding(horizontal = tokens.cardPadding * 0.5f),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = startDate.ifEmpty { "dd-mm-yyyy" },
             fontSize = tokens.bodySmall,
-            color = if (startDate.isEmpty()) placeholderColor else valueColor,
+            fontWeight = FontWeight.Normal,
+            color = if (startDate.isEmpty()) mutedText else TextLog,
             maxLines = 1
         )
         Text(
             text = "  to  ",
             fontSize = tokens.bodySmall,
-            color = placeholderColor,
+            fontWeight = FontWeight.Normal,
+            color = mutedText,
             maxLines = 1
         )
         Text(
             text = endDate.ifEmpty { "dd-mm-yyyy" },
             fontSize = tokens.bodySmall,
-            color = if (endDate.isEmpty()) placeholderColor else valueColor,
+            fontWeight = FontWeight.Normal,
+            color = if (endDate.isEmpty()) mutedText else TextLog,
             maxLines = 1,
             modifier = Modifier.weight(1f)
         )
         Icon(
             painter = painterResource(R.drawable.ic_calendar_2),
             contentDescription = "Select date range",
+            tint = iconMuted,
             modifier = Modifier.size(tokens.iconSize)
         )
     }
@@ -700,8 +730,6 @@ private fun CustomDateRangePickerDialog(
 
     var startKey by remember { mutableStateOf(firstStart) }
     var endKey by remember { mutableStateOf(firstEnd) }
-
-    // true -> the next day tap sets the end date, false -> it sets the start date
     var editingEnd by remember { mutableStateOf(firstStart != null && firstEnd == null) }
 
     var displayMonth by remember {
@@ -711,7 +739,6 @@ private fun CustomDateRangePickerDialog(
         mutableIntStateOf(firstStart?.let { it / 10000 } ?: today.get(Calendar.YEAR))
     }
 
-    // Moves the calendar by one month
     fun shiftMonth(delta: Int) {
         var m = displayMonth + delta
         var y = displayYear
@@ -720,17 +747,14 @@ private fun CustomDateRangePickerDialog(
         displayYear = y
     }
 
-    // Applies the start / end selection rules for a tapped day
     fun onDayTapped(key: Int) {
         val currentStart = startKey
         val currentEnd = endKey
         if (!editingEnd || currentStart == null) {
-            // Setting the start date, drop the end date if it is now before the start
             startKey = key
             if (currentEnd != null && currentEnd < key) endKey = null
             editingEnd = true
         } else if (key < currentStart) {
-            // A day before the start becomes the new start
             startKey = key
             endKey = null
         } else {
@@ -756,14 +780,12 @@ private fun CustomDateRangePickerDialog(
         Surface(
             modifier = Modifier
                 .padding(tokens.screenPadding)
-                .widthIn(max = tokens.imageDp * 6f)
+                .widthIn(max = tokens.imageDp * 5.5f)
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(tokens.cardCornerRadius * 1.8f),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = palette.surface
         ) {
             Column(modifier = Modifier.padding(tokens.cardPadding)) {
-
-                // Header: label and selected range summary
                 Text(
                     text = "SELECT DATE RANGE",
                     color = palette.subtext,
@@ -771,7 +793,7 @@ private fun CustomDateRangePickerDialog(
                     fontWeight = FontWeight.Medium,
                     letterSpacing = tokens.label * 0.12f
                 )
-                Spacer(Modifier.height(tokens.extraPadding / 2))
+                Spacer(Modifier.height(tokens.extraPadding * 0.4f))
                 Text(
                     text = summaryText,
                     color = palette.text,
@@ -780,12 +802,11 @@ private fun CustomDateRangePickerDialog(
                     maxLines = 1
                 )
 
-                Spacer(Modifier.height(tokens.screenPadding))
+                Spacer(Modifier.height(tokens.extraPadding))
 
-                // Start / End selector chips
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f)
                 ) {
                     RangeEndChip(
                         palette = palette,
@@ -810,7 +831,7 @@ private fun CustomDateRangePickerDialog(
                 }
 
                 HorizontalDivider(
-                    modifier = Modifier.padding(vertical = tokens.screenPadding),
+                    modifier = Modifier.padding(vertical = tokens.extraPadding * 0.8f),
                     color = palette.divider
                 )
 
@@ -826,9 +847,8 @@ private fun CustomDateRangePickerDialog(
                     onNextMonth = { shiftMonth(1) }
                 )
 
-                Spacer(Modifier.height(tokens.screenPadding))
+                Spacer(Modifier.height(tokens.extraPadding))
 
-                // Actions: Clear on the left, Cancel and OK on the right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -852,12 +872,11 @@ private fun CustomDateRangePickerDialog(
                             fontWeight = FontWeight.Medium
                         )
                     }
-                    Spacer(Modifier.width(tokens.extraPadding / 2))
+                    Spacer(Modifier.width(tokens.extraPadding * 0.5f))
                     Button(
                         onClick = {
                             val s = startKey
                             if (s != null) {
-                                // When only a start date was picked, the end date equals the start date
                                 val e = endKey ?: s
                                 onConfirm(keyToString(s), keyToString(e))
                             }
@@ -885,7 +904,6 @@ private fun CustomDateRangePickerDialog(
     }
 }
 
-// One of the two chips (Start date / End date) at the top of the dialog
 @Composable
 private fun RangeEndChip(
     palette: DatePickerPalette,
@@ -898,7 +916,7 @@ private fun RangeEndChip(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
-    val shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f)
+    val shape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f)
 
     Column(
         modifier = modifier
@@ -906,14 +924,14 @@ private fun RangeEndChip(
             .clip(shape)
             .background(if (active) palette.accentSoft else palette.fieldFill)
             .border(
-                width = tokens.extraPadding / 7,
+                width = 1.dp,
                 color = if (active) palette.accent else palette.outline,
                 shape = shape
             )
             .clickable(enabled = enabled) { onClick() }
             .padding(
-                horizontal = tokens.extraPadding + tokens.extraPadding / 2,
-                vertical = tokens.extraPadding
+                horizontal = tokens.extraPadding * 0.75f,
+                vertical = tokens.extraPadding * 0.5f
             )
     ) {
         Text(
@@ -922,7 +940,7 @@ private fun RangeEndChip(
             color = if (active) palette.onAccentSoft else palette.subtext,
             maxLines = 1
         )
-        Spacer(Modifier.height(tokens.extraPadding / 5))
+        Spacer(Modifier.height(tokens.extraPadding * 0.2f))
         Text(
             text = value,
             fontSize = tokens.bodySmall,
@@ -937,7 +955,6 @@ private fun RangeEndChip(
     }
 }
 
-// Month grid with a continuous band between the start and end days
 @Composable
 private fun DateRangeCalendarGrid(
     palette: DatePickerPalette,
@@ -951,9 +968,8 @@ private fun DateRangeCalendarGrid(
     onNextMonth: () -> Unit
 ) {
     val tokens = LocalAppTokens.current
-    val endpointShape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f)
+    val endpointShape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f)
 
-    // Month title and previous / next chevrons
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -970,28 +986,29 @@ private fun DateRangeCalendarGrid(
                 Icon(
                     Icons.Default.ChevronLeft,
                     contentDescription = "Previous month",
-                    tint = palette.icon
+                    tint = palette.icon,
+                    modifier = Modifier.size(tokens.iconSize)
                 )
             }
             IconButton(onClick = onNextMonth, modifier = Modifier.size(tokens.fieldHeight)) {
                 Icon(
                     Icons.Default.ChevronRight,
                     contentDescription = "Next month",
-                    tint = palette.icon
+                    tint = palette.icon,
+                    modifier = Modifier.size(tokens.iconSize)
                 )
             }
         }
     }
 
-    Spacer(Modifier.height(tokens.extraPadding / 2))
+    Spacer(Modifier.height(tokens.extraPadding * 0.3f))
 
-    // Weekday labels
     Row(modifier = Modifier.fillMaxWidth()) {
         listOf("S", "M", "T", "W", "T", "F", "S").forEach { d ->
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(tokens.fieldHeight * 0.8f),
+                    .height(tokens.fieldHeight * 0.75f),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -1011,15 +1028,13 @@ private fun DateRangeCalendarGrid(
     val firstDay = calendar.get(Calendar.DAY_OF_WEEK) - 1
     val maxDays = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
 
-    // Leading blanks for the weekday offset, then every day of the month
     val days = buildList<Int?> {
         repeat(firstDay) { add(null) }
         for (i in 1..maxDays) add(i)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding / 5)) {
+    Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.2f)) {
         days.chunked(7).forEach { week ->
-            // Pad the last week so every row has seven equal cells
             val cells: List<Int?> = week + List(7 - week.size) { null }
 
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -1049,7 +1064,7 @@ private fun DateRangeCalendarGrid(
                                     .then(
                                         if (isToday) {
                                             Modifier.border(
-                                                tokens.extraPadding / 7,
+                                                1.dp,
                                                 palette.link,
                                                 endpointShape
                                             )
@@ -1081,8 +1096,6 @@ private fun DateRangeCalendarGrid(
 // TIME PICKER
 // ─────────────────────────────────────────────────────────────
 
-// Reads "hh:mm AM/PM" (or "HH:mm") into a 24-hour hour + minute.
-// Falls back to 10:53 when the value is empty or unreadable.
 private fun parseTimeOrDefault(value: String): Pair<Int, Int> {
     if (value.isEmpty()) return Pair(10, 53)
 
@@ -1108,50 +1121,43 @@ fun TimePickerField(
     value: String,
     onTimeSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
-    // Allows callers to explicitly disable this field (e.g. based on
-    // form validation state), in addition to the automatic global busy check below.
     enabled: Boolean = true
 ) {
     val tokens = LocalAppTokens.current
     var showPicker by remember { mutableStateOf(false) }
 
-    // Combine the caller's enabled flag with the global "app busy" state,
-    // so this field automatically disables whenever any API call
-    // (create, update, etc.) is in flight app-wide.
     val isAppBusy by AppLoadingManager.busyState.collectAsState()
     val effectiveEnabled = enabled && !isAppBusy
 
     val palette = rememberDatePickerPalette()
 
-    // This field row uses the app's static colors (not the picker palette), unchanged from before
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .alpha(if (effectiveEnabled) 1f else 0.6f) // visually dim when disabled
-            .background(whiteBg, RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
-            .border(1.dp, PrimaryBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
-            .clickable(enabled = effectiveEnabled) { showPicker = true } // block click when disabled
-            .padding(
-                horizontal = tokens.cardPadding * 0.6f,
-                vertical = tokens.screenPadding * 0.375f
-            ),
+            .height(tokens.fieldHeight)
+            .alpha(if (effectiveEnabled) 1f else 0.6f)
+            .background(whiteBg, RoundedCornerShape(tokens.cardCornerRadius * 0.45f))
+            .border(1.dp, PrimaryBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.45f))
+            .clickable(enabled = effectiveEnabled) { showPicker = true }
+            .padding(horizontal = tokens.cardPadding * 0.5f),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
             text = value.ifEmpty { "Select Time" },
-            fontSize = tokens.bodyMedium,
-            color = if (value.isEmpty()) Color(0xFF9CA3AF) else Color(0xFF374151)
+            fontSize = tokens.bodySmall,
+            fontWeight = FontWeight.Normal,
+            color = if (value.isEmpty()) mutedText else TextLog
         )
         Icon(
-            Icons.Default.Schedule,
+            imageVector = Icons.Default.Schedule,
             contentDescription = null,
-            tint = Color.Gray,
+            tint = iconMuted,
             modifier = Modifier.size(tokens.iconSize)
         )
     }
 
-    if (showPicker && effectiveEnabled) { // dialog only opens when enabled
+    if (showPicker && effectiveEnabled) {
         val initial = remember(value) { parseTimeOrDefault(value) }
 
         CustomTimePickerDialog(
@@ -1191,19 +1197,16 @@ private fun CustomTimePickerDialog(
     var showDial by remember { mutableStateOf(true) }
 
     val colors = TimePickerDefaults.colors(
-        // Clock dial
         clockDialColor = palette.fieldFill,
         clockDialSelectedContentColor = palette.onAccent,
         clockDialUnselectedContentColor = palette.text,
         selectorColor = palette.accent,
         containerColor = palette.surface,
-        // AM / PM toggle
         periodSelectorBorderColor = palette.outline,
         periodSelectorSelectedContainerColor = palette.accentSoft,
         periodSelectorUnselectedContainerColor = Color.Transparent,
         periodSelectorSelectedContentColor = palette.onAccentSoft,
         periodSelectorUnselectedContentColor = palette.subtext,
-        // Hour / minute boxes
         timeSelectorSelectedContainerColor = palette.accentSoft,
         timeSelectorUnselectedContainerColor = palette.fieldFill,
         timeSelectorSelectedContentColor = palette.onAccentSoft,
@@ -1215,20 +1218,23 @@ private fun CustomTimePickerDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.width(342.dp),
-            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier
+                .padding(tokens.screenPadding)
+                .widthIn(max = tokens.imageDp * 5.5f)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
             color = palette.surface
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(tokens.cardPadding)) {
                 Text(
                     text = "SELECT TIME",
                     color = palette.subtext,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp
+                    fontSize = tokens.label,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = tokens.label * 0.12f
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(tokens.extraPadding))
 
                 Box(
                     modifier = Modifier.fillMaxWidth(),
@@ -1241,32 +1247,32 @@ private fun CustomTimePickerDialog(
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(tokens.extraPadding))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Keyboard <-> dial toggle
                     IconButton(onClick = { showDial = !showDial }) {
                         Icon(
                             imageVector = if (showDial) Icons.Default.Keyboard else Icons.Default.Schedule,
                             contentDescription = if (showDial) "Switch to keyboard input" else "Switch to clock",
-                            tint = palette.icon
+                            tint = palette.icon,
+                            modifier = Modifier.size(tokens.iconSize)
                         )
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = onDismiss) {
                             Text(
-                                "Cancel",
+                                text = "Cancel",
                                 color = palette.link,
-                                fontSize = tokens.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.Medium
                             )
                         }
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(tokens.extraPadding * 0.5f))
                         Button(
                             onClick = { onConfirm(state.hour, state.minute) },
                             colors = ButtonDefaults.buttonColors(
@@ -1274,14 +1280,14 @@ private fun CustomTimePickerDialog(
                                 contentColor = palette.onAccent
                             ),
                             shape = RoundedCornerShape(50),
-                            contentPadding = PaddingValues(horizontal = 28.dp),
-                            modifier = Modifier.height(44.dp)
+                            contentPadding = PaddingValues(horizontal = tokens.cardPadding),
+                            modifier = Modifier.height(tokens.buttonHeight)
                         ) {
                             Text(
-                                "OK",
+                                text = "OK",
                                 color = palette.onAccent,
-                                fontSize = tokens.bodyMedium,
-                                fontWeight = FontWeight.Bold
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.Medium
                             )
                         }
                     }

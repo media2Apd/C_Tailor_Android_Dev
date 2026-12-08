@@ -461,7 +461,6 @@ private fun AllOrdersItemCard(
             }
         }
     }
-    HorizontalDivider(color = light_grey, thickness = 8.dp)
 }
 
 // ─────────────────────────────────────────────────────────────

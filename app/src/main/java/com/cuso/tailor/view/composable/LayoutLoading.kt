@@ -2171,7 +2171,9 @@ private fun HomeDonutCardSkeleton(
     val innerHoleSize = (outerSize - (gap * 3f)).coerceAtLeast(tokens.fieldHeight)
 
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(),
         shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
         border = BorderStroke(1.dp, sectionBorder)

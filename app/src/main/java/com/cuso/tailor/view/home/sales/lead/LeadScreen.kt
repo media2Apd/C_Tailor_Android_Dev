@@ -1598,7 +1598,7 @@ fun LeadFormScreen(
                             // Reference Files / Sketches (reusing ImageUploadSection, max 5 files)
                             Spacer(Modifier.height(14.dp))
                             FormLabel("Reference Files / Sketches")
-                            ImageUploadSection<Uri>(
+                            ImageUploadSection(
                                 selectedImages = attachments,
                                 onBrowseClick = {
                                     if (isEditable && attachments.size < 5) {
@@ -2124,40 +2124,6 @@ fun LeadScreenContent(
         )
     }
 }
-
-@Composable
-fun MiniSwitch(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    val tokens = LocalAppTokens.current
-    Box(
-        modifier = modifier
-            .width(30.dp)
-            .height(18.dp)
-            .clip(RoundedCornerShape(50))
-            .background(if (checked) Primary else grey_border)
-            .border(
-                width = 1.dp,
-                color = if (checked) Primary else BorderGray,
-                shape = RoundedCornerShape(50)
-            )
-            .alpha(if (enabled) 1f else 0.5f)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(2.dp)
-                .size(14.dp)
-                .offset(x = if (checked) 12.dp else 0.dp)
-                .clip(CircleShape)
-                .background(whiteBg)
-        )
-    }
-}
-
 @Composable
 fun ViewFieldValue(label: String, value: String?) {
     val tokens = LocalAppTokens.current

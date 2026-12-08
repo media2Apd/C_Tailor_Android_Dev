@@ -567,7 +567,9 @@ private fun SalesTargetsSection(revenueData: RevenueTrendData?) {
     )
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(),
         shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
         border = BorderStroke(1.dp, sectionBorder)
@@ -645,14 +647,16 @@ private fun DonutChartCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(),
         shape = RoundedCornerShape(tokens.cardCornerRadius),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
         border = BorderStroke(1.dp, sectionBorder)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(tokens.screenPadding)
         ) {
             // Header Row: Card Title & Subtitle
@@ -857,7 +861,9 @@ private fun MarketingPerformanceSection(marketingData: HomeMarketingData?) {
     val headerStats = marketingData?.headerStats
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(),
         shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
         border = BorderStroke(1.dp, sectionBorder)
@@ -923,7 +929,9 @@ private fun TopProductsSection(
     val tokens = LocalAppTokens.current
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(),
         shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
         colors = CardDefaults.cardColors(containerColor = whiteBg),
         border = BorderStroke(1.dp, sectionBorder)

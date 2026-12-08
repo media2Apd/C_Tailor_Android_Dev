@@ -36,7 +36,8 @@ import com.cuso.tailor.model.security.CreateUserRequest
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.home.role.SCREENSHOT_PERMISSIONS_CATALOG
-import com.cuso.tailor.view.home.sales.lead.MiniSwitch
+import com.cuso.tailor.view.composable.MiniSwitch
+
 import com.cuso.tailor.viewmodel.*
 import java.security.SecureRandom
 

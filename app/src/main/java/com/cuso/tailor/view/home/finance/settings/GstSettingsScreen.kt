@@ -35,7 +35,7 @@ import com.cuso.tailor.model.settings.SaveTaxRegistrationRequest
 import com.cuso.tailor.model.settings.TaxRegistrationItemDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.view.composable.*
-import com.cuso.tailor.view.home.sales.lead.MiniSwitch
+import com.cuso.tailor.view.composable.MiniSwitch
 import com.cuso.tailor.viewmodel.BranchUiState
 import com.cuso.tailor.viewmodel.BranchViewModel
 import com.cuso.tailor.viewmodel.InventoryViewModel

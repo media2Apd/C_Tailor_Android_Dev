@@ -5,31 +5,60 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.sales.JsonCountry
-import com.cuso.tailor.ui.theme.PrimaryBorder
+import com.cuso.tailor.ui.theme.Primary
+import com.cuso.tailor.ui.theme.TextLog
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.blackTitle
+import com.cuso.tailor.ui.theme.disabledbox
+import com.cuso.tailor.ui.theme.grey_border
+import com.cuso.tailor.ui.theme.iconMuted
+import com.cuso.tailor.ui.theme.light_grey
+import com.cuso.tailor.ui.theme.mutedText
+import com.cuso.tailor.ui.theme.sectionBorder
 import com.cuso.tailor.ui.theme.whiteBg
 import com.cuso.tailor.utils.loadJsonFromAssets
 import kotlinx.coroutines.delay
@@ -39,10 +68,11 @@ import kotlin.time.Duration.Companion.milliseconds
 fun CountryAndStatePicker(
     selectedCountry: String,
     selectedState: String,
-    enabled: Boolean = true, // Added enabled parameter
+    enabled: Boolean = true,
     onCountryChange: (String) -> Unit,
     onStateChange: (String) -> Unit
 ) {
+    val tokens = LocalAppTokens.current
     val context = LocalContext.current
     var allCountriesData by remember { mutableStateOf(emptyList<JsonCountry>()) }
     val countryList = remember(allCountriesData) { allCountriesData.map { it.name }.sorted() }
@@ -60,12 +90,13 @@ fun CountryAndStatePicker(
     }
 
     Column {
-        // ── Country Picker ──
+        // Country Picker Label
         Text(
-            "Country/Region",
-            color = if (enabled) blackTitle else blackTitle.copy(alpha = 0.6f),
-            fontSize = 14.sp,
-            modifier = Modifier.padding(bottom = 4.dp)
+            text = "Country/Region",
+            color = if (enabled) TextLog else mutedText,
+            fontSize = tokens.bodySmall,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(bottom = tokens.extraPadding * 0.4f)
         )
         SearchableDropdownContents(
             items = countryList,
@@ -78,14 +109,15 @@ fun CountryAndStatePicker(
             }
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(tokens.extraPadding))
 
-        // ── State Picker ──
+        // State Picker Label
         Text(
-            "State/Province",
-            color = if (enabled) blackTitle else blackTitle.copy(alpha = 0.6f),
-            fontSize = 14.sp,
-            modifier = Modifier.padding(bottom = 4.dp)
+            text = "State/Province",
+            color = if (enabled) TextLog else mutedText,
+            fontSize = tokens.bodySmall,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(bottom = tokens.extraPadding * 0.4f)
         )
         SearchableDropdownContents(
             items = stateList,
@@ -105,11 +137,11 @@ fun SearchableDropdownContents(
     enabled: Boolean = true,
     onSelect: (String) -> Unit
 ) {
+    val tokens = LocalAppTokens.current
     var expanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
 
-    // ── Dropdown Arrow Rotation Animation ──
     val arrowRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         label = "DropdownArrowRotation"
@@ -124,19 +156,19 @@ fun SearchableDropdownContents(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .height(tokens.fieldHeight)
+                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.45f))
                 .border(
                     width = 1.dp,
-                    color = if (enabled) PrimaryBorder else PrimaryBorder.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(10.dp)
+                    color = if (enabled) sectionBorder else sectionBorder.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f)
                 )
                 .background(
-                    if (enabled) whiteBg else Color(0xFFF9FAFB),
-                    RoundedCornerShape(10.dp)
+                    if (enabled) whiteBg else light_grey,
+                    RoundedCornerShape(tokens.cardCornerRadius * 0.45f)
                 )
                 .clickable(enabled = enabled) { expanded = !expanded }
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = tokens.cardPadding * 0.5f),
             contentAlignment = Alignment.CenterStart
         ) {
             Row(
@@ -146,11 +178,12 @@ fun SearchableDropdownContents(
                 Text(
                     text = selected.ifEmpty { placeholder },
                     color = when {
-                        !enabled -> Color(0xFF6B7280)
-                        selected.isEmpty() -> Color.Gray
-                        else -> blackTitle
+                        !enabled -> mutedText
+                        selected.isEmpty() -> iconMuted
+                        else -> TextLog
                     },
-                    fontSize = 14.sp,
+                    fontSize = tokens.bodySmall,
+                    fontWeight = FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -159,35 +192,35 @@ fun SearchableDropdownContents(
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = if (enabled) Color.Gray else Color(0xFFD1D5DB),
+                    tint = if (enabled) iconMuted else disabledbox,
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(tokens.iconSize)
                         .graphicsLayer { rotationZ = arrowRotation }
                 )
             }
         }
 
-        // ── Dropdown Card ──
+        // Dropdown Card Menu
         AnimatedVisibility(visible = expanded && enabled) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 250.dp),
-                shape = RoundedCornerShape(10.dp),
+                    .heightIn(max = tokens.fieldHeight * 6f),
+                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.4f),
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                 colors = CardDefaults.cardColors(containerColor = whiteBg)
             ) {
                 Column {
-                    // ── Search Field ──
+                    // Search Bar inside dropdown
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .height(36.dp) // Compact height matching screenshot
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(1.dp, Color(0xFFD1D5DB), RoundedCornerShape(8.dp))
+                            .padding(horizontal = tokens.extraPadding * 0.6f, vertical = tokens.extraPadding * 0.4f)
+                            .height(tokens.fieldHeight * 0.85f)
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.35f))
+                            .border(1.dp, sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.35f))
                             .background(whiteBg)
-                            .padding(horizontal = 10.dp),
+                            .padding(horizontal = tokens.extraPadding * 0.6f),
                         contentAlignment = Alignment.CenterStart
                     ) {
                         Row(
@@ -197,11 +230,11 @@ fun SearchableDropdownContents(
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = null,
-                                tint = Color(0xFF9CA3AF),
-                                modifier = Modifier.size(18.dp)
+                                tint = iconMuted,
+                                modifier = Modifier.size(tokens.iconSize)
                             )
 
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(tokens.extraPadding * 0.5f))
 
                             Box(
                                 modifier = Modifier.weight(1f),
@@ -210,17 +243,19 @@ fun SearchableDropdownContents(
                                 if (searchQuery.isEmpty()) {
                                     Text(
                                         text = "Search...",
-                                        color = Color(0xFF9CA3AF),
-                                        fontSize = 13.sp
+                                        color = mutedText,
+                                        fontSize = tokens.bodySmall,
+                                        fontWeight = FontWeight.Normal
                                     )
                                 }
-                                androidx.compose.foundation.text.BasicTextField(
+                                BasicTextField(
                                     value = searchQuery,
                                     onValueChange = { searchQuery = it },
                                     singleLine = true,
-                                    textStyle = androidx.compose.ui.text.TextStyle(
-                                        color = blackTitle,
-                                        fontSize = 13.sp
+                                    textStyle = TextStyle(
+                                        color = TextLog,
+                                        fontSize = tokens.bodySmall,
+                                        fontWeight = FontWeight.Normal
                                     ),
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                     modifier = Modifier
@@ -231,25 +266,28 @@ fun SearchableDropdownContents(
                         }
                     }
 
-                    HorizontalDivider(color = Color.LightGray)
+                    HorizontalDivider(color = grey_border, thickness = 1.dp)
 
-                    // ── Items List ──
+                    // Results Items List
                     LazyColumn {
                         if (filteredItems.isEmpty()) {
                             item {
                                 Text(
-                                    "No results found",
-                                    color = Color.Gray,
-                                    fontSize = 14.sp,
-                                    modifier = Modifier.padding(16.dp)
+                                    text = "No results found",
+                                    color = mutedText,
+                                    fontSize = tokens.bodySmall,
+                                    fontWeight = FontWeight.Normal,
+                                    modifier = Modifier.padding(tokens.screenPadding)
                                 )
                             }
                         } else {
                             items(filteredItems) { item ->
+                                val isSelected = item.equals(selected, ignoreCase = true)
                                 Text(
                                     text = item,
-                                    color = blackTitle,
-                                    fontSize = 15.sp,
+                                    color = if (isSelected) Primary else blackTitle,
+                                    fontSize = tokens.bodySmall,
+                                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
@@ -257,9 +295,12 @@ fun SearchableDropdownContents(
                                             expanded = false
                                             searchQuery = ""
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                                        .padding(
+                                            horizontal = tokens.screenPadding,
+                                            vertical = tokens.extraPadding * 0.6f
+                                        )
                                 )
-                                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                HorizontalDivider(color = grey_border.copy(alpha = 0.5f), thickness = 0.8.dp)
                             }
                         }
                     }
@@ -267,7 +308,7 @@ fun SearchableDropdownContents(
             }
         }
 
-        // ── Auto Focus Search When Opened ──
+        // Auto Focus Search Input When Opened
         LaunchedEffect(expanded) {
             if (expanded) {
                 delay(10.milliseconds)

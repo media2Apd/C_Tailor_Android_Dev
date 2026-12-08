@@ -25,7 +25,6 @@ class TokenAuthenticator @Inject constructor(
 
     override fun authenticate(route: Route?, response: Response): Request? {
         if (responseCount(response) >= 3) {
-            android.util.Log.e("TOKEN_REFRESH", "❌ Max retry limit reached for 401 response.")
             return null
         }
 
@@ -35,13 +34,11 @@ class TokenAuthenticator @Inject constructor(
             val savedCsrfToken = currentTokens?.csrfToken
 
             if (savedRefreshToken.isNullOrBlank()) {
-                android.util.Log.e("TOKEN_REFRESH", "❌ Refresh token is null or empty.")
                 return null
             }
 
             val requestAuthHeader = response.request.header("Authorization")
             if (requestAuthHeader != null && requestAuthHeader != "Bearer ${currentTokens.accessToken}") {
-                android.util.Log.d("TOKEN_REFRESH", "⚡ Token was already refreshed by another request. Retrying with updated token...")
                 return response.request.newBuilder()
                     .header("Authorization", "Bearer ${currentTokens.accessToken}")
                     .apply {
@@ -70,11 +67,9 @@ class TokenAuthenticator @Inject constructor(
                 }
                 .build()
 
-            android.util.Log.d("TOKEN_REFRESH", "🚨 401 Detected! Initiating token refresh from: $refreshUrl")
 
             try {
                 val refreshResponse = refreshClient.newCall(refreshRequest).execute()
-                android.util.Log.d("TOKEN_REFRESH", "🔄 Refresh API Response Code: ${refreshResponse.code}")
 
                 if (refreshResponse.isSuccessful) {
                     val rawJson = refreshResponse.body.string()
@@ -86,8 +81,6 @@ class TokenAuthenticator @Inject constructor(
                     val newCsrfToken = jsonObject.get("csrfToken")?.asString
 
                     if (newAccessToken.isNotBlank()) {
-                        android.util.Log.d("TOKEN_REFRESH", "✅ New Access Token received: $newAccessToken")
-                        android.util.Log.d("TOKEN_REFRESH", "💾 Updating tokens in Room database...")
 
                         runBlocking {
                             tokensDao.insertTokens(
@@ -108,13 +101,10 @@ class TokenAuthenticator @Inject constructor(
                             }
                             .build()
                     } else {
-                        android.util.Log.e("TOKEN_REFRESH", "❌ Server response did not contain a valid accessToken.")
                     }
                 } else {
-                    android.util.Log.e("TOKEN_REFRESH", "❌ Refresh call failed with HTTP code: ${refreshResponse.code}")
                 }
             } catch (e: Exception) {
-                android.util.Log.e("TOKEN_REFRESH", "❌ Exception while refreshing token: ${e.message}", e)
                 return null
             }
 

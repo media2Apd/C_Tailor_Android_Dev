@@ -13,7 +13,6 @@
 package com.cuso.tailor.view.composable
 
 import android.app.Activity
-import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -79,16 +78,13 @@ fun ContinueWithGoogle(
     val webClientId = stringResource(R.string.google_web_client_id).trim()
 
     LaunchedEffect(webClientId) {
-        Log.d(TAG, "Resolved google_web_client_id = $webClientId")
     }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        Log.d(TAG, "ActivityResult received: resultCode=${result.resultCode}, hasData=${result.data != null}")
 
         if (result.data == null) {
-            Log.e(TAG, "Google sign in cancelled or returned null Intent data")
             DynamicIslandManager.showError("Google sign in cancelled or returned no data")
             return@rememberLauncherForActivityResult
         }
@@ -97,26 +93,16 @@ fun ContinueWithGoogle(
         try {
             val account = task.getResult(ApiException::class.java)
             val idToken = account?.idToken
-            Log.d(
-                TAG,
-                "Google account retrieved: email=${account?.email}, hasIdToken=${!idToken.isNullOrBlank()}, tokenLength=${idToken?.length ?: 0}"
-            )
+
 
             if (!idToken.isNullOrBlank()) {
-                Log.d(TAG, "Calling loginViewModel.googleLogin(idToken)...")
                 loginViewModel.googleLogin(idToken)
             } else {
-                Log.e(TAG, "idToken is null/blank! Check SHA-1 fingerprint and Web Client ID in Google Cloud Console.")
                 DynamicIslandManager.showError("Google idToken is null. Check SHA-1 and Web Client ID.")
             }
         } catch (e: ApiException) {
-            Log.e(TAG, "Google sign in ApiException: statusCode=${e.statusCode}, message=${e.message}", e)
             val detailedMsg = when (e.statusCode) {
                 10 -> {
-                    Log.e(
-                        TAG,
-                        "DEVELOPER_ERROR (10): Package name 'com.cuso.tailor' and debug/release SHA-1 must be added in Google Cloud Console Android OAuth Client."
-                    )
                     "Something Wrong Please try again Later (Code 10)"
                 }
                 12500 -> "Something Wrong Please try again Later (Code 12500)"
@@ -140,10 +126,8 @@ fun ContinueWithGoogle(
     }
 
     LaunchedEffect(googleLoginState) {
-        Log.d(TAG, "googleLoginState changed -> $googleLoginState")
         when (googleLoginState) {
             is GoogleLoginUiState.ExistingOrg -> {
-                Log.d(TAG, "Navigating to home (ExistingOrg)")
                 permissionViewModel.fetchPermissions(forceRefresh = true)
                 loginViewModel.resetGoogleLoginState()
                 navController.navigate("home") {
@@ -151,7 +135,6 @@ fun ContinueWithGoogle(
                 }
             }
             is GoogleLoginUiState.NewOrg -> {
-                Log.d(TAG, "Navigating to org (NewOrg)")
                 loginViewModel.resetGoogleLoginState()
                 navController.navigate("org")
             }
@@ -168,14 +151,11 @@ fun ContinueWithGoogle(
                             DynamicIslandManager.showError("Google Web Client ID is missing")
                             return@OutlinedButton
                         }
-                        Log.d(TAG, "Continue with Google clicked -> signing out old session first")
                         loginViewModel.resetGoogleLoginState()
                         googleSignInClient.signOut().addOnCompleteListener { signOutTask ->
-                            Log.d(TAG, "signOut complete (success=${signOutTask.isSuccessful}) -> launching Google picker")
                             try {
                                 launcher.launch(googleSignInClient.signInIntent)
                             } catch (e: Exception) {
-                                Log.e(TAG, "Failed to launch Google Sign In Intent", e)
                                 DynamicIslandManager.showError("Unable to open Google Sign In: ${e.localizedMessage}")
                             }
                         }

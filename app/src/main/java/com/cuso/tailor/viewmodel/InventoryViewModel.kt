@@ -1091,7 +1091,6 @@ class InventoryViewModel @Inject constructor(
                     _purchaseOrderDetail.value = detail
                 }
                 .onFailure { error ->
-                    android.util.Log.e("InventoryViewModel", "Failed to fetch PO detail for $poId", error)
                     _poDetailError.value = extractErrorMessage(error.message)
                 }
             _isLoadingPODetail.value = false

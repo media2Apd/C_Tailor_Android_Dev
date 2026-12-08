@@ -29,7 +29,8 @@ import com.cuso.tailor.model.inventory.AssignStockLocationRequest
 import com.cuso.tailor.model.inventory.StockLocationItemDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.view.composable.*
-import com.cuso.tailor.view.home.sales.lead.MiniSwitch
+import com.cuso.tailor.view.composable.MiniSwitch
+
 import com.cuso.tailor.viewmodel.InventoryViewModel
 import com.cuso.tailor.viewmodel.SettingsViewModel
 

@@ -51,7 +51,7 @@ android {
             buildConfigField(
                 "String",
                 "BASE_URL",
-                "\"http://192.168.88.25:5000/\""
+                "\"http://192.168.88.17:5000/\""
             )
         }
 
@@ -68,7 +68,7 @@ android {
             buildConfigField(
                 "String",
                 "BASE_URL",
-                "\"https://cuso-tailor-demo.onrender.com/\""
+                "\"https://tailorapi.cusotechnologies.com/\""
             )
         }
     }

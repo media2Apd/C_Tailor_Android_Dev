@@ -912,7 +912,6 @@ class Authenticate @Inject constructor(
 
     private fun registerFcmTokenOnServer() {
         FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-            android.util.Log.d("FCM_DEBUG", "Current FCM Token: $token")
             if (!token.isNullOrBlank()) {
                 viewModelScope.launch {
                     val result = apiRepo.request<FcmActionResponse> {
@@ -925,13 +924,12 @@ class Authenticate @Inject constructor(
                         )
                     }
                     result.fold(
-                        onSuccess = { android.util.Log.d("FCM_DEBUG", "FCM token successfully registered to server!") },
-                        onFailure = { err -> android.util.Log.e("FCM_DEBUG", "FCM token register failed: ${err.message}") }
+                        onSuccess = {  },
+                        onFailure = { err ->  }
                     )
                 }
             }
         }.addOnFailureListener {
-            android.util.Log.e("FCM_DEBUG", "Failed to get FCM token: ${it.message}")
         }
     }
 

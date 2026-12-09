@@ -1,11 +1,8 @@
-@file:Suppress("unused")
+@file:Suppress("unused","unusedVariable")
 
 package com.cuso.tailor.view.home.reports.finance.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Description
@@ -18,29 +15,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.finance.BalancePendingItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
+import com.cuso.tailor.ui.theme.greentext
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.redBg
 import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
 @Composable
@@ -109,6 +110,21 @@ fun BalancePendingReportScreen(
         )
     }
 
+    val balanceColumns = listOf(
+        "Invoice No" to 140.dp,
+        "Customer" to 160.dp,
+        "Customer Code" to 130.dp,
+        "Mobile" to 130.dp,
+        "Invoice Date" to 130.dp,
+        "Due Date" to 130.dp,
+        "Days Overdue" to 110.dp,
+        "Grand Total" to 130.dp,
+        "Amount Paid" to 130.dp,
+        "Balance Due" to 130.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Balance Pending Report",
         subtitle = null,
@@ -141,58 +157,121 @@ fun BalancePendingReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Balance pending report export started") },
         onClose = onClose,
         emptyMessage = "No unpaid invoices with pending balance found."
-    ) { item ->
+    ) { item: BalancePendingItemDto ->
         val isOverdue = item.daysOverdue > 0 || item.status.equals("Overdue", ignoreCase = true)
         val badgeTextColor = if (isOverdue) redText else yellowText
         val badgeBgColor = if (isOverdue) redBg else yellowBg
         val badgeLabel = item.status.ifBlank { if (isOverdue) "Overdue" else "Pending" }
 
-        DataCard(
-            item = item,
-            title = item.customer.customerName.ifBlank { "--" },
-            subtitle = item.invoiceNumber.ifBlank { "--" },
-            topBadgeText = badgeLabel,
-            topBadgeTextColor = badgeTextColor,
-            topBadgeBgColor = badgeBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Contact number") {
-                        Text(
-                            text = item.customer.mobileNumber.ifBlank { "--" },
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Invoice Date", viewModel.formatDate(item.invoiceDate)),
-                                ReportGridCell("Due Date", viewModel.formatDate(item.dueDate)),
-                                ReportGridCell("Days Overdue", item.daysOverdue.toString())
-                            ),
-                            listOf(
-                                ReportGridCell("Grand Total", viewModel.formatCurrency(item.grandTotal)),
-                                ReportGridCell("Amount Paid", viewModel.formatCurrency(item.amountPaid)),
-                                ReportGridCell("Balance Due", viewModel.formatCurrency(item.balanceDue))
-                            )
-                        )
-                    )
-
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Customer code: ${item.customer.customerCode.ifBlank { "--" }}")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = balanceColumns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(
+                        text = item.invoiceNumber.ifBlank { "—" },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextPrimary
+                    )
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(
+                        text = item.customer.customerName.ifBlank { "—" },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextPrimary
+                    )
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = item.customer.customerCode.ifBlank { "—" },
+                        fontSize = 13.sp,
+                        color = headerGrey
+                    )
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = item.customer.mobileNumber.ifBlank { "—" },
+                        fontSize = 13.sp,
+                        color = TextSecondary
+                    )
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = viewModel.formatDate(item.invoiceDate),
+                        fontSize = 13.sp,
+                        color = TextSecondary
+                    )
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = viewModel.formatDate(item.dueDate),
+                        fontSize = 13.sp,
+                        color = TextSecondary
+                    )
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(
+                        text = item.daysOverdue.toString(),
+                        fontSize = 13.sp,
+                        fontWeight = if (item.daysOverdue > 0) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (item.daysOverdue > 0) redText else TextSecondary
+                    )
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = viewModel.formatCurrency(item.grandTotal),
+                        fontSize = 13.sp,
+                        color = TextSecondary
+                    )
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = viewModel.formatCurrency(item.amountPaid),
+                        fontSize = 13.sp,
+                        color = greentext
+                    )
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = viewModel.formatCurrency(item.balanceDue),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = redText
+                    )
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(
+                        text = badgeLabel,
+                        bgColor = badgeBgColor,
+                        textColor = badgeTextColor
+                    )
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

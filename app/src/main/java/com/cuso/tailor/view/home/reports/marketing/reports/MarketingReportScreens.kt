@@ -1,12 +1,8 @@
-
 @file:Suppress("unused")
 
 package com.cuso.tailor.view.home.reports.marketing.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.CurrencyRupee
@@ -15,6 +11,7 @@ import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,16 +20,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.CampaignPerformanceItemDto
 import com.cuso.tailor.model.report.ChannelPerformanceItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
@@ -40,15 +39,16 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
+import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
 // =============================================================================
@@ -61,7 +61,6 @@ fun CampaignPerformanceReportScreen(
     onViewDetail: (CampaignPerformanceItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.campaignPerfSummary.collectAsState()
     val pagingState by viewModel.campaignPerfPaging.collectAsState()
     val filteredList by viewModel.filteredCampaignPerfList.collectAsState()
@@ -138,6 +137,24 @@ fun CampaignPerformanceReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Campaign Code" to 130.dp,
+        "Campaign Name" to 170.dp,
+        "Platform" to 120.dp,
+        "Channel Type" to 130.dp,
+        "Budget" to 130.dp,
+        "Spend" to 130.dp,
+        "Revenue" to 130.dp,
+        "ROAS" to 100.dp,
+        "ROI %" to 100.dp,
+        "Net Profit" to 130.dp,
+        "Clicks" to 100.dp,
+        "Conversions" to 110.dp,
+        "Start Date" to 130.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Campaign Performance & ROI Report",
         sectionTitle = "Campaign ROI Ledger",
@@ -165,63 +182,96 @@ fun CampaignPerformanceReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Campaign ROI report export started") },
         onClose = onClose,
         emptyMessage = "No campaign performance records found."
-    ) { item ->
+    ) { item: CampaignPerformanceItemDto ->
         val isActive = item.statusBadge.equals("active", ignoreCase = true)
         val isNegativeRoi = item.netProfit < 0 || item.roiPercent.startsWith("-")
 
-        DataCard(
-            item = item,
-            title = item.campaignName.ifBlank { "--" },
-            subtitle = item.campaignCode.ifBlank { "--" },
-            topBadgeText = viewModel.formatStatusLabel(item.statusBadge),
-            topBadgeTextColor = if (isActive) greentext else Primary,
-            topBadgeBgColor = if (isActive) greenBg else primary_light,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Platform & Channel:") {
-                        Text(
-                            text = "${item.platform.ifBlank { "--" }}  •  ${item.channelType.ifBlank { "--" }}",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Budget (\u20B9)", viewModel.formatCurrency(item.budget)),
-                                ReportGridCell("Spend (\u20B9)", viewModel.formatCurrency(item.spend)),
-                                ReportGridCell("Revenue (\u20B9)", viewModel.formatCurrency(item.revenue))
-                            ),
-                            listOf(
-                                ReportGridCell("ROAS", item.roas.ifBlank { "0x" }),
-                                ReportGridCell(
-                                    label = "ROI %",
-                                    value = item.roiPercent.ifBlank { "0%" },
-                                    valueColor = if (isNegativeRoi) redText else greentext
-                                ),
-                                ReportGridCell(
-                                    label = "Net Profit",
-                                    value = viewModel.formatCurrency(item.netProfit),
-                                    valueColor = if (item.netProfit < 0) redText else greentext
-                                )
-                            ),
-                            listOf(
-                                ReportGridCell("Clicks", item.clicks.toString()),
-                                ReportGridCell("Conversions", item.conversions.toString()),
-                                ReportGridCell("Start Date", viewModel.formatDate(item.startDate))
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(
-                        text = "Period: ${viewModel.formatDate(item.startDate)} to ${viewModel.formatDate(item.endDate)}"
+        val (badgeTextColor, badgeBgColor) = if (isActive) greentext to greenBg else Primary to primary_light
+
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
+            }
+
+            ReportTableRow {
+                ReportTableCell(width = 130.dp) {
+                    Text(item.campaignCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.campaignName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.platform.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.channelType.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.budget), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.spend), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.revenue), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = greentext)
+                }
+
+                ReportTableCell(width = 100.dp) {
+                    Text(item.roas.ifBlank { "0x" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 100.dp) {
+                    Text(
+                        text = item.roiPercent.ifBlank { "0%" },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (isNegativeRoi) redText else greentext
                     )
                 }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = viewModel.formatCurrency(item.netProfit),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (item.netProfit < 0) redText else greentext
+                    )
+                }
+
+                ReportTableCell(width = 100.dp) {
+                    Text(item.clicks.toString(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.conversions.toString(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.startDate), fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = viewModel.formatStatusLabel(item.statusBadge), bgColor = badgeBgColor, textColor = badgeTextColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
             }
-        )
+        }
     }
 }
 
@@ -235,7 +285,6 @@ fun ChannelPerformanceReportScreen(
     onViewDetail: (ChannelPerformanceItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.channelPerfSummary.collectAsState()
     val pagingState by viewModel.channelPerfPaging.collectAsState()
     val filteredList by viewModel.filteredChannelPerfList.collectAsState()
@@ -305,6 +354,17 @@ fun ChannelPerformanceReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Channel Name" to 170.dp,
+        "Platform" to 130.dp,
+        "Acquired Customers" to 140.dp,
+        "Total Orders" to 120.dp,
+        "Channel Revenue" to 140.dp,
+        "Avg Order Value" to 140.dp,
+        "Avg CLV" to 130.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Marketing Channel Performance Report",
         sectionTitle = "Channel Attribution Ledger",
@@ -331,41 +391,52 @@ fun ChannelPerformanceReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Channel performance report export started") },
         onClose = onClose,
         emptyMessage = "No channel performance records found."
-    ) { item ->
-        DataCard(
-            item = item,
-            title = item.channelName.ifBlank { "--" },
-            subtitle = item.platform.ifBlank { "--" },
-            topBadgeText = "${item.totalOrders} Orders",
-            topBadgeTextColor = Primary,
-            topBadgeBgColor = primary_light,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Channel Revenue") {
-                        Text(
-                            text = viewModel.formatCurrency(item.revenue),
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = greentext
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Customers", item.acquiredCustomers.toString()),
-                                ReportGridCell("Orders", item.totalOrders.toString()),
-                                ReportGridCell("Platform", item.platform.ifBlank { "--" })
-                            ),
-                            listOf(
-                                ReportGridCell("Avg Order Value", viewModel.formatCurrency(item.avgOrderValue)),
-                                ReportGridCell("Avg CLV", viewModel.formatCurrency(item.avgClv))
-                            )
-                        )
-                    )
-                }
+    ) { item: ChannelPerformanceItemDto ->
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 170.dp) {
+                    Text(item.channelName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    ReportTablePillBadge(text = item.platform.ifBlank { "Multichannel" }, bgColor = primary_light, textColor = Primary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.acquiredCustomers.toString(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.totalOrders.toString(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.revenue), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = greentext)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.avgOrderValue), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.avgClv), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

@@ -4,19 +4,13 @@ package com.cuso.tailor.view.home.sales.lead
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
@@ -144,55 +138,10 @@ fun ConvertLeadToOpportunityScreen(
                     .padding(bottom = tokens.buttonHeight + tokens.extraPadding * 2)
             ) {
                 // Top TitleBar
-                Column(modifier = Modifier.fillMaxWidth().background(whiteBg)) {
-                    TitleBar(
-                        title = "Convert Lead to Opportunity",
-                        onClose = onClose
-                    )
-                    HorizontalDivider(color = title_border)
-                }
-
-                // Sub-header banner card
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(whiteBg)
-                        .padding(tokens.screenPadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(tokens.buttonHeight * 0.95f)
-                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
-                            .background(Color(0xFF3730A3)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.TrendingUp,
-                            contentDescription = null,
-                            tint = whiteBg,
-                            modifier = Modifier.size(tokens.iconSize * 1.1f)
-                        )
-                    }
-                    Spacer(Modifier.padding(top = tokens.extraPadding))
-                    Column {
-                        Text(
-                            text = "Convert Lead to Opportunity",
-                            fontSize = tokens.bodyLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Qualify this lead and establish sales pipeline tracking.",
-                            fontSize = tokens.caption,
-                            color = headerGrey
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = grey_border)
+                TitleBar(
+                    title = "Convert Lead to Opportunity",
+                    onClose = onClose
+                )
 
                 // Scrollable Form
                 Column(

@@ -1,9 +1,11 @@
+@file:Suppress("unused","unusedVariable")
+
 package com.cuso.tailor.view.home.reports
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,17 +23,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,8 +58,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.Primary_background
@@ -56,6 +71,9 @@ import com.cuso.tailor.ui.theme.TextPrimary
 import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.dividerColor
 import com.cuso.tailor.ui.theme.grey_border
+import com.cuso.tailor.ui.theme.headerBg
+import com.cuso.tailor.ui.theme.headerGrey
+import com.cuso.tailor.ui.theme.light_grey
 import com.cuso.tailor.ui.theme.mutedText
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.sectionBorder
@@ -68,6 +86,7 @@ import com.cuso.tailor.view.composable.FabScaffold
 import com.cuso.tailor.view.composable.FilterDrawer
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.ListSkeleton
+import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.composable.SearchFilterBar
 import com.cuso.tailor.view.composable.ThreeDotLoading
 import com.cuso.tailor.view.composable.TitleBar
@@ -91,6 +110,8 @@ data class ReportGridCell(
     val value: String,
     val valueColor: Color = TextPrimary
 )
+
+val LocalReportRowIndex = compositionLocalOf { 0 }
 
 @Composable
 fun ReportActionPillButton(
@@ -140,7 +161,6 @@ fun ReportMetricGrid(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
-    // Adaptive columns: 2 on mobile, 3 on medium tablet, 4 on expanded tablet
     val columnCount = tokens.gridColumns.coerceAtLeast(1)
     val rows = remember(metrics, columnCount) { metrics.chunked(columnCount) }
 
@@ -250,52 +270,306 @@ fun ReportMetricCard(
     }
 }
 
+private fun resolveTableColumnWidth(label: String): Dp {
+    val clean = label.lowercase().trim()
+    return when {
+        clean.contains("branch") -> 220.dp
+        clean.contains("code") || clean.contains("invoice") || clean.contains("bill") -> 150.dp
+        clean.contains("date") -> 130.dp
+        clean.contains("name") || clean.contains("customer") || clean.contains("prospect") || clean.contains("supplier") -> 160.dp
+        clean.contains("phone") || clean.contains("mobile") -> 130.dp
+        clean.contains("source") -> 110.dp
+        clean.contains("type") -> 130.dp
+        clean.contains("priority") -> 100.dp
+        clean.contains("status") -> 100.dp
+        clean.contains("budget") || clean.contains("amount") || clean.contains("value") || clean.contains("tax") || clean.contains("total") -> 120.dp
+        clean.contains("rep") || clean.contains("salesperson") || clean.contains("assigned") -> 140.dp
+        else -> 140.dp
+    }
+}
+
+/**
+ * Standard ERP Table Header row with strict single-line ellipsis clamping.
+ */
 @Composable
-fun ReportDetailGridBox(
-    rows: List<List<ReportGridCell>>,
+fun ReportTableHeader(
+    columns: List<Pair<String, Dp>>,
     modifier: Modifier = Modifier
 ) {
-    val tokens = LocalAppTokens.current
-    val cornerRadius = tokens.cardCornerRadius * 0.65f
-    val borderThickness = tokens.extraPadding * 0.1f
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(cornerRadius))
-            .background(Primary_background)
-            .border(borderThickness, grey_border, RoundedCornerShape(cornerRadius))
-            .padding(tokens.extraPadding * 1.2f),
-        verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 1.1f)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = headerBg
     ) {
-        rows.forEach { rowCells ->
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.8f)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                rowCells.forEach { cell ->
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.25f)
+                columns.forEach { (columnName, columnWidth) ->
+                    Box(
+                        modifier = Modifier
+                            .width(columnWidth)
+                            .padding(end = 12.dp),
+                        contentAlignment = Alignment.CenterStart
                     ) {
                         Text(
-                            text = cell.label,
-                            fontSize = tokens.caption,
-                            fontWeight = FontWeight.Normal,
-                            color = mutedText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = cell.value,
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = cell.valueColor,
+                            text = columnName,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+            }
+            HorizontalDivider(color = sectionBorder, thickness = 1.dp)
+        }
+    }
+}
+
+/**
+ * Standard ERP Table Data row.
+ */
+@Composable
+fun ReportTableRow(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = whiteBg
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                content()
+            }
+            HorizontalDivider(color = grey_border, thickness = 1.dp)
+        }
+    }
+}
+
+/**
+ * Individual Table Data Cell enforcing strict 1-line truncation across all columns.
+ */
+@Composable
+fun ReportTableCell(
+    width: Dp,
+    modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.CenterStart,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .width(width)
+            .padding(end = 12.dp),
+        contentAlignment = alignment
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            CompositionLocalProvider(
+                LocalTextStyle provides TextStyle(
+                    fontSize = 13.sp,
+                    color = TextPrimary
+                )
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+/**
+ * Pill badge using theme light_grey and TextSecondary with single-line clamping.
+ */
+@Composable
+fun ReportTablePillBadge(
+    text: String,
+    bgColor: Color = light_grey,
+    textColor: Color = TextSecondary
+) {
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = bgColor
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+    }
+}
+
+/**
+ * Action cell rendering a 3-dot dropdown menu.
+ */
+@Composable
+fun ReportTableActionCell(
+    actions: List<MenuAction>,
+    modifier: Modifier = Modifier,
+    width: Dp = 80.dp
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .width(width)
+            .padding(end = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = "Actions",
+                tint = headerGrey,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(whiteBg)
+        ) {
+            actions.forEach { action ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = action.label,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextPrimary
+                        )
+                    },
+                    leadingIcon = {
+                        action.icon?.let { iconVec ->
+                            Icon(
+                                imageVector = iconVec,
+                                contentDescription = action.label,
+                                tint = headerGrey,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    },
+                    onClick = {
+                        expanded = false
+                        action.onClick()
+                    }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Data table row renderer matching Image 1 layout.
+ */
+@Composable
+fun ReportDetailGridBox(
+    rows: List<List<ReportGridCell>>,
+    modifier: Modifier = Modifier
+) {
+    val allCells = remember(rows) { rows.flatten() }
+    val rowIndex = LocalReportRowIndex.current
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(whiteBg)
+    ) {
+        if (rowIndex == 0) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = headerBg
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        allCells.forEach { cell ->
+                            val colWidth = resolveTableColumnWidth(cell.label)
+                            Box(
+                                modifier = Modifier
+                                    .width(colWidth)
+                                    .padding(end = 12.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    text = cell.label,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = sectionBorder, thickness = 1.dp)
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = whiteBg
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    allCells.forEach { cell ->
+                        val colWidth = resolveTableColumnWidth(cell.label)
+                        Box(
+                            modifier = Modifier
+                                .width(colWidth)
+                                .padding(end = 12.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            val isBranch = cell.label.contains("branch", ignoreCase = true) &&
+                                    cell.value.isNotBlank() && cell.value != "—"
+
+                            if (isBranch) {
+                                ReportTablePillBadge(
+                                    text = cell.value,
+                                    bgColor = light_grey,
+                                    textColor = TextSecondary
+                                )
+                            } else {
+                                Text(
+                                    text = cell.value.ifBlank { "—" },
+                                    fontSize = 13.sp,
+                                    fontWeight = if (cell.label.contains("Code", true) || cell.label.contains("Number", true) || cell.label.contains("No", true)) FontWeight.Medium else FontWeight.Normal,
+                                    color = cell.valueColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider(color = grey_border, thickness = 1.dp)
             }
         }
     }
@@ -307,19 +581,41 @@ fun ReportInlineMetricRow(
     modifier: Modifier = Modifier,
     trailingContent: @Composable () -> Unit
 ) {
-    val tokens = LocalAppTokens.current
-    Row(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        color = whiteBg
     ) {
-        Text(
-            text = label,
-            fontSize = tokens.bodySmall,
-            fontWeight = FontWeight.Normal,
-            color = TextSecondary
-        )
-        trailingContent()
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.width(180.dp)) {
+                    Text(
+                        text = label,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    CompositionLocalProvider(
+                        LocalTextStyle provides TextStyle(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = TextSecondary
+                        )
+                    ) {
+                        trailingContent()
+                    }
+                }
+            }
+            HorizontalDivider(color = sectionBorder, thickness = 1.dp)
+        }
     }
 }
 
@@ -328,25 +624,52 @@ fun ReportCardFooterCaption(
     text: String,
     modifier: Modifier = Modifier
 ) {
-    val tokens = LocalAppTokens.current
-    Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalDivider(color = dividerColor)
-        Spacer(Modifier.height(tokens.extraPadding * 0.8f))
-        Text(
-            text = text,
-            fontSize = tokens.caption,
-            fontWeight = FontWeight.Normal,
-            color = mutedText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+    val cleanText = text.trim()
+    val parts = if (cleanText.contains(":")) {
+        cleanText.split(":", limit = 2)
+    } else {
+        listOf("Information", cleanText)
+    }
+    val label = parts.getOrNull(0)?.trim().orEmpty().ifBlank { "Date" }
+    val value = parts.getOrNull(1)?.trim().orEmpty().ifBlank { cleanText }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = whiteBg
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.width(180.dp)) {
+                    Text(
+                        text = label,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = headerGrey,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = value,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            HorizontalDivider(color = sectionBorder, thickness = 1.dp)
+        }
     }
 }
 
-/**
- * Reusable action bar for reports that automatically shows Share, Export, and Print
- * buttons based on LocalScreenPermissions.
- */
 @Composable
 fun ReportActionButtonsRow(
     modifier: Modifier = Modifier,
@@ -432,6 +755,8 @@ fun <T> ReportInfinitelyPaginatedScaffold(
     val filterDrawerState = rememberFilterDrawerState()
     var blurRadius by remember { mutableStateOf(tokens.extraPadding * 0f) }
 
+    val horizontalTableScrollState = rememberScrollState()
+
     val latestPagingState by rememberUpdatedState(pagingState)
     val latestOnLoadMore by rememberUpdatedState(onLoadMore)
 
@@ -482,7 +807,6 @@ fun <T> ReportInfinitelyPaginatedScaffold(
                         .weight(1f)
                 )
             } else {
-                // Render only the action buttons allowed by LocalScreenPermissions
                 ReportActionButtonsRow(
                     onShareClick = {
                         if (onShareClick != null && !autoExportCsv) {
@@ -516,7 +840,7 @@ fun <T> ReportInfinitelyPaginatedScaffold(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = tokens.extraPadding * 1.2f)
+                    contentPadding = PaddingValues(bottom = tokens.extraPadding * 2f)
                 ) {
                     item(key = "search_filter_bar") {
                         SearchFilterBar(
@@ -529,21 +853,57 @@ fun <T> ReportInfinitelyPaginatedScaffold(
                             height = tokens.fieldHeight
                         )
                     }
+
                     item(key = "metrics_grid") {
                         ReportMetricGrid(metrics = metrics)
                         Spacer(Modifier.height(tokens.extraPadding * 1.5f))
                     }
+
                     item(key = "section_header") {
-                        Text(
-                            text = sectionTitle,
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = title_color,
-                            modifier = Modifier.padding(
-                                horizontal = tokens.screenPadding,
-                                vertical = tokens.extraPadding * 0.4f
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = tokens.screenPadding,
+                                    vertical = tokens.extraPadding * 0.4f
+                                ),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = sectionTitle,
+                                fontSize = tokens.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = title_color
                             )
-                        )
+
+                            if (filteredItems.isNotEmpty()) {
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = primary_light,
+                                    border = BorderStroke(1.dp, Primary.copy(alpha = 0.2f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.SwapHoriz,
+                                            contentDescription = null,
+                                            tint = Primary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = "Scroll horizontally ⇄",
+                                            fontSize = tokens.label,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Primary
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     if (filteredItems.isEmpty()) {
@@ -562,41 +922,6 @@ fun <T> ReportInfinitelyPaginatedScaffold(
                                 )
                             }
                         }
-                    } else if (tokens.isTablet) {
-                        // Two-column card grid on tablet screens
-                        val chunkedRows = filteredItems.chunked(2)
-                        itemsIndexed(
-                            items = chunkedRows,
-                            key = { rowIndex, rowRecords ->
-                                val firstKey = try {
-                                    itemKey(rowRecords.first())
-                                } catch (_: Exception) {
-                                    ""
-                                }.trim().ifBlank { "item" }
-                                "tablet_row_${firstKey}_$rowIndex"
-                            }
-                        ) { _, rowRecords ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Max)
-                                    .padding(horizontal = tokens.screenPadding),
-                                horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                            ) {
-                                rowRecords.forEach { record ->
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                    ) {
-                                        itemContent(record)
-                                    }
-                                }
-                                if (rowRecords.size == 1) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
                     } else {
                         itemsIndexed(
                             items = filteredItems,
@@ -605,8 +930,16 @@ fun <T> ReportInfinitelyPaginatedScaffold(
                                 val cleanKey = rawKey.trim().ifBlank { "item" }
                                 "${cleanKey}_$index"
                             }
-                        ) { _, record ->
-                            itemContent(record)
+                        ) { index, record ->
+                            CompositionLocalProvider(LocalReportRowIndex provides index) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(horizontalTableScrollState)
+                                ) {
+                                    itemContent(record)
+                                }
+                            }
                         }
                     }
 

@@ -2,31 +2,27 @@
 
 package com.cuso.tailor.view.home.reports.service.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.service.ServicePerformanceSlaItemDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.home.reports.*
 import com.cuso.tailor.viewmodel.ReportViewModel
+import androidx.compose.material3.Text
 
 @Composable
 fun ServicePerformanceSlaReportScreen(
@@ -34,7 +30,6 @@ fun ServicePerformanceSlaReportScreen(
     onViewDetail: (ServicePerformanceSlaItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.serviceSlaSummary.collectAsState()
     val pagingState by viewModel.serviceSlaPaging.collectAsState()
     val filteredList by viewModel.filteredServiceSlaList.collectAsState()
@@ -113,6 +108,20 @@ fun ServicePerformanceSlaReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Order Code" to 140.dp,
+        "Customer Name" to 160.dp,
+        "Customer Phone" to 130.dp,
+        "Order Type" to 130.dp,
+        "Priority" to 110.dp,
+        "Order Date" to 130.dp,
+        "Due Date" to 130.dp,
+        "Delivered At" to 130.dp,
+        "Status" to 110.dp,
+        "SLA Status" to 120.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Service Performance & SLA Report",
         subtitle = null,
@@ -145,7 +154,7 @@ fun ServicePerformanceSlaReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Service SLA report export started") },
         onClose = onClose,
         emptyMessage = "No service orders found."
-    ) { item ->
+    ) { item: ServicePerformanceSlaItemDto ->
         val badgeText = when {
             item.slaStatus.equals("On Time", true) -> greentext
             item.slaStatus.equals("Breached", true) -> redText
@@ -157,46 +166,63 @@ fun ServicePerformanceSlaReportScreen(
             else -> yellowBg
         }
 
-        DataCard(
-            item = item,
-            title = item.customerName.ifBlank { "--" },
-            subtitle = item.orderCode.ifBlank { "--" },
-            topBadgeText = item.slaStatus.ifBlank { "--" },
-            topBadgeTextColor = badgeText,
-            topBadgeBgColor = badgeBg,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(label = "View Details", icon = Icons.Default.Visibility, onClick = { onViewDetail(item) })
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Contact number") {
-                        Text(
-                            text = item.customerPhone.ifBlank { "--" },
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Order Type", viewModel.formatStatusLabel(item.orderType)),
-                                ReportGridCell("Priority", item.priority.ifBlank { "--" }),
-                                ReportGridCell("Status", viewModel.formatStatusLabel(item.status))
-                            ),
-                            listOf(
-                                ReportGridCell("Order Date", viewModel.formatDate(item.orderDate)),
-                                ReportGridCell("Due Date", viewModel.formatDate(item.dueDate)),
-                                ReportGridCell("Delivered At", viewModel.formatDate(item.deliveredAt))
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "SLA: ${item.slaStatus.ifBlank { "--" }}")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(item.orderCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.customerName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.customerPhone.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatStatusLabel(item.orderType), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.priority.ifBlank { "Normal" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.orderDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.dueDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.deliveredAt), fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(viewModel.formatStatusLabel(item.status), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    ReportTablePillBadge(text = item.slaStatus.ifBlank { "On Time" }, bgColor = badgeBg, textColor = badgeText)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

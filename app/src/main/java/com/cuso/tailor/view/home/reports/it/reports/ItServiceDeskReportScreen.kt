@@ -2,22 +2,13 @@
 
 package com.cuso.tailor.view.home.reports.it.reports
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.HeadsetMic
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,17 +17,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.ItServiceDeskReportItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
-import com.cuso.tailor.ui.theme.dividerColor
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.mutedText
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.redBg
@@ -44,15 +35,16 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
 @Composable
@@ -61,7 +53,6 @@ fun ItServiceDeskReportScreen(
     onViewTicketAudit: (ItServiceDeskReportItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.itServiceDeskSummary.collectAsState()
     val pagingState by viewModel.itServiceDeskPagingState.collectAsState()
     val filteredList by viewModel.filteredItServiceDeskList.collectAsState()
@@ -155,6 +146,21 @@ fun ItServiceDeskReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Ticket ID" to 130.dp,
+        "Subject" to 170.dp,
+        "Requester" to 150.dp,
+        "Department" to 140.dp,
+        "Category" to 130.dp,
+        "Priority" to 110.dp,
+        "Assigned Tech" to 150.dp,
+        "Linked Asset" to 150.dp,
+        "SLA Milestone" to 130.dp,
+        "Target SLA" to 130.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "IT Service Desk Report",
         subtitle = null,
@@ -189,106 +195,89 @@ fun ItServiceDeskReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("IT service desk report export started") },
         onClose = onClose,
         emptyMessage = "No service desk tickets found."
-    ) { item ->
+    ) { item: ItServiceDeskReportItemDto ->
         val (statusTextColor, statusBgColor) = when (item.statusBadge.lowercase()) {
             "open", "resolved", "closed" -> greentext to greenBg
             "in progress" -> yellowText to yellowBg
             else -> redText to redBg
         }
-        val slaColor = if (item.slaStatus.contains("breach", ignoreCase = true)) redText else greentext
+        val (slaTextColor, slaBgColor) = if (item.slaStatus.contains("breach", ignoreCase = true)) {
+            redText to redBg
+        } else {
+            greentext to greenBg
+        }
         val priorityColor = when (item.priority.lowercase()) {
             "critical", "high" -> redText
             "medium" -> yellowText
             else -> TextPrimary
         }
 
-        DataCard(
-            item = item,
-            title = item.ticketId.ifBlank { "--" },
-            subtitle = item.subject.ifBlank { "--" },
-            topBadgeText = item.statusBadge.ifBlank { "--" },
-            topBadgeTextColor = statusTextColor,
-            topBadgeBgColor = statusBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Ticket Audit",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewTicketAudit(item) }
-                )
-            ),
-            onClick = onViewTicketAudit,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Linked Asset") {
-                        Text(
-                            text = item.relatedAsset.ifBlank { "General IT Inquiry" },
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Category", item.category.ifBlank { "--" }),
-                                ReportGridCell("SLA Milestone", item.slaStatus.ifBlank { "--" }, valueColor = slaColor),
-                                ReportGridCell("Requester", item.requesterName.ifBlank { "--" })
-                            ),
-                            listOf(
-                                ReportGridCell("Assigned Tech", item.technician.ifBlank { "--" }),
-                                ReportGridCell("Priority", item.priority.ifBlank { "--" }, valueColor = priorityColor),
-                                ReportGridCell("Department", item.requesterDept.ifBlank { "--" })
-                            )
-                        )
-                    )
-
-                    HorizontalDivider(color = dividerColor)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.5f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CalendarToday,
-                                contentDescription = null,
-                                tint = mutedText,
-                                modifier = Modifier.size(tokens.iconSize * 0.75f)
-                            )
-                            Text(
-                                text = "Target SLA: ${viewModel.formatDate(item.targetResolutionTime)}",
-                                fontSize = tokens.caption,
-                                color = mutedText
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.clickable { onViewTicketAudit(item) },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.4f)
-                        ) {
-                            Text(
-                                text = "View ticket audit",
-                                fontSize = tokens.bodySmall,
-                                fontWeight = FontWeight.Medium,
-                                color = Primary
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = "View ticket audit",
-                                tint = Primary,
-                                modifier = Modifier.size(tokens.iconSize * 0.8f)
-                            )
-                        }
-                    }
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 130.dp) {
+                    Text(item.ticketId.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.subject.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.requesterName.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.requesterDept.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.category.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(
+                        text = item.priority.ifBlank { "—" },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = priorityColor
+                    )
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.technician.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.relatedAsset.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    ReportTablePillBadge(text = item.slaStatus.ifBlank { "ON TRACK" }, bgColor = slaBgColor, textColor = slaTextColor)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.targetResolutionTime), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = item.statusBadge.ifBlank { "—" }, bgColor = statusBgColor, textColor = statusTextColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Ticket Audit",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewTicketAudit(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

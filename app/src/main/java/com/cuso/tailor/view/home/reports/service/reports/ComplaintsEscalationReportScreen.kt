@@ -2,31 +2,27 @@
 
 package com.cuso.tailor.view.home.reports.service.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.service.ComplaintEscalationItemDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.home.reports.*
 import com.cuso.tailor.viewmodel.ReportViewModel
+import androidx.compose.material3.Text
 
 @Composable
 fun ComplaintsEscalationReportScreen(
@@ -34,7 +30,6 @@ fun ComplaintsEscalationReportScreen(
     onViewDetail: (ComplaintEscalationItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.complaintsSummary.collectAsState()
     val pagingState by viewModel.complaintsPaging.collectAsState()
     val filteredList by viewModel.filteredComplaintsList.collectAsState()
@@ -120,6 +115,20 @@ fun ComplaintsEscalationReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Complaint Code" to 140.dp,
+        "Customer Name" to 160.dp,
+        "Customer Phone" to 130.dp,
+        "Garment Name" to 150.dp,
+        "Complaint Category" to 150.dp,
+        "Severity" to 110.dp,
+        "Complaint Title" to 160.dp,
+        "SLA Status" to 120.dp,
+        "Target Date" to 130.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Complaints & Escalation Report",
         subtitle = null,
@@ -154,56 +163,77 @@ fun ComplaintsEscalationReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Complaints report export started") },
         onClose = onClose,
         emptyMessage = "No complaints or escalations found."
-    ) { item ->
+    ) { item: ComplaintEscalationItemDto ->
         val isResolved = item.status.equals("Resolved", true)
         val badgeText = if (isResolved) greentext else if (item.slaBreached) redText else yellowText
         val badgeBg = if (isResolved) greenBg else if (item.slaBreached) redBg else yellowBg
 
-        DataCard(
-            item = item,
-            title = item.customerName.ifBlank { "--" },
-            subtitle = "${item.complaintCode.ifBlank { "--" }}  •  ${item.garmentName.ifBlank { "--" }}",
-            topBadgeText = item.status.ifBlank { "Open" },
-            topBadgeTextColor = badgeText,
-            topBadgeBgColor = badgeBg,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(label = "View Details", icon = Icons.Default.Visibility, onClick = { onViewDetail(item) })
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Severity & Title") {
-                        Text(
-                            text = "${item.severity.ifBlank { "--" }}  •  ${item.complaintTitle.ifBlank { "--" }}",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = if (item.severity.equals("Critical", true)) redText else TextPrimary
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Category", item.complaintCategory.ifBlank { "--" }),
-                                ReportGridCell("Sub-Category", item.defectSubCategory.ifBlank { "--" }),
-                                ReportGridCell("SLA", if (item.slaBreached) "Breached" else "Within SLA")
-                            ),
-                            listOf(
-                                ReportGridCell("Root Cause", item.rootCauseCategory.ifBlank { "--" }),
-                                ReportGridCell("Resolution", item.resolutionAction.ifBlank { "--" }),
-                                ReportGridCell("Approval", viewModel.formatStatusLabel(item.approvalStatus))
-                            ),
-                            listOf(
-                                ReportGridCell("Contact", item.customerPhone.ifBlank { "--" }),
-                                ReportGridCell("Target Date", viewModel.formatDate(item.targetResolutionDate)),
-                                ReportGridCell("Logged On", viewModel.formatDate(item.createdAt))
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Garment category: ${item.garmentCategory.ifBlank { "--" }}")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(item.complaintCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.customerName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.customerPhone.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.garmentName.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.complaintCategory.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(
+                        text = item.severity.ifBlank { "—" },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (item.severity.equals("Critical", true)) redText else TextPrimary
+                    )
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.complaintTitle.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    ReportTablePillBadge(
+                        text = if (item.slaBreached) "Breached" else "Within SLA",
+                        bgColor = if (item.slaBreached) redBg else greenBg,
+                        textColor = if (item.slaBreached) redText else greentext
+                    )
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.targetResolutionDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = item.status.ifBlank { "Open" }, bgColor = badgeBg, textColor = badgeText)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

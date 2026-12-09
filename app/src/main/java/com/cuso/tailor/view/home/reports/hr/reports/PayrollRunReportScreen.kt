@@ -1,12 +1,8 @@
-
 @file:Suppress("unused")
 
 package com.cuso.tailor.view.home.reports.hr.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CheckCircleOutline
@@ -21,16 +17,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.PayrollRunRecordDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
-import com.cuso.tailor.ui.theme.mutedText
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
@@ -39,16 +35,16 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
 @Composable
@@ -57,7 +53,6 @@ fun PayrollRunReportScreen(
     onViewDetail: (PayrollRunRecordDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val analytics by viewModel.payrollAnalytics.collectAsState()
     val pagingState by viewModel.payrollPagingState.collectAsState()
     val filteredList by viewModel.filteredPayrollList.collectAsState()
@@ -145,6 +140,18 @@ fun PayrollRunReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Pay Period" to 130.dp,
+        "Frequency" to 120.dp,
+        "Total Employees" to 140.dp,
+        "Salaried" to 110.dp,
+        "Piece Rate" to 110.dp,
+        "Executed By" to 150.dp,
+        "Updated Date" to 130.dp,
+        "Status" to 120.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Payroll Run Audit & Analytics Report",
         subtitle = "AUDIT CONSOLE",
@@ -177,7 +184,7 @@ fun PayrollRunReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Payroll audit report export started") },
         onClose = onClose,
         emptyMessage = "No payroll runs found."
-    ) { item ->
+    ) { item: PayrollRunRecordDto ->
         val statusUpper = item.status.uppercase()
         val (statusTextColor, statusBgColor) = when (item.status.lowercase()) {
             "paid", "approved", "calculated" -> greentext to greenBg
@@ -187,52 +194,55 @@ fun PayrollRunReportScreen(
         val payPeriod = "${item.payrollMonth}/${item.payrollYear}"
         val updatedDate = viewModel.formatDate(item.updatedAt)
 
-        DataCard(
-            item = item,
-            title = "Payroll Run - $payPeriod",
-            subtitle = "Pay Period: $payPeriod  •  Cadence: ${item.payFrequency}",
-            topBadgeText = statusUpper,
-            topBadgeTextColor = statusTextColor,
-            topBadgeBgColor = statusBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Cadence") {
-                        Text(
-                            text = item.payFrequency.ifBlank { "--" },
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Normal,
-                            color = mutedText
-                        )
-                    }
-
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Employees", item.employeeCounts.total.toString()),
-                                ReportGridCell("Salaried", item.employeeCounts.monthlySalary.toString()),
-                                ReportGridCell("Piece Rate", item.employeeCounts.pieceRate.toString())
-                            ),
-                            listOf(
-                                ReportGridCell("Executed By", item.createdBy?.fullName ?: "--"),
-                                ReportGridCell("Updated On", updatedDate),
-                                ReportGridCell("Status", statusUpper, valueColor = statusTextColor)
-                            )
-                        )
-                    )
-
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Updated on $updatedDate")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 130.dp) {
+                    Text(payPeriod, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.payFrequency.ifBlank { "Monthly" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.employeeCounts.total.toString(), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.employeeCounts.monthlySalary.toString(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.employeeCounts.pieceRate.toString(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.createdBy?.fullName ?: "—", fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(updatedDate, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    ReportTablePillBadge(text = statusUpper, bgColor = statusBgColor, textColor = statusTextColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

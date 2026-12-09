@@ -2,10 +2,7 @@
 
 package com.cuso.tailor.view.home.reports.sales.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CheckCircleOutline
@@ -13,6 +10,7 @@ import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.StarOutline
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,17 +20,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.CustomerCreditReceivableItemDto
 import com.cuso.tailor.model.report.CustomerDormantWinbackItemDto
 import com.cuso.tailor.model.report.CustomerLtvRevenueItemDto
 import com.cuso.tailor.model.report.CustomerMasterRegisterItemDto
 import com.cuso.tailor.ui.theme.Primary
+import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
@@ -41,15 +42,16 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
+import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
 @Composable
@@ -58,7 +60,6 @@ fun CustomerMasterDirectoryReportScreen(
     onViewDetail: (CustomerMasterRegisterItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.custMasterSummary.collectAsState()
     val pagingState by viewModel.custMasterPaging.collectAsState()
     val filteredList by viewModel.filteredCustMasterList.collectAsState()
@@ -123,6 +124,20 @@ fun CustomerMasterDirectoryReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Customer Code" to 130.dp,
+        "Customer Name" to 170.dp,
+        "Type" to 120.dp,
+        "Tier" to 110.dp,
+        "Mobile" to 130.dp,
+        "Contact Method" to 140.dp,
+        "Credit Limit" to 130.dp,
+        "Branch" to 140.dp,
+        "Location" to 140.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Customer Master Directory Report",
         sectionTitle = "Registered Customer Accounts",
@@ -149,38 +164,68 @@ fun CustomerMasterDirectoryReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Customer directory report export started") },
         onClose = onClose,
         emptyMessage = "No customers found."
-    ) { item ->
+    ) { item: CustomerMasterRegisterItemDto ->
         val isActive = item.status.equals("active", ignoreCase = true)
-        DataCard(
-            item = item,
-            title = item.fullName.ifBlank { "--" },
-            subtitle = "${item.customerCode}  •  ${item.customerType}",
-            topBadgeText = item.status.ifBlank { "--" },
-            topBadgeTextColor = if (isActive) greentext else redText,
-            topBadgeBgColor = if (isActive) greenBg else redBg,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Mobile", item.mobileNumber.ifBlank { "--" }),
-                                ReportGridCell("Tier", item.customerLevel.ifBlank { "--" }),
-                                ReportGridCell("Contact", item.preferredContactMethod.ifBlank { "--" })
-                            ),
-                            listOf(
-                                ReportGridCell("Credit Limit", viewModel.formatCurrency(item.creditLimit)),
-                                ReportGridCell("Branch", item.branch.ifBlank { "--" }),
-                                ReportGridCell("Location", item.location.ifBlank { "--" })
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Registered on ${viewModel.formatDate(item.createdAt)}")
-                }
+        val (badgeText, badgeBg) = if (isActive) greentext to greenBg else redText to redBg
+
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 130.dp) {
+                    Text(item.customerCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.fullName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.customerType.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.customerLevel.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.mobileNumber.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.preferredContactMethod.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.creditLimit), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.branch.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.location.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = item.status.ifBlank { "—" }, bgColor = badgeBg, textColor = badgeText)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }
 
@@ -190,7 +235,6 @@ fun CustomerLtvRevenueReportScreen(
     onViewDetail: (CustomerLtvRevenueItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.custLtvSummary.collectAsState()
     val pagingState by viewModel.custLtvPaging.collectAsState()
     val filteredList by viewModel.filteredCustLtvList.collectAsState()
@@ -255,6 +299,20 @@ fun CustomerLtvRevenueReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Customer Code" to 130.dp,
+        "Customer Name" to 170.dp,
+        "Tier" to 110.dp,
+        "Type" to 120.dp,
+        "Mobile" to 130.dp,
+        "Total Orders" to 120.dp,
+        "Lifetime Spend" to 140.dp,
+        "Avg Order Value" to 140.dp,
+        "Outstanding Due" to 140.dp,
+        "Last Order Date" to 130.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Customer Lifetime Value & Revenue",
         sectionTitle = "LTV & Spend Ranking",
@@ -281,45 +339,70 @@ fun CustomerLtvRevenueReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Customer LTV report export started") },
         onClose = onClose,
         emptyMessage = "No customer LTV records found."
-    ) { item ->
-        DataCard(
-            item = item,
-            title = item.fullName.ifBlank { "--" },
-            subtitle = "${item.customerCode}  •  ${item.customerLevel}",
-            topBadgeText = "${item.totalOrdersCount} Orders",
-            topBadgeTextColor = Primary,
-            topBadgeBgColor = primary_light,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Lifetime Spend") {
-                        Text(
-                            text = viewModel.formatCurrency(item.lifetimeSpend),
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = greentext
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Orders", item.totalOrdersCount.toString()),
-                                ReportGridCell("Avg Order", viewModel.formatCurrency(item.averageOrderValue)),
-                                ReportGridCell("Outstanding", viewModel.formatCurrency(item.outstandingBalance), valueColor = if (item.outstandingBalance > 0) redText else greentext)
-                            ),
-                            listOf(
-                                ReportGridCell("Mobile", item.mobileNumber.ifBlank { "--" }),
-                                ReportGridCell("Type", item.customerType.ifBlank { "--" }),
-                                ReportGridCell("Last Order", viewModel.formatDate(item.lastOrderDate))
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Customer since ${viewModel.formatDate(item.createdAt)}")
-                }
+    ) { item: CustomerLtvRevenueItemDto ->
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 130.dp) {
+                    Text(item.customerCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.fullName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.customerLevel.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.customerType.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.mobileNumber.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.totalOrdersCount.toString(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.lifetimeSpend), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = greentext)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.averageOrderValue), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(
+                        text = viewModel.formatCurrency(item.outstandingBalance),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (item.outstandingBalance > 0) redText else greentext
+                    )
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.lastOrderDate), fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }
 
@@ -329,7 +412,6 @@ fun CustomerCreditReceivablesReportScreen(
     onViewDetail: (CustomerCreditReceivableItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.custCreditSummary.collectAsState()
     val pagingState by viewModel.custCreditPaging.collectAsState()
     val filteredList by viewModel.filteredCustCreditList.collectAsState()
@@ -378,6 +460,21 @@ fun CustomerCreditReceivablesReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Customer Code" to 130.dp,
+        "Customer Name" to 170.dp,
+        "Tier" to 110.dp,
+        "Type" to 120.dp,
+        "Mobile" to 130.dp,
+        "Credit Limit" to 130.dp,
+        "Utilization" to 110.dp,
+        "Credit Terms" to 120.dp,
+        "Unpaid Orders" to 120.dp,
+        "Outstanding Due" to 140.dp,
+        "Oldest Due" to 130.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Customer Credit & Receivable Audit",
         sectionTitle = "Outstanding Credit Accounts",
@@ -397,45 +494,69 @@ fun CustomerCreditReceivablesReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Credit receivables report export started") },
         onClose = onClose,
         emptyMessage = "No outstanding credit receivables found."
-    ) { item ->
-        DataCard(
-            item = item,
-            title = item.fullName.ifBlank { "--" },
-            subtitle = "${item.customerCode.ifBlank { "--" }}  •  ${item.customerLevel.ifBlank { "--" }}",
-            topBadgeText = "${item.unpaidOrdersCount} Unpaid",
-            topBadgeTextColor = redText,
-            topBadgeBgColor = redBg,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Outstanding Balance") {
-                        Text(
-                            text = viewModel.formatCurrency(item.outstandingBalance),
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = redText
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Credit Limit", viewModel.formatCurrency(item.creditLimit)),
-                                ReportGridCell("Utilization", item.utilizationPercentage.ifBlank { "0%" }),
-                                ReportGridCell("Terms", "${item.creditPeriodDays} days")
-                            ),
-                            listOf(
-                                ReportGridCell("Mobile", item.mobileNumber.ifBlank { "--" }),
-                                ReportGridCell("Type", item.customerType.ifBlank { "--" }),
-                                ReportGridCell("Oldest Due", viewModel.formatDate(item.oldestDueDate))
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Oldest due date: ${viewModel.formatDate(item.oldestDueDate)}")
-                }
+    ) { item: CustomerCreditReceivableItemDto ->
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 130.dp) {
+                    Text(item.customerCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.fullName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.customerLevel.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.customerType.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.mobileNumber.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.creditLimit), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.utilizationPercentage.ifBlank { "0%" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text("${item.creditPeriodDays} days", fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    ReportTablePillBadge(text = "${item.unpaidOrdersCount} Unpaid", bgColor = redBg, textColor = redText)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.outstandingBalance), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = redText)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.oldestDueDate), fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }
 
@@ -445,7 +566,6 @@ fun CustomerDormantWinbackReportScreen(
     onViewDetail: (CustomerDormantWinbackItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.custDormantSummary.collectAsState()
     val pagingState by viewModel.custDormantPaging.collectAsState()
     val filteredList by viewModel.filteredCustDormantList.collectAsState()
@@ -494,6 +614,19 @@ fun CustomerDormantWinbackReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Customer Code" to 130.dp,
+        "Customer Name" to 170.dp,
+        "Tier" to 110.dp,
+        "Mobile" to 130.dp,
+        "Contact Method" to 140.dp,
+        "Lifetime Orders" to 130.dp,
+        "Lifetime Spend" to 140.dp,
+        "Last Order Date" to 130.dp,
+        "Inactivity" to 120.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Dormant Customer Win-back Report",
         sectionTitle = "Inactive Customer Roster",
@@ -513,38 +646,60 @@ fun CustomerDormantWinbackReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Dormant win-back report export started") },
         onClose = onClose,
         emptyMessage = "No dormant customers found."
-    ) { item ->
-        DataCard(
-            item = item,
-            title = item.fullName.ifBlank { "--" },
-            subtitle = "${item.customerCode.ifBlank { "--" }}  •  ${item.customerLevel.ifBlank { "--" }}",
-            topBadgeText = item.daysInactive.ifBlank { "--" },
-            topBadgeTextColor = yellowText,
-            topBadgeBgColor = yellowBg,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Preferred Contact") {
-                        Text(
-                            text = item.preferredContactMethod.ifBlank { "--" },
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Mobile", item.mobileNumber.ifBlank { "--" }),
-                                ReportGridCell("Orders", item.lifetimeOrdersCount.toString()),
-                                ReportGridCell("Past Spend", viewModel.formatCurrency(item.lifetimeSpend))
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Last order: ${viewModel.formatDate(item.lastOrderDate)}")
-                }
+    ) { item: CustomerDormantWinbackItemDto ->
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 130.dp) {
+                    Text(item.customerCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.fullName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.customerLevel.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.mobileNumber.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.preferredContactMethod.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.lifetimeOrdersCount.toString(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.lifetimeSpend), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = greentext)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.lastOrderDate), fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    ReportTablePillBadge(text = item.daysInactive.ifBlank { "—" }, bgColor = yellowBg, textColor = yellowText)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

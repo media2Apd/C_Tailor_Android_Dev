@@ -1,12 +1,8 @@
-
 @file:Suppress("unused")
 
 package com.cuso.tailor.view.home.reports.finance.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Cancel
@@ -21,17 +17,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.finance.PayablesAgingItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.activity_purple_bg
 import com.cuso.tailor.ui.theme.blueText
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.orangeBg
 import com.cuso.tailor.ui.theme.orangeText
 import com.cuso.tailor.ui.theme.primary_light
@@ -40,16 +38,16 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
 @Composable
@@ -58,7 +56,6 @@ fun PayablesAgingReportScreen(
     onViewDetail: (PayablesAgingItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.payablesAgingSummary.collectAsState()
     val pagingState by viewModel.payablesAgingPagingState.collectAsState()
     val filteredList by viewModel.filteredPayablesAgingList.collectAsState()
@@ -148,6 +145,20 @@ fun PayablesAgingReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Supplier Name" to 170.dp,
+        "Supplier Code" to 130.dp,
+        "Mobile" to 130.dp,
+        "Current" to 120.dp,
+        "1 - 30 Days" to 120.dp,
+        "31 - 60 Days" to 120.dp,
+        "61 - 90 Days" to 120.dp,
+        "90+ Days" to 120.dp,
+        "Total Payables" to 140.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Payables Aging Report (AP Aging)",
         subtitle = "6 Overdue Buckets",
@@ -178,7 +189,7 @@ fun PayablesAgingReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Payables aging report export started") },
         onClose = onClose,
         emptyMessage = "There are no outstanding aging supplier records to display."
-    ) { item ->
+    ) { item: PayablesAgingItemDto ->
         val total = if (item.totalOutstanding > 0.0) item.totalOutstanding else item.totalPayable
         val d1To30 = item.buckets?.days1To30 ?: item.days1To30
         val d31To60 = item.buckets?.days31To60 ?: item.days31To60
@@ -199,61 +210,68 @@ fun PayablesAgingReportScreen(
             else -> greentext to greenBg
         }
 
-        DataCard(
-            item = item,
-            title = item.supplierName.ifBlank { "--" },
-            subtitle = "Code: ${item.supplierCode.ifBlank { "--" }}",
-            topBadgeText = agingLabel,
-            topBadgeTextColor = badgeTextColor,
-            topBadgeBgColor = badgeBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Total Payables") {
-                        Text(
-                            text = viewModel.formatCurrency(total),
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("PHONE", item.mobileNumber.ifBlank { "--" }),
-                                ReportGridCell("CURRENT", viewModel.formatCurrency(item.current)),
-                                ReportGridCell("1 - 30 DAYS", viewModel.formatCurrency(d1To30))
-                            ),
-                            listOf(
-                                ReportGridCell("31 - 60 DAYS", viewModel.formatCurrency(d31To60)),
-                                ReportGridCell("61 - 90 DAYS", viewModel.formatCurrency(d61To90)),
-                                ReportGridCell("90+ DAYS", viewModel.formatCurrency(dOver90))
-                            )
-                        )
-                    )
-
-                    ReportInlineMetricRow(label = "Status") {
-                        Text(
-                            text = agingLabel,
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "As of ${viewModel.formatDate(summary?.asOfDate)}")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 170.dp) {
+                    Text(item.supplierName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.supplierCode.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.mobileNumber.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatCurrency(item.current), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatCurrency(d1To30), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatCurrency(d31To60), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatCurrency(d61To90), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatCurrency(dOver90), fontSize = 13.sp, color = redText)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(
+                        text = viewModel.formatCurrency(total),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = agingLabel, bgColor = badgeBgColor, textColor = badgeTextColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

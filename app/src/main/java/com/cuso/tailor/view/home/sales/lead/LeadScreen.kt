@@ -44,7 +44,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -55,6 +54,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.R
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
+import com.cuso.tailor.database.entities.LeadEntity
 import com.cuso.tailor.model.sales.GarmentCategoryDto
 import com.cuso.tailor.model.sales.LeadTableItem
 import com.cuso.tailor.model.sales.toLeadEntity
@@ -73,7 +73,10 @@ import com.cuso.tailor.viewmodel.SalesViewModel
 import com.cuso.tailor.viewmodel.SettingsViewModel
 import android.content.Context
 import android.provider.OpenableColumns
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import com.google.gson.Gson
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -255,6 +258,1656 @@ fun LeadInfoBanner(text: String) {
                         interactionSource = remember { MutableInteractionSource() }
                     ) { visible = false }
             )
+        }
+    }
+}
+
+enum class LeadViewTab(val label: String) {
+    LEAD_INFO("Lead Info"),
+    FOLLOW_UPS("Follow-ups"),
+    ACTIVITY_TIMELINE("Activity Timeline")
+}
+
+@Composable
+fun LeadKeyValueColumn(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = TextPrimary
+) {
+    val tokens = LocalAppTokens.current
+    Column(modifier = modifier) {
+        Text(text = label, fontSize = tokens.caption, color = headerGrey)
+        Spacer(Modifier.height(2.dp))
+        Text(text = value, fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = valueColor)
+    }
+}
+
+@Composable
+fun StepNumberPill(step: Int) {
+    val tokens = LocalAppTokens.current
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .border(1.dp, Primary.copy(alpha = 0.4f), CircleShape)
+            .background(primary_light),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = step.toString(),
+            fontSize = tokens.label,
+            fontWeight = FontWeight.Bold,
+            color = Primary
+        )
+    }
+}
+
+private fun formatTimeTo24Hour(timeStr: String): String {
+    if (timeStr.isBlank()) return ""
+    return try {
+        val trimmed = timeStr.trim()
+        if (trimmed.contains("AM", ignoreCase = true) || trimmed.contains("PM", ignoreCase = true)) {
+            val inFormat = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.ENGLISH)
+            val outFormat = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH)
+            val parsed = inFormat.parse(trimmed)
+            if (parsed != null) outFormat.format(parsed) else trimmed
+        } else {
+            trimmed
+        }
+    } catch (_: Exception) {
+        timeStr
+    }
+}
+
+@Composable
+fun AddFollowUpSheetContent(
+    lead: LeadEntity?,
+    onDismiss: () -> Unit,
+    salesViewModel: SalesViewModel
+) {
+    val tokens = LocalAppTokens.current
+
+    val todayFormatted = remember {
+        java.text.SimpleDateFormat("dd-MM-yyyy", java.util.Locale.ENGLISH).format(java.util.Date())
+    }
+    val currentTimeFormatted = remember {
+        java.text.SimpleDateFormat("hh:mm a", java.util.Locale.ENGLISH).format(java.util.Date())
+    }
+
+    var followUpDate by remember { mutableStateOf(todayFormatted) }
+    var followUpTime by remember { mutableStateOf(currentTimeFormatted) }
+    var followUpType by remember { mutableStateOf("Call") }
+    var remarks by remember { mutableStateOf("") }
+    var nextFollowUpDate by remember { mutableStateOf("") }
+    var nextFollowUpTime by remember { mutableStateOf("") }
+    var reminderEnabled by remember { mutableStateOf(true) }
+    var selectedReminderTime by remember { mutableStateOf("15 minutes before") }
+
+    val followUpTypes = listOf("Call", "Message", "Email", "Appointment", "Other")
+    val reminderOptions = listOf("15 minutes before", "30 minutes before", "1 hour before", "2 hours before")
+
+    val createFollowUpState by salesViewModel.createFollowUpState.collectAsStateWithLifecycle()
+    val isSaving = createFollowUpState is SaleState.Loading
+    val leadName = lead?.fullName?.ifBlank { "Lead Details" } ?: "Lead Details"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(0.9f)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = tokens.screenPadding, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(text = "Add Follow-up", fontSize = tokens.h2, fontWeight = FontWeight.Bold, color = title_color)
+                Text(text = "Schedule and record a follow-up for $leadName.", fontSize = tokens.caption, color = headerGrey)
+            }
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Close",
+                tint = headerGrey,
+                modifier = Modifier
+                    .size(tokens.iconSize)
+                    .clickable { onDismiss() }
+            )
+        }
+
+        HorizontalDivider(color = sectionBorder)
+
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = tokens.screenPadding, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.7f),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .border(1.dp, Primary.copy(alpha = 0.3f), CircleShape)
+                                    .background(primary_light),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = leadName.take(1).uppercase(),
+                                    fontSize = tokens.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Primary
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = leadName, fontSize = tokens.bodyMedium, fontWeight = FontWeight.SemiBold, color = title_color)
+                                Text(text = "Saree Blouse Blueprint", fontSize = tokens.caption, color = headerGrey)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
+                                    .background(greenBg)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(text = "Qualified", fontSize = tokens.caption, color = darkGreenBg, fontWeight = FontWeight.Medium)
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            LeadKeyValueColumn(modifier = Modifier.weight(1f), label = "LEAD SOURCE", value = "Walk-in")
+                            LeadKeyValueColumn(modifier = Modifier.weight(1f), label = "ASSIGNED TO", value = "Test User")
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            LeadKeyValueColumn(modifier = Modifier.weight(1f), label = "LEAD STATUS", value = "Qualified")
+                            LeadKeyValueColumn(modifier = Modifier.weight(1f), label = "LEAD VALUE", value = "${formatCurrency()}213")
+                        }
+                    }
+                }
+            }
+
+            item {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StepNumberPill(step = 1)
+                        Text("FOLLOW-UP DETAILS", fontSize = tokens.caption, fontWeight = FontWeight.Bold, color = headerGrey)
+                    }
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            FormLabel("Follow-up Date *")
+                            DatePickerField(value = followUpDate, onDateSelected = { followUpDate = it })
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            FormLabel("Follow-up Time *")
+                            TimePickerField(value = followUpTime, onTimeSelected = { followUpTime = it })
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    FormLabel("Follow-up Type *")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        followUpTypes.forEach { type ->
+                            val isSelected = followUpType == type
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
+                                    .background(if (isSelected) Primary else whiteBg)
+                                    .border(1.dp, if (isSelected) Primary else sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
+                                    .clickable { followUpType = type }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = type,
+                                    fontSize = tokens.caption,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isSelected) whiteBg else TextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StepNumberPill(step = 2)
+                        Text("INTERACTION DETAILS", fontSize = tokens.caption, fontWeight = FontWeight.Bold, color = headerGrey)
+                    }
+                    Spacer(Modifier.height(12.dp))
+
+                    FormLabel("Remarks / Discussion Summary")
+                    FormTextArea(
+                        value = remarks,
+                        onValueChange = { remarks = it },
+                        placeholder = "Enter discussion details, customer preferences, or notes..."
+                    )
+                }
+            }
+
+            item {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StepNumberPill(step = 3)
+                        Text("NEXT ACTION", fontSize = tokens.caption, fontWeight = FontWeight.Bold, color = headerGrey)
+                    }
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            FormLabel("Next Follow-up Date")
+                            DatePickerField(value = nextFollowUpDate, onDateSelected = { nextFollowUpDate = it })
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            FormLabel("Next Follow-up Time")
+                            TimePickerField(value = nextFollowUpTime, onTimeSelected = { nextFollowUpTime = it })
+                        }
+                    }
+                }
+            }
+
+            item {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StepNumberPill(step = 4)
+                        Text("REMINDER", fontSize = tokens.caption, fontWeight = FontWeight.Bold, color = headerGrey)
+                    }
+                    Spacer(Modifier.height(12.dp))
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.7f),
+                        color = Primary_background,
+                        border = BorderStroke(1.dp, sectionBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(tokens.screenPadding * 0.8f),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Reminder", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = title_color)
+                                Text("Notify Test before this follow-up", fontSize = tokens.caption, color = headerGrey)
+                            }
+                            MiniSwitch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
+                        }
+                    }
+
+                    if (reminderEnabled) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            reminderOptions.forEach { opt ->
+                                val isSelected = selectedReminderTime == opt
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
+                                        .background(if (isSelected) primary_light else whiteBg)
+                                        .border(1.dp, if (isSelected) Primary else sectionBorder, RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
+                                        .clickable { selectedReminderTime = opt }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = opt,
+                                        fontSize = tokens.caption,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isSelected) Primary else TextSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = whiteBg,
+            border = BorderStroke(1.dp, sectionBorder)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(tokens.screenPadding),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
+                    border = BorderStroke(1.dp, sectionBorder),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(tokens.buttonHeight)
+                ) {
+                    Text("Cancel", fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                Button(
+                    onClick = {
+                        val leadId = lead?.id ?: return@Button
+                        val minutesBefore = when (selectedReminderTime) {
+                            "15 minutes before" -> 15
+                            "30 minutes before" -> 30
+                            "1 hour before" -> 60
+                            "2 hours before" -> 120
+                            else -> 15
+                        }
+
+                        val request = com.cuso.tailor.viewmodel.CreateLeadFollowUpRequest(
+                            leadId = leadId,
+                            followUpDate = followUpDate.toIsoDate().ifBlank { followUpDate },
+                            followUpTime = formatTimeTo24Hour(followUpTime),
+                            followUpType = followUpType,
+                            remarks = remarks.trim(),
+                            nextFollowUpDate = nextFollowUpDate.toIsoDate().takeIf { it.isNotBlank() },
+                            nextFollowUpTime = formatTimeTo24Hour(nextFollowUpTime).takeIf { it.isNotBlank() },
+                            reminderEnabled = reminderEnabled,
+                            reminderMinutesBefore = if (reminderEnabled) minutesBefore else null,
+                            status = lead.status.takeIf { it.isNotBlank() } ?: ""
+                        )
+
+                        salesViewModel.createLeadFollowUp(request) {
+                            salesViewModel.resetCreateFollowUpState()
+                            onDismiss()
+                        }
+                    },
+                    enabled = !isSaving,
+                    colors = ButtonDefaults.buttonColors(containerColor = Primary),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(tokens.buttonHeight)
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(color = whiteBg, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.Check, null, tint = whiteBg, modifier = Modifier.size(tokens.iconSize * 0.8f))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Save Follow-up", fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium, color = whiteBg)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LeadViewDetailsContent(
+    lead: LeadEntity?,
+    isConverted: Boolean,
+    branchName: String,
+    staffName: String,
+    followUps: List<com.cuso.tailor.viewmodel.LeadFollowUpItem>,
+    salesViewModel: SalesViewModel,
+    onBack: () -> Unit,
+    onEditRequested: () -> Unit,
+    onConvertToOpportunity: () -> Unit,
+    onConvertToSalesOrder: () -> Unit
+) {
+    val tokens = LocalAppTokens.current
+    var selectedTab by remember { mutableStateOf(LeadViewTab.LEAD_INFO) }
+    var showAddFollowUpSheet by remember { mutableStateOf(false) }
+
+    val leadViewTabs = remember {
+        listOf(
+            TabItem(label = "Lead Info"),
+            TabItem(label = "Follow-ups"),
+            TabItem(label = "Activity Timeline")
+        )
+    }
+
+    val isLoadingFollowUps by salesViewModel.isLoadingFollowUps.collectAsStateWithLifecycle()
+
+    // Trigger API call when the user clicks the Follow-ups tab or when lead changes
+    LaunchedEffect(selectedTab, lead?.id) {
+        if (selectedTab == LeadViewTab.FOLLOW_UPS && lead != null) {
+            salesViewModel.fetchLeadFollowUps(lead.id)
+        }
+    }
+
+    val leadName = lead?.fullName?.ifBlank { "Lead Details" } ?: "Lead Details"
+    val leadCode = lead?.id?.takeLast(8)?.let { "LD-2026-$it" } ?: "—"
+    val leadStatus = lead?.status?.replace("_", " ")?.ifBlank { "New" } ?: "New"
+    val leadPriority = (lead?.priority?.ifBlank { "MEDIUM" } ?: "MEDIUM").uppercase()
+    val leadSource = lead?.source?.ifBlank { "Direct" } ?: "Direct"
+    val assignedUser = staffName.ifBlank { lead?.assignedStaff?.ifBlank { "Unassigned" } ?: "Unassigned" }
+    val budgetValue = lead?.budgetMax?.takeIf { it > 0 }?.toString()
+        ?: lead?.budgetMin?.takeIf { it > 0 }?.toString()
+        ?: "0"
+    val followUpDisplay = lead?.let { formatLeadDate(it.followUpDate) }?.takeIf { it != "—" } ?: "No Follow-up"
+
+    val fullAddress = remember(lead) {
+        listOfNotNull(
+            lead?.address?.takeIf { it.isNotBlank() },
+            lead?.area?.takeIf { it.isNotBlank() },
+            lead?.city?.takeIf { it.isNotBlank() }
+        ).joinToString(", ").ifBlank { "—" }
+    }
+
+    val nextScheduledFollowUp = remember(followUps) {
+        followUps.firstOrNull { !it.nextFollowUpDate.isNullOrBlank() }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Primary_background)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+        ) {
+           TitleBar(title = "Lead Details", onClose = onBack)
+        }
+
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = tokens.screenPadding, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                    color = whiteBg,
+                    border = BorderStroke(1.dp, sectionBorder)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(tokens.screenPadding)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = leadName,
+                                fontSize = tokens.h2,
+                                fontWeight = FontWeight.Bold,
+                                color = title_color
+                            )
+
+                            Surface(
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
+                                color = whiteBg,
+                                border = BorderStroke(1.dp, sectionBorder),
+                                modifier = Modifier.clickable { onEditRequested() }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Edit",
+                                        tint = TextPrimary,
+                                        modifier = Modifier.size(tokens.iconSize * 0.75f)
+                                    )
+                                    Text(
+                                        text = "Edit",
+                                        fontSize = tokens.caption,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TextPrimary
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
+                                    .background(light_grey)
+                                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = leadCode,
+                                    fontSize = tokens.caption,
+                                    fontWeight = FontWeight.Medium,
+                                    color = TextSecondary
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
+                                    .background(primary_light)
+                                    .border(1.dp, Primary.copy(alpha = 0.4f), RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
+                                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = leadStatus,
+                                    fontSize = tokens.caption,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Primary
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
+                                    .background(light_grey)
+                                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = leadPriority,
+                                    fontSize = tokens.caption,
+                                    fontWeight = FontWeight.Medium,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+                        HorizontalDivider(color = grey_border)
+                        Spacer(Modifier.height(14.dp))
+
+                        // 2-Column Info Details Grid
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_message),
+                                        contentDescription = null,
+                                        tint = headerGrey,
+                                        modifier = Modifier.size(tokens.iconSize * 0.85f)
+                                    )
+                                    Text(
+                                        text = lead?.phone?.ifBlank { "-" } ?: "-",
+                                        fontSize = tokens.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Person,
+                                        contentDescription = null,
+                                        tint = headerGrey,
+                                        modifier = Modifier.size(tokens.iconSize * 0.85f)
+                                    )
+                                    Text(
+                                        text = assignedUser,
+                                        fontSize = tokens.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_file),
+                                        contentDescription = null,
+                                        tint = headerGrey,
+                                        modifier = Modifier.size(tokens.iconSize * 0.85f)
+                                    )
+                                    Text(
+                                        text = lead?.enquiryType?.replace("_", " ")?.takeIf { it.isNotBlank() } ?: "—",
+                                        fontSize = tokens.bodySmall,
+                                        color = TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_calendar),
+                                        contentDescription = null,
+                                        tint = headerGrey,
+                                        modifier = Modifier.size(tokens.iconSize * 0.85f)
+                                    )
+                                    Text(
+                                        text = "Follow-up: ${lead?.followUpDate?.let { formatLeadDate(it) }?.takeIf { it != "—" && it.isNotBlank() } ?: "—"}",
+                                        fontSize = tokens.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_location),
+                                        contentDescription = null,
+                                        tint = headerGrey,
+                                        modifier = Modifier.size(tokens.iconSize * 0.85f)
+                                    )
+                                    Text(
+                                        text = leadSource,
+                                        fontSize = tokens.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AttachMoney,
+                                        contentDescription = null,
+                                        tint = headerGrey,
+                                        modifier = Modifier.size(tokens.iconSize * 0.85f)
+                                    )
+                                    Text(
+                                        text = "${formatCurrency()}$budgetValue",
+                                        fontSize = tokens.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
+                        }
+
+                        // Full-Width Conversion Action Buttons Row
+                        Spacer(Modifier.height(14.dp))
+                        HorizontalDivider(color = grey_border)
+                        Spacer(Modifier.height(14.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (!isConverted) {
+                                Button(
+                                    onClick = { onConvertToSalesOrder() },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Primary, disabledContainerColor = disabled),
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(tokens.buttonHeight * 0.85f)
+                                ) {
+                                    Text(
+                                        text = "Convert to Order",
+                                        fontSize = tokens.caption,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = whiteBg,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+
+                                Button(
+                                    onClick = { onConvertToOpportunity() },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Primary, disabledContainerColor = disabled),
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(tokens.buttonHeight * 0.85f)
+                                ) {
+                                    Text(
+                                        text = "Convert to Opp",
+                                        fontSize = tokens.caption,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = whiteBg,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                                    color = greenBg,
+                                    border = BorderStroke(1.dp, darkGreenBg.copy(alpha = 0.3f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = darkGreenBg,
+                                            modifier = Modifier.size(tokens.iconSize * 0.8f)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Converted",
+                                            fontSize = tokens.caption,
+                                            fontWeight = FontWeight.Bold,
+                                            color = darkGreenBg
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                SettingsTabs(
+                    tabs = leadViewTabs,
+                    selectedIndex = selectedTab.ordinal,
+                    onTabSelected = { index ->
+                        selectedTab = LeadViewTab.entries[index]
+                    }
+                )
+            }
+
+            when (selectedTab) {
+                LeadViewTab.LEAD_INFO -> {
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius),
+                            color = whiteBg,
+                            border = BorderStroke(1.dp, sectionBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(tokens.screenPadding)
+                            ) {
+                                Text(
+                                    text = "Customer & Contact Information",
+                                    fontSize = tokens.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = title_color
+                                )
+                                Spacer(Modifier.height(14.dp))
+
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    LeadKeyValueColumn(
+                                        modifier = Modifier.weight(1f),
+                                        label = "Customer Type",
+                                        value = lead?.customerType?.replaceFirstChar { it.uppercase() }?.takeIf { it.isNotBlank() } ?: "—"
+                                    )
+                                    LeadKeyValueColumn(
+                                        modifier = Modifier.weight(1f),
+                                        label = "Phone Number",
+                                        value = lead?.phone?.takeIf { it.isNotBlank() } ?: "—"
+                                    )
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+                                LeadKeyValueColumn(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = "Email Address",
+                                    value = lead?.email?.takeIf { it.isNotBlank() } ?: "—"
+                                )
+
+                                Spacer(Modifier.height(10.dp))
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    LeadKeyValueColumn(modifier = Modifier.weight(1f), label = "Gender", value = lead?.gender?.takeIf { it.isNotBlank() } ?: "—")
+                                    LeadKeyValueColumn(modifier = Modifier.weight(1f), label = "Date of Birth", value = lead?.dob?.let { formatLeadDate(it) }?.takeIf { it != "—" && it.isNotBlank() } ?: "—")
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    LeadKeyValueColumn(modifier = Modifier.weight(1f), label = "Preferred Contact", value = lead?.preferredContactMethod?.takeIf { it.isNotBlank() } ?: "—")
+                                    LeadKeyValueColumn(modifier = Modifier.weight(1f), label = "Preferred Language", value = "English")
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+                                Text(text = "Branch", fontSize = tokens.caption, color = headerGrey)
+                                Spacer(Modifier.height(2.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Default.Business, null, tint = TextPrimary, modifier = Modifier.size(tokens.iconSize * 0.8f))
+                                    Text(
+                                        text = branchName.ifBlank { "—" },
+                                        fontSize = tokens.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = TextPrimary
+                                    )
+                                }
+
+                                if (fullAddress != "—") {
+                                    Spacer(Modifier.height(14.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(painter = painterResource(R.drawable.ic_location), null, tint = headerGrey, modifier = Modifier.size(tokens.iconSize * 0.8f))
+                                        Text(text = "Complete Address", fontSize = tokens.caption, color = headerGrey)
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
+                                            .background(Primary_background)
+                                            .padding(tokens.screenPadding * 0.75f)
+                                    ) {
+                                        Text(
+                                            text = fullAddress,
+                                            fontSize = tokens.bodySmall,
+                                            color = TextPrimary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius),
+                            color = whiteBg,
+                            border = BorderStroke(1.dp, sectionBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(tokens.screenPadding)
+                            ) {
+                                Text(
+                                    text = "Enquiry & Requirement Specifications",
+                                    fontSize = tokens.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = title_color
+                                )
+                                Spacer(Modifier.height(14.dp))
+
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    LeadKeyValueColumn(
+                                        modifier = Modifier.weight(1f),
+                                        label = "Enquiry Date",
+                                        value = lead?.enquiryDate?.let { formatLeadDate(it) }?.takeIf { it != "—" && it.isNotBlank() } ?: "—"
+                                    )
+                                    LeadKeyValueColumn(
+                                        modifier = Modifier.weight(1f),
+                                        label = "Enquiry Type",
+                                        value = lead?.enquiryType?.replace("_", " ")?.takeIf { it.isNotBlank() } ?: "—"
+                                    )
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    LeadKeyValueColumn(
+                                        modifier = Modifier.weight(1f),
+                                        label = "Target Delivery Date",
+                                        value = lead?.requiredDate?.let { formatLeadDate(it) }?.takeIf { it != "—" && it.isNotBlank() } ?: "—",
+                                        valueColor = Primary
+                                    )
+                                    LeadKeyValueColumn(
+                                        modifier = Modifier.weight(1f),
+                                        label = "Budget Range",
+                                        value = "${formatCurrency()}${lead?.budgetMin?.takeIf { it > 0 } ?: "0"} - ${formatCurrency()}${lead?.budgetMax?.takeIf { it > 0 } ?: "0"}"
+                                    )
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    LeadKeyValueColumn(
+                                        modifier = Modifier.weight(1f),
+                                        label = "Fabric Provided",
+                                        value = if (lead?.appointmentRequired == true) "Yes" else "No"
+                                    )
+                                    LeadKeyValueColumn(
+                                        modifier = Modifier.weight(1f),
+                                        label = "Fabric Source",
+                                        value = "—"
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius),
+                            color = whiteBg,
+                            border = BorderStroke(1.dp, sectionBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(tokens.screenPadding)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(painter = painterResource(R.drawable.ic_calendar), null, tint = Primary, modifier = Modifier.size(tokens.iconSize * 0.9f))
+                                    Text(
+                                        text = "Appointment Schedule",
+                                        fontSize = tokens.bodyLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = title_color
+                                    )
+                                }
+                                Spacer(Modifier.height(14.dp))
+
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    LeadKeyValueColumn(
+                                        modifier = Modifier.weight(1f),
+                                        label = "Date",
+                                        value = lead?.appointmentDate?.let { formatLeadDate(it) }?.takeIf { it != "—" && it.isNotBlank() } ?: "—"
+                                    )
+                                    LeadKeyValueColumn(
+                                        modifier = Modifier.weight(1f),
+                                        label = "Time",
+                                        value = lead?.appointmentTime?.takeIf { it.isNotBlank() && it != "—" } ?: "—"
+                                    )
+                                    LeadKeyValueColumn(
+                                        modifier = Modifier.weight(1f),
+                                        label = "Status",
+                                        value = lead?.status?.takeIf { it.isNotBlank() } ?: "—",
+                                        valueColor = Primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius),
+                            color = whiteBg,
+                            border = BorderStroke(1.dp, sectionBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(tokens.screenPadding)
+                            ) {
+                                Text(
+                                    text = "Notes & Special Requirements",
+                                    fontSize = tokens.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = title_color
+                                )
+                                Spacer(Modifier.height(14.dp))
+
+                                Text(text = "Customer Notes", fontSize = tokens.caption, color = headerGrey)
+                                Spacer(Modifier.height(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
+                                        .background(Primary_background)
+                                        .padding(tokens.screenPadding * 0.75f)
+                                ) {
+                                    Text(
+                                        text = lead?.customerNotes?.takeIf { it.isNotBlank() }?.let { "\"$it\"" } ?: "—",
+                                        fontSize = tokens.bodySmall,
+                                        color = TextPrimary
+                                    )
+                                }
+
+                                Spacer(Modifier.height(12.dp))
+                                Text(text = "Internal Notes", fontSize = tokens.caption, color = headerGrey)
+                                Spacer(Modifier.height(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
+                                        .background(Primary_background)
+                                        .padding(tokens.screenPadding * 0.75f)
+                                ) {
+                                    Text(
+                                        text = lead?.internalNotes?.takeIf { it.isNotBlank() }?.let { "\"$it\"" } ?: "—",
+                                        fontSize = tokens.bodySmall,
+                                        color = TextPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius),
+                            color = whiteBg,
+                            border = BorderStroke(1.dp, sectionBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(tokens.screenPadding)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Communication History",
+                                        fontSize = tokens.bodyLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = title_color
+                                    )
+                                    Text(
+                                        text = "View All",
+                                        fontSize = tokens.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Primary,
+                                        modifier = Modifier.clickable { selectedTab = LeadViewTab.FOLLOW_UPS }
+                                    )
+                                }
+
+                                Spacer(Modifier.height(14.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
+                                        .background(Primary_background)
+                                        .padding(vertical = 24.dp, horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "No interactions logged yet. Click \"Follow-ups\" to log a call or note.",
+                                        fontSize = tokens.caption,
+                                        color = TextSecondary,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                LeadViewTab.FOLLOW_UPS -> {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Recent Interactions",
+                                fontSize = tokens.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = title_color
+                            )
+                            Button(
+                                onClick = { showAddFollowUpSheet = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = Primary),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Default.Add, null, tint = whiteBg, modifier = Modifier.size(tokens.iconSize * 0.8f))
+                                Spacer(Modifier.width(4.dp))
+                                Text(text = "Add Follow-up", fontSize = tokens.bodySmall, color = whiteBg, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+
+                    when {
+                        isLoadingFollowUps -> {
+                            item {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                                    color = whiteBg,
+                                    border = BorderStroke(1.dp, sectionBorder)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(32.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator(
+                                            color = Primary,
+                                            modifier = Modifier.size(28.dp),
+                                            strokeWidth = 2.5.dp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        followUps.isEmpty() -> {
+                            item {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius),
+                                    color = whiteBg,
+                                    border = BorderStroke(1.dp, sectionBorder)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 32.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .clip(CircleShape)
+                                                .background(light_grey),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_message),
+                                                contentDescription = null,
+                                                tint = headerGrey,
+                                                modifier = Modifier.size(tokens.iconSize)
+                                            )
+                                        }
+                                        Spacer(Modifier.height(10.dp))
+                                        Text(
+                                            text = "No data found",
+                                            fontSize = tokens.bodyMedium,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        else -> {
+                            items(followUps.size) { index ->
+                                val item = followUps[index]
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.7f),
+                                    color = whiteBg,
+                                    border = BorderStroke(1.dp, sectionBorder)
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = formatLeadDate(item.followUpDate),
+                                                    fontSize = tokens.bodySmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = title_color
+                                                )
+                                                if (!item.followUpTime.isNullOrBlank()) {
+                                                    Text(
+                                                        text = "• ${item.followUpTime}",
+                                                        fontSize = tokens.caption,
+                                                        color = headerGrey
+                                                    )
+                                                }
+                                            }
+
+                                            val typeBg = when (item.followUpType.lowercase()) {
+                                                "call" -> primary_light
+                                                "message" -> greenBg
+                                                "email" -> yellowBg
+                                                else -> light_grey
+                                            }
+                                            val typeTextColor = when (item.followUpType.lowercase()) {
+                                                "call" -> Primary
+                                                "message" -> darkGreenBg
+                                                "email" -> yellowText
+                                                else -> TextSecondary
+                                            }
+
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.8f))
+                                                    .background(typeBg)
+                                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                            ) {
+                                                Text(
+                                                    text = item.followUpType,
+                                                    fontSize = tokens.caption,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = typeTextColor
+                                                )
+                                            }
+                                        }
+
+                                        if (!item.remarks.isNullOrBlank()) {
+                                            Spacer(Modifier.height(6.dp))
+                                            Text(
+                                                text = item.remarks,
+                                                fontSize = tokens.bodySmall,
+                                                color = TextSecondary
+                                            )
+                                        }
+
+                                        if (!item.nextFollowUpDate.isNullOrBlank()) {
+                                            Spacer(Modifier.height(8.dp))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_calendar),
+                                                    contentDescription = null,
+                                                    tint = Primary,
+                                                    modifier = Modifier.size(tokens.iconSize * 0.7f)
+                                                )
+                                                Text(
+                                                    text = "Next: ${formatLeadDate(item.nextFollowUpDate)} ${item.nextFollowUpTime.orEmpty()}",
+                                                    fontSize = tokens.caption,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = Primary
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius),
+                            color = whiteBg,
+                            border = BorderStroke(1.dp, sectionBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(tokens.screenPadding)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(painter = painterResource(R.drawable.ic_calendar), null, tint = Primary, modifier = Modifier.size(tokens.iconSize * 0.8f))
+                                    Text(
+                                        text = "Next Scheduled",
+                                        fontSize = tokens.caption,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Primary
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = nextScheduledFollowUp?.nextFollowUpDate?.let { formatLeadDate(it) } ?: "No Scheduled Action",
+                                    fontSize = tokens.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = title_color
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = nextScheduledFollowUp?.remarks ?: "All caught up with this lead",
+                                    fontSize = tokens.caption,
+                                    color = headerGrey
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius),
+                            color = whiteBg,
+                            border = BorderStroke(1.dp, sectionBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(tokens.screenPadding)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(painter = painterResource(R.drawable.ic_calendar), null, tint = headerGrey, modifier = Modifier.size(tokens.iconSize * 0.8f))
+                                    Text(
+                                        text = "Total Touches",
+                                        fontSize = tokens.caption,
+                                        fontWeight = FontWeight.Medium,
+                                        color = headerGrey
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = "${followUps.size} Interactions",
+                                    fontSize = tokens.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = title_color
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "Total communications recorded",
+                                    fontSize = tokens.caption,
+                                    color = headerGrey
+                                )
+                            }
+                        }
+                    }
+                }
+
+                LeadViewTab.ACTIVITY_TIMELINE -> {
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(tokens.cardCornerRadius),
+                            color = whiteBg,
+                            border = BorderStroke(1.dp, sectionBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(tokens.screenPadding)
+                            ) {
+                                // 1. Next Follow-up Event if scheduled
+                                if (nextScheduledFollowUp != null) {
+                                    Row(modifier = Modifier.fillMaxWidth()) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier.width(36.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(36.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Primary),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(painter = painterResource(R.drawable.ic_calendar), null, tint = whiteBg, modifier = Modifier.size(18.dp))
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(2.dp)
+                                                    .height(55.dp)
+                                                    .background(sectionBorder)
+                                            )
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Follow-up appointment scheduled",
+                                                fontSize = tokens.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = title_color
+                                            )
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                text = nextScheduledFollowUp.remarks ?: "Next scheduled check-in",
+                                                fontSize = tokens.caption,
+                                                color = TextSecondary
+                                            )
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                text = "${formatLeadDate(nextScheduledFollowUp.nextFollowUpDate)} ${nextScheduledFollowUp.nextFollowUpTime.orEmpty()}",
+                                                fontSize = tokens.caption,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Primary
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // 2. Follow-Up Interaction Logs from API
+                                followUps.forEach { item ->
+                                    Row(modifier = Modifier.fillMaxWidth()) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier.width(36.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(36.dp)
+                                                    .clip(CircleShape)
+                                                    .background(darkGreenBg),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(painter = painterResource(R.drawable.ic_message), null, tint = whiteBg, modifier = Modifier.size(18.dp))
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(2.dp)
+                                                    .height(55.dp)
+                                                    .background(sectionBorder)
+                                            )
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${item.followUpType} interaction logged",
+                                                fontSize = tokens.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = title_color
+                                            )
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                text = item.remarks ?: "Follow-up completed",
+                                                fontSize = tokens.caption,
+                                                color = TextSecondary
+                                            )
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                text = "${formatLeadDate(item.followUpDate)} ${item.followUpTime.orEmpty()}",
+                                                fontSize = tokens.caption,
+                                                color = headerGrey
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // 3. Salesperson assignment event
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.width(36.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(Primary),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Default.Person, null, tint = whiteBg, modifier = Modifier.size(18.dp))
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .width(2.dp)
+                                                .height(55.dp)
+                                                .background(sectionBorder)
+                                        )
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Salesperson assigned to lead",
+                                            fontSize = tokens.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = title_color
+                                        )
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            text = "Assigned to $assignedUser for personalized assistance.",
+                                            fontSize = tokens.caption,
+                                            color = TextSecondary
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = formatLeadDate(lead?.createdAt),
+                                            fontSize = tokens.caption,
+                                            color = headerGrey
+                                        )
+                                    }
+                                }
+
+                                // 4. Lead creation event
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.width(36.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(redText),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(painter = painterResource(R.drawable.ic_file), null, tint = whiteBg, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Lead created from $leadSource inquiry",
+                                            fontSize = tokens.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = title_color
+                                        )
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            text = "Initial customer record registered into the sales pipeline.",
+                                            fontSize = tokens.caption,
+                                            color = TextSecondary
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = formatLeadDate(lead?.createdAt),
+                                            fontSize = tokens.caption,
+                                            color = headerGrey
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.height(20.dp))
+                                HorizontalDivider(color = grey_border)
+                                Spacer(Modifier.height(16.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { showAddFollowUpSheet = true },
+                                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
+                                        border = BorderStroke(1.dp, sectionBorder),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.Add, null, tint = TextPrimary, modifier = Modifier.size(tokens.iconSize * 0.8f))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Add Activity", color = TextPrimary, fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium)
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { showAddFollowUpSheet = true },
+                                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
+                                        border = BorderStroke(1.dp, sectionBorder),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(painter = painterResource(R.drawable.ic_file), null, tint = TextPrimary, modifier = Modifier.size(tokens.iconSize * 0.8f))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("New Note", color = TextPrimary, fontSize = tokens.bodySmall, fontWeight = FontWeight.Medium)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showAddFollowUpSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showAddFollowUpSheet = false },
+            sheetState = sheetState,
+            containerColor = whiteBg,
+            shape = RoundedCornerShape(topStart = tokens.cardCornerRadius, topEnd = tokens.cardCornerRadius),
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 8.dp)
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(headerGrey.copy(alpha = 0.4f))
+                )
+            }
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.88f)
+                    .imePadding()
+            ) {
+                AddFollowUpSheetContent(
+                    lead = lead,
+                    onDismiss = { showAddFollowUpSheet = false },
+                    salesViewModel = salesViewModel
+                )
+            }
         }
     }
 }
@@ -574,7 +2227,85 @@ fun LeadFormScreen(
     val isLeadConverted = matchingLeadItem?.isConverted == true ||
             l?.status?.contains("Convert", ignoreCase = true) == true
 
-    LaunchedEffect(l?.id) {
+    val followUps by salesViewModel.leadFollowUps.collectAsStateWithLifecycle()
+
+    // Resolve branch and staff names dynamically for the View screen
+    val resolvedBranchName = remember(branches, selectedLead) {
+        branches.firstOrNull()?.name ?: "Main Branch"
+    }
+
+    val resolvedStaffName = remember(staffList, selectedLead) {
+        val staff = staffList.firstOrNull { it.id == selectedLead?.assignedStaff }
+        if (staff != null) "${staff.firstName} ${staff.lastName}".trim()
+        else selectedLead?.assignedStaff?.ifBlank { "Unassigned" } ?: "Unassigned"
+    }
+
+    LaunchedEffect(isView, l?.id) {
+        if (isView && l != null) {
+            salesViewModel.fetchLeadFollowUps(l.id)
+        }
+    }
+
+    if (isView) {
+        LeadViewDetailsContent(
+            lead = selectedLead,
+            isConverted = isLeadConverted,
+            branchName = resolvedBranchName,
+            staffName = resolvedStaffName,
+            followUps = followUps,
+            salesViewModel = salesViewModel,
+            onBack = onBack,
+            onEditRequested = onEditRequested,
+            onConvertToOpportunity = onConvertToOpportunity,
+            onConvertToSalesOrder = {
+                val leadItem = selectedLead ?: l
+                val todayStr = java.text.SimpleDateFormat("dd-MM-yyyy", java.util.Locale.ENGLISH).format(java.util.Date())
+                val targetDelivery = leadItem?.requiredDate?.let { formatLeadDate(it) }?.takeIf { it != "—" && it.isNotBlank() } ?: todayStr
+
+                val fullAddr = listOfNotNull(
+                    leadItem?.address?.takeIf { it.isNotBlank() },
+                    leadItem?.area?.takeIf { it.isNotBlank() },
+                    leadItem?.city?.takeIf { it.isNotBlank() }
+                ).joinToString(", ")
+
+                // Prefill order review data using details from the selected lead
+                val prefilledOrderData = OrderReviewData(
+                    leadId = leadItem?.id,
+                    orderId = "",
+                    customerId = "",
+                    branchId = selectedBranchId.ifBlank { branches.firstOrNull()?.id.orEmpty() },
+                    fullName = leadItem?.fullName.orEmpty(),
+                    countryCode = "+91",
+                    phone = leadItem?.phone.orEmpty(),
+                    gender = leadItem?.gender.orEmpty(),
+                    dressFor = leadItem?.customerType.orEmpty().ifBlank { "Individual" },
+                    address = fullAddr,
+                    source = leadItem?.source.orEmpty().ifBlank { "Walk-in" },
+                    orderDate = todayStr,
+                    deliveryDate = targetDelivery,
+                    discount = 0.0,
+                    paidSoFar = 0.0,
+                    garments = listOf(
+                        com.cuso.tailor.database.entities.SelectedGarment(
+                            category = "Garment",
+                            categoryId = leadItem?.id.orEmpty(),
+                            categoryName = "Custom Stitching",
+                            quantity = leadItem?.estimatedQuantity?.coerceAtLeast(1) ?: 1,
+                            price = (leadItem?.budgetMin ?: 0).toDouble(),
+                            fabricSource = "Customer Provided",
+                            fabricType = "",
+                            colorTone = "",
+                            pattern = "",
+                            models = emptyList()
+                        )
+                    )
+                )
+
+                onConvertToOrder(prefilledOrderData)
+            }
+        )
+    } else {
+        LaunchedEffect(l?.id) {
         if (!isCreate && l != null) {
             leadSource = l.source.takeIf { it.isNotBlank() && it != "—" } ?: "Walk-in"
             enquiryDate = formatLeadDate(l.enquiryDate).takeIf { it.isNotBlank() && it != "—" } ?: todayFormatted
@@ -905,12 +2636,10 @@ fun LeadFormScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 100.dp)
                 ) {
-                    if (isEditable) {
-                        item {
-                            Spacer(Modifier.height(tokens.screenPadding * 0.75f))
-                            Box(modifier = Modifier.padding(horizontal = tokens.screenPadding)) {
-                                LeadInfoBanner("Complete all mandatory fields marked with an asterisk (*).")
-                            }
+                    item {
+                        Spacer(Modifier.height(tokens.screenPadding * 0.75f))
+                        Box(modifier = Modifier.padding(horizontal = tokens.screenPadding)) {
+                            LeadInfoBanner("Complete all mandatory fields marked with an asterisk (*).")
                         }
                     }
 
@@ -932,8 +2661,8 @@ fun LeadFormScreen(
                             FormDropdown(
                                 label = "Branch Location *",
                                 value = selectedBranchLabel.ifEmpty { "Select Branch" },
-                                expanded = branchExpanded && isEditable,
-                                onExpandChange = { if (isEditable) branchExpanded = it },
+                                expanded = branchExpanded,
+                                onExpandChange = { branchExpanded = it },
                                 options = branchOptions,
                                 onOptionSelected = { label ->
                                     isUserInteracted = true
@@ -941,60 +2670,60 @@ fun LeadFormScreen(
                                     selectedBranchId = branchIdMap[label] ?: ""
                                 },
                                 isError = errorField == "branchId",
-                                enabled = isEditable
+                                enabled = true
                             )
 
                             Spacer(Modifier.height(14.dp))
                             FormDropdown(
                                 label = "Lead Source",
                                 value = leadSourceMap.entries.firstOrNull { it.value == leadSource }?.key ?: leadSource.ifEmpty { "Select an option" },
-                                expanded = leadSourceExpanded && isEditable,
-                                onExpandChange = { if (isEditable) leadSourceExpanded = it },
+                                expanded = leadSourceExpanded,
+                                onExpandChange = { leadSourceExpanded = it },
                                 options = leadSourceOptions,
                                 onOptionSelected = { label -> leadSource = leadSourceMap[label] ?: label },
-                                enabled = isEditable
+                                enabled = true
                             )
 
                             Spacer(Modifier.height(14.dp))
                             FormLabel("Enquiry Date", isRequired = true)
                             DatePickerField(
                                 value = enquiryDate,
-                                onDateSelected = { if (isEditable) enquiryDate = it },
+                                onDateSelected = { enquiryDate = it },
                                 isError = errorField == "enquiryDate",
-                                enabled = isEditable
+                                enabled = true
                             )
 
                             Spacer(Modifier.height(14.dp))
                             FormDropdown(
                                 label = "Lead Owner / Assigned Rep",
                                 value = leadOwnerLabel.ifEmpty { "Select an option" },
-                                expanded = leadOwnerExpanded && isEditable,
-                                onExpandChange = { if (isEditable) leadOwnerExpanded = it },
+                                expanded = leadOwnerExpanded,
+                                onExpandChange = { leadOwnerExpanded = it },
                                 options = staffDisplayList,
                                 onOptionSelected = { label -> leadOwner = staffIdMap[label] ?: "" },
-                                enabled = isEditable
+                                enabled = true
                             )
 
                             Spacer(Modifier.height(14.dp))
                             FormDropdown(
                                 label = "Lead Pipeline Status",
                                 value = leadStatusMap.entries.firstOrNull { it.value == pipelineStatus }?.key ?: pipelineStatus.ifEmpty { "Select an option" },
-                                expanded = pipelineStatusExpanded && isEditable,
-                                onExpandChange = { if (isEditable) pipelineStatusExpanded = it },
+                                expanded = pipelineStatusExpanded,
+                                onExpandChange = { pipelineStatusExpanded = it },
                                 options = statusOptions,
                                 onOptionSelected = { label -> pipelineStatus = leadStatusMap[label] ?: label },
-                                enabled = isEditable
+                                enabled = true
                             )
 
                             Spacer(Modifier.height(14.dp))
                             FormDropdown(
                                 label = "Lifecycle Status",
                                 value = lifecycleStatus.ifEmpty { "Select an option" },
-                                expanded = lifecycleStatusExpanded && isEditable,
-                                onExpandChange = { if (isEditable) lifecycleStatusExpanded = it },
+                                expanded = lifecycleStatusExpanded,
+                                onExpandChange = { lifecycleStatusExpanded = it },
                                 options = lifecycleStatusOptions,
                                 onOptionSelected = { lifecycleStatus = it },
-                                enabled = isEditable
+                                enabled = true
                             )
                         }
                     }
@@ -1016,9 +2745,7 @@ fun LeadFormScreen(
                                 tabs = customerTypeTabs,
                                 selectedIndex = if (customerType.equals("Corporate", ignoreCase = true)) 1 else 0,
                                 onTabSelected = { index ->
-                                    if (isEditable) {
-                                        customerType = if (index == 0) "Individual" else "Corporate"
-                                    }
+                                    customerType = if (index == 0) "Individual" else "Corporate"
                                 },
                                 containerColor = whiteBg,
                                 selectedBackgroundColor = primary_light,
@@ -1060,7 +2787,7 @@ fun LeadFormScreen(
                                 value = emailAddress,
                                 onValueChange = { emailAddress = it },
                                 placeholder = "client@example.com",
-                                enabled = isEditable
+                                enabled = true
                             )
 
                             if (!customerType.equals("Corporate", ignoreCase = true)) {
@@ -1068,19 +2795,19 @@ fun LeadFormScreen(
                                 FormDropdown(
                                     label = "Gender",
                                     value = genderMap.entries.firstOrNull { it.value == gender }?.key ?: gender.ifEmpty { "Select an option" },
-                                    expanded = genderExpanded && isEditable,
-                                    onExpandChange = { if (isEditable) genderExpanded = it },
+                                    expanded = genderExpanded,
+                                    onExpandChange = { genderExpanded = it },
                                     options = genderOptions,
                                     onOptionSelected = { label -> gender = genderMap[label] ?: label },
-                                    enabled = isEditable
+                                    enabled = true
                                 )
 
                                 Spacer(Modifier.height(14.dp))
                                 FormLabel("Date of Birth")
                                 DatePickerField(
                                     value = dateOfBirth,
-                                    onDateSelected = { if (isEditable) dateOfBirth = it },
-                                    enabled = isEditable
+                                    onDateSelected = { dateOfBirth = it },
+                                    enabled = true
                                 )
                             }
                         }
@@ -1139,18 +2866,18 @@ fun LeadFormScreen(
                                 },
                                 placeholder = "e.g. 560038",
                                 keyboardType = KeyboardType.Number,
-                                enabled = isEditable
+                                enabled = true
                             )
 
                             Spacer(Modifier.height(14.dp))
                             FormDropdown(
                                 label = "Preferred Contact Method",
                                 value = contactMethodMap.entries.firstOrNull { it.value == preferredContact }?.key ?: preferredContact.ifEmpty { "Select an option" },
-                                expanded = preferredContactExpanded && isEditable,
-                                onExpandChange = { if (isEditable) preferredContactExpanded = it },
+                                expanded = preferredContactExpanded,
+                                onExpandChange = { preferredContactExpanded = it },
                                 options = preferredContactOptions,
                                 onOptionSelected = { label -> preferredContact = contactMethodMap[label] ?: label },
-                                enabled = isEditable
+                                enabled = true
                             )
                         }
                     }
@@ -1171,20 +2898,20 @@ fun LeadFormScreen(
                             FormDropdown(
                                 label = "Enquiry Classification",
                                 value = enquiryTypeMap.entries.firstOrNull { it.value == enquiryClassification }?.key ?: enquiryClassification.ifEmpty { "Select an option" },
-                                expanded = enquiryClassificationExpanded && isEditable,
-                                onExpandChange = { if (isEditable) enquiryClassificationExpanded = it },
+                                expanded = enquiryClassificationExpanded,
+                                onExpandChange = { enquiryClassificationExpanded = it },
                                 options = enquiryClassificationOptions,
                                 onOptionSelected = { label -> enquiryClassification = enquiryTypeMap[label] ?: label },
-                                enabled = isEditable
+                                enabled = true
                             )
 
                             Spacer(Modifier.height(14.dp))
                             FormLabel("Required Completion Date", isRequired = true)
                             DatePickerField(
                                 value = requiredCompletionDate,
-                                onDateSelected = { if (isEditable) requiredCompletionDate = it },
+                                onDateSelected = { requiredCompletionDate = it },
                                 isError = errorField == "requiredCompletionDate",
-                                enabled = isEditable
+                                enabled = true
                             )
 
                             Spacer(Modifier.height(tokens.extraPadding))
@@ -1207,26 +2934,24 @@ fun LeadFormScreen(
                                         color = headerGrey
                                     )
                                 }
-                                if (isEditable) {
-                                    Spacer(Modifier.width(8.dp))
-                                    TextButton(
-                                        onClick = { garmentSpecs = garmentSpecs + LeadGarmentItemRow() },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Add,
-                                            contentDescription = "Add",
-                                            tint = Primary,
-                                            modifier = Modifier.size(tokens.iconSize * 0.8f)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = "Add Garment",
-                                            fontSize = tokens.caption,
-                                            color = Primary,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
+                                Spacer(Modifier.width(8.dp))
+                                TextButton(
+                                    onClick = { garmentSpecs = garmentSpecs + LeadGarmentItemRow() },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "Add",
+                                        tint = Primary,
+                                        modifier = Modifier.size(tokens.iconSize * 0.8f)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "Add Garment",
+                                        fontSize = tokens.caption,
+                                        color = Primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                 }
                             }
                             Spacer(Modifier.height(tokens.extraPadding * 0.6f))
@@ -1257,7 +2982,7 @@ fun LeadFormScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text("Garment Item #${index + 1}", fontSize = tokens.caption, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                            if (isEditable && garmentSpecs.size > 1) {
+                                            if (garmentSpecs.size > 1) {
                                                 IconButton(
                                                     onClick = { garmentSpecs = garmentSpecs.filterIndexed { i, _ -> i != index } },
                                                     modifier = Modifier.size(24.dp)
@@ -1271,10 +2996,10 @@ fun LeadFormScreen(
                                         FormDropdown(
                                             label = "GARMENT TEMPLATE *",
                                             value = specRow.templateName.ifEmpty { "Select Garment" },
-                                            expanded = templateExpanded && isEditable,
-                                            onExpandChange = { if (isEditable) templateExpanded = it },
+                                            expanded = templateExpanded,
+                                            onExpandChange = { templateExpanded = it },
                                             options = garmentTemplateOptions,
-                                            enabled = isEditable,
+                                            enabled = true,
                                             onOptionSelected = { selectedTemplateName ->
                                                 val selectedGarmentId = activeGarments.find {
                                                     (it.displayName?.takeIf { n -> n.isNotBlank() } ?: it.name) == selectedTemplateName
@@ -1310,8 +3035,8 @@ fun LeadFormScreen(
                                                 specRow.templateId.isBlank() -> "Select Garment First"
                                                 else -> "Select Category"
                                             },
-                                            expanded = categoryExpanded && !specRow.isLoadingCategories && specRow.templateId.isNotBlank() && isEditable,
-                                            onExpandChange = { if (isEditable) categoryExpanded = it },
+                                            expanded = categoryExpanded && !specRow.isLoadingCategories && specRow.templateId.isNotBlank(),
+                                            onExpandChange = { categoryExpanded = it },
                                             options = specRow.availableCategories.map { it.displayName }.filter { it.isNotBlank() },
                                             enabled = isEditable,
                                             onOptionSelected = { selectedCategoryName ->
@@ -1333,14 +3058,12 @@ fun LeadFormScreen(
                                         FormTextField(
                                             value = specRow.quantity,
                                             onValueChange = { qty ->
-                                                if (isEditable) {
-                                                    garmentSpecs = garmentSpecs.mapIndexed { i, row ->
-                                                        if (i == index) row.copy(quantity = qty) else row
-                                                    }
+                                                garmentSpecs = garmentSpecs.mapIndexed { i, row ->
+                                                    if (i == index) row.copy(quantity = qty) else row
                                                 }
                                             },
                                             keyboardType = KeyboardType.Number,
-                                            enabled = isEditable
+                                            enabled = true
                                         )
                                     }
                                 }
@@ -1398,11 +3121,9 @@ fun LeadFormScreen(
                                     MiniSwitch(
                                         checked = fabricProvided,
                                         onCheckedChange = { checked ->
-                                            if (isEditable) {
-                                                isUserInteracted = true
-                                                fabricProvided = checked
-                                                if (checked) expandedSection = "fabric"
-                                            }
+                                            isUserInteracted = true
+                                            fabricProvided = checked
+                                            if (checked) expandedSection = "fabric"
                                         },
                                         enabled = isEditable
                                     )
@@ -1416,8 +3137,8 @@ fun LeadFormScreen(
                                 FormDropdown(
                                     label = "Fabric Source",
                                     value = fabricSourceMap.entries.firstOrNull { it.value == fabricSource }?.key ?: fabricSource.ifEmpty { "Select an option" },
-                                    expanded = fabricSourceExpanded && isEditable,
-                                    onExpandChange = { if (isEditable) fabricSourceExpanded = it },
+                                    expanded = fabricSourceExpanded,
+                                    onExpandChange = { fabricSourceExpanded = it },
                                     options = fabricSourceOptions,
                                     onOptionSelected = { label -> fabricSource = fabricSourceMap[label] ?: label },
                                     enabled = isEditable
@@ -1451,11 +3172,9 @@ fun LeadFormScreen(
                                     MiniSwitch(
                                         checked = appointmentRequired,
                                         onCheckedChange = { checked ->
-                                            if (isEditable) {
-                                                isUserInteracted = true
-                                                appointmentRequired = checked
-                                                if (checked) expandedSection = "appointment"
-                                            }
+                                            isUserInteracted = true
+                                            appointmentRequired = checked
+                                            if (checked) expandedSection = "appointment"
                                         },
                                         enabled = isEditable
                                     )
@@ -1468,8 +3187,8 @@ fun LeadFormScreen(
                             FormDropdown(
                                 label = "Assigned Staff",
                                 value = assignedStaffLabel.ifEmpty { "Select an option" },
-                                expanded = assignedStaffExpanded && isEditable,
-                                onExpandChange = { if (isEditable) assignedStaffExpanded = it },
+                                expanded = assignedStaffExpanded,
+                                onExpandChange = { assignedStaffExpanded = it },
                                 options = staffDisplayList,
                                 onOptionSelected = { label -> assignedStaff = staffIdMap[label] ?: "" },
                                 enabled = isEditable
@@ -1479,8 +3198,8 @@ fun LeadFormScreen(
                             FormDropdown(
                                 label = "Priority Level",
                                 value = priorityMap.entries.firstOrNull { it.value == priorityLevel }?.key ?: priorityLevel.ifEmpty { "Select an option" },
-                                expanded = priorityLevelExpanded && isEditable,
-                                onExpandChange = { if (isEditable) priorityLevelExpanded = it },
+                                expanded = priorityLevelExpanded,
+                                onExpandChange = { priorityLevelExpanded = it },
                                 options = priorityOptions,
                                 onOptionSelected = { label -> priorityLevel = priorityMap[label] ?: label },
                                 enabled = isEditable
@@ -1491,10 +3210,8 @@ fun LeadFormScreen(
                             DatePickerField(
                                 value = nextFollowUpDate,
                                 onDateSelected = {
-                                    if (isEditable) {
-                                        isUserInteracted = true
-                                        nextFollowUpDate = it
-                                    }
+                                    isUserInteracted = true
+                                    nextFollowUpDate = it
                                 },
                                 enabled = isEditable
                             )
@@ -1504,10 +3221,8 @@ fun LeadFormScreen(
                             TimePickerField(
                                 value = nextFollowUpTime,
                                 onTimeSelected = {
-                                    if (isEditable) {
-                                        isUserInteracted = true
-                                        nextFollowUpTime = it
-                                    }
+                                    isUserInteracted = true
+                                    nextFollowUpTime = it
                                 },
                                 enabled = isEditable
                             )
@@ -1518,11 +3233,9 @@ fun LeadFormScreen(
                                 DatePickerField(
                                     value = appointmentDate,
                                     onDateSelected = {
-                                        if (isEditable) {
-                                            isUserInteracted = true
-                                            if (errorField == "appointmentDate") errorField = null
-                                            appointmentDate = it
-                                        }
+                                        isUserInteracted = true
+                                        if (errorField == "appointmentDate") errorField = null
+                                        appointmentDate = it
                                     },
                                     isError = errorField == "appointmentDate",
                                     enabled = isEditable
@@ -1533,11 +3246,9 @@ fun LeadFormScreen(
                                 TimePickerField(
                                     value = appointmentTime,
                                     onTimeSelected = {
-                                        if (isEditable) {
-                                            isUserInteracted = true
-                                            if (errorField == "appointmentTime") errorField = null
-                                            appointmentTime = it
-                                        }
+                                        isUserInteracted = true
+                                        if (errorField == "appointmentTime") errorField = null
+                                        appointmentTime = it
                                     },
                                     enabled = isEditable
                                 )
@@ -1554,8 +3265,8 @@ fun LeadFormScreen(
                                 FormDropdown(
                                     label = "Appointment Status",
                                     value = appointmentStatusMap.entries.firstOrNull { it.value == appointmentStatus }?.key ?: appointmentStatus.ifEmpty { "Select an option" },
-                                    expanded = appointmentStatusExpanded && isEditable,
-                                    onExpandChange = { if (isEditable) appointmentStatusExpanded = it },
+                                    expanded = appointmentStatusExpanded,
+                                    onExpandChange = { appointmentStatusExpanded = it },
                                     options = appointmentStatusOptions,
                                     onOptionSelected = { label -> appointmentStatus = appointmentStatusMap[label] ?: label },
                                     enabled = isEditable
@@ -1601,15 +3312,13 @@ fun LeadFormScreen(
                             ImageUploadSection(
                                 selectedImages = attachments,
                                 onBrowseClick = {
-                                    if (isEditable && attachments.size < 5) {
+                                    if (attachments.size < 5) {
                                         attachmentPickerLauncher.launch("*/*")
                                     }
                                 },
                                 onRemoveImage = { uri ->
-                                    if (isEditable) {
-                                        isUserInteracted = true
-                                        attachments = attachments.filterNot { it == uri }
-                                    }
+                                    isUserInteracted = true
+                                    attachments = attachments.filterNot { it == uri }
                                 },
                                 maxFiles = 5,
                                 title = "Upload Reference Attachments",
@@ -1628,21 +3337,14 @@ fun LeadFormScreen(
             // Fixed bottom action bar using reusable StepNavigationFab
             StepNavigationFab(
                 showBack = true,
-                backLabel = if (isView) "Close" else "Cancel",
+                backLabel = "Cancel",
                 showBackArrow = false,
                 onBack = handleAttemptBack,
-                trailingAction = if (isView) {
-                    TrailingFabAction.Edit(
-                        label = "Edit",
-                        onClick = onEditRequested
-                    )
-                } else {
-                    TrailingFabAction.Update(
-                        label = if (isCreate) "Create Lead" else "Save Changes",
-                        isLoading = leadState is SaleState.Loading || updateState is SaleState.Loading,
-                        onClick = { submitLeadForm() }
-                    )
-                },
+                trailingAction = TrailingFabAction.Update(
+                    label = if (isCreate) "Create Lead" else "Save Changes",
+                    isLoading = leadState is SaleState.Loading || updateState is SaleState.Loading,
+                    onClick = { submitLeadForm() }
+                ),
                 showTrailingArrow = false,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
@@ -1685,6 +3387,7 @@ fun LeadFormScreen(
                 }
             }
         )
+    }
     }
 }
 

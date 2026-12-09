@@ -2,31 +2,27 @@
 
 package com.cuso.tailor.view.home.reports.service.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.RateReview
+import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.service.CustomerFeedbackReportItemDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.home.reports.*
 import com.cuso.tailor.viewmodel.ReportViewModel
+import androidx.compose.material3.Text
 
 @Composable
 fun CustomerFeedbackNpsReportScreen(
@@ -34,7 +30,6 @@ fun CustomerFeedbackNpsReportScreen(
     onViewDetail: (CustomerFeedbackReportItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.feedbackNpsSummary.collectAsState()
     val pagingState by viewModel.feedbackNpsPaging.collectAsState()
     val filteredList by viewModel.filteredFeedbackNpsList.collectAsState()
@@ -105,6 +100,20 @@ fun CustomerFeedbackNpsReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Feedback Code" to 140.dp,
+        "Customer Name" to 160.dp,
+        "Customer Phone" to 130.dp,
+        "Overall Rating" to 120.dp,
+        "Fitting" to 100.dp,
+        "Stitching" to 100.dp,
+        "NPS Category" to 120.dp,
+        "Channel" to 130.dp,
+        "Resolution" to 130.dp,
+        "Submitted Date" to 130.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Customer Feedback & NPS Report",
         subtitle = null,
@@ -135,7 +144,7 @@ fun CustomerFeedbackNpsReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Feedback & NPS report export started") },
         onClose = onClose,
         emptyMessage = "No customer feedback reviews found."
-    ) { item ->
+    ) { item: CustomerFeedbackReportItemDto ->
         val badgeText = when {
             item.npsCategory.equals("Promoter", true) -> greentext
             item.npsCategory.equals("Detractor", true) -> redText
@@ -147,51 +156,63 @@ fun CustomerFeedbackNpsReportScreen(
             else -> yellowBg
         }
 
-        DataCard(
-            item = item,
-            title = item.customerName.ifBlank { "--" },
-            subtitle = "${item.feedbackCode.ifBlank { "--" }}  •  ${item.customerCode.ifBlank { "--" }}",
-            topBadgeText = item.npsCategory.ifBlank { "--" },
-            topBadgeTextColor = badgeText,
-            topBadgeBgColor = badgeBg,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(label = "View Details", icon = Icons.Default.Visibility, onClick = { onViewDetail(item) })
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Overall Rating") {
-                        Text(
-                            text = "${item.overallRating} / 5",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = yellowText
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Fitting", item.fittingRating.ifBlank { "--" }),
-                                ReportGridCell("Stitching", item.stitchingQualityRating.ifBlank { "--" }),
-                                ReportGridCell("NPS Score", item.npsScore.ifBlank { "--" })
-                            ),
-                            listOf(
-                                ReportGridCell("Channel", item.collectedChannel.ifBlank { "--" }),
-                                ReportGridCell("Target", item.targetType.ifBlank { "--" }),
-                                ReportGridCell("Resolution", viewModel.formatStatusLabel(item.resolutionStatus))
-                            ),
-                            listOf(
-                                ReportGridCell("Phone", item.phone.ifBlank { "--" }),
-                                ReportGridCell("Title", item.reviewTitle.ifBlank { "--" })
-                            ),
-                            listOf(ReportGridCell("Comments", item.comments.ifBlank { "--" }))
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Submitted on ${viewModel.formatDate(item.createdAt)}")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(item.feedbackCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.customerName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.phone.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text("${item.overallRating} / 5", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = yellowText)
+                }
+
+                ReportTableCell(width = 100.dp) {
+                    Text(item.fittingRating.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 100.dp) {
+                    Text(item.stitchingQualityRating.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    ReportTablePillBadge(text = item.npsCategory.ifBlank { "Neutral" }, bgColor = badgeBg, textColor = badgeText)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.collectedChannel.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatStatusLabel(item.resolutionStatus), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.createdAt), fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

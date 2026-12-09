@@ -1,12 +1,8 @@
-
 @file:Suppress("unused")
 
 package com.cuso.tailor.view.home.reports.legal.report
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Balance
 import androidx.compose.material.icons.filled.CheckCircleOutline
@@ -15,6 +11,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,18 +21,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.ComplianceLicenseItemDto
 import com.cuso.tailor.model.report.ContractExpiryItemDto
 import com.cuso.tailor.model.report.LegalCaseDisputeItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
@@ -44,18 +43,18 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
+import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
-// Maps risk levels to theme text color
 private fun riskLevelColor(risk: String): Color = when (risk.lowercase()) {
     "high", "critical" -> redText
     "medium" -> yellowText
@@ -63,7 +62,6 @@ private fun riskLevelColor(risk: String): Color = when (risk.lowercase()) {
     else -> TextPrimary
 }
 
-// Maps status strings to theme badge colors
 private fun legalStatusBadgeColors(status: String): Pair<Color, Color> {
     val key = status.lowercase()
     return when {
@@ -84,7 +82,6 @@ fun ContractsExpiryAuditReportScreen(
     onViewDetail: (ContractExpiryItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.contractsExpirySummary.collectAsState()
     val pagingState by viewModel.contractsExpiryPaging.collectAsState()
     val filteredList by viewModel.filteredContractsExpiryList.collectAsState()
@@ -164,6 +161,21 @@ fun ContractsExpiryAuditReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Contract No" to 140.dp,
+        "Contract Name" to 170.dp,
+        "Counterparty" to 150.dp,
+        "Type" to 130.dp,
+        "Start Date" to 130.dp,
+        "End Date" to 130.dp,
+        "Value" to 130.dp,
+        "Expiry Timeline" to 130.dp,
+        "Risk" to 110.dp,
+        "Legal Owner" to 140.dp,
+        "Status" to 120.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Contracts & Expiry Audit Report",
         sectionTitle = "Contracts Master Register",
@@ -191,64 +203,82 @@ fun ContractsExpiryAuditReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Contracts & expiry report export started") },
         onClose = onClose,
         emptyMessage = "No contracts found."
-    ) { item ->
+    ) { item: ContractExpiryItemDto ->
         val statusLabel = viewModel.formatStatusLabel(item.renewalStatus)
         val (badgeText, badgeBg) = legalStatusBadgeColors(item.renewalStatus)
 
-        DataCard(
-            item = item,
-            title = item.contractName.ifBlank { "--" },
-            subtitle = item.contractNumber.ifBlank { "--" },
-            topBadgeText = statusLabel,
-            topBadgeTextColor = badgeText,
-            topBadgeBgColor = badgeBg,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Counterparty") {
-                        Text(
-                            text = item.counterparty.ifBlank { "--" },
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                    ReportInlineMetricRow(label = "Value (\u20B9)") {
-                        Text(
-                            text = viewModel.formatCurrency(item.contractValue),
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Type", item.contractType.ifBlank { "--" }),
-                                ReportGridCell("Start Date", viewModel.formatDate(item.startDate)),
-                                ReportGridCell("End Date", viewModel.formatDate(item.endDate))
-                            ),
-                            listOf(
-                                ReportGridCell(
-                                    label = "Expiry Timeline",
-                                    value = item.daysRemaining.ifBlank { "--" },
-                                    valueColor = if (item.isExpired || item.daysRemaining.contains("ago", ignoreCase = true)) redText else TextPrimary
-                                ),
-                                ReportGridCell(
-                                    label = "Risk",
-                                    value = item.riskLevel.ifBlank { "--" },
-                                    valueColor = riskLevelColor(item.riskLevel)
-                                ),
-                                ReportGridCell("Legal Owner", item.legalOwner.ifBlank { "--" })
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Status: $statusLabel")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(item.contractNumber.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.contractName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.counterparty.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.contractType.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.startDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.endDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.contractValue), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = item.daysRemaining.ifBlank { "—" },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (item.isExpired || item.daysRemaining.contains("ago", ignoreCase = true)) redText else TextSecondary
+                    )
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(
+                        text = item.riskLevel.ifBlank { "—" },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = riskLevelColor(item.riskLevel)
+                    )
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.legalOwner.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    ReportTablePillBadge(text = statusLabel, bgColor = badgeBg, textColor = badgeText)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }
 
@@ -262,7 +292,6 @@ fun ComplianceLicenseAuditReportScreen(
     onViewDetail: (ComplianceLicenseItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.complianceLicenseSummary.collectAsState()
     val pagingState by viewModel.complianceLicensePaging.collectAsState()
     val filteredList by viewModel.filteredComplianceLicenseList.collectAsState()
@@ -343,6 +372,22 @@ fun ComplianceLicenseAuditReportScreen(
         )
     }
 
+    val columns = listOf(
+        "License Code" to 130.dp,
+        "License Name" to 170.dp,
+        "Type" to 130.dp,
+        "Reg Number" to 140.dp,
+        "Issuing Authority" to 150.dp,
+        "Jurisdiction" to 130.dp,
+        "Custodian" to 140.dp,
+        "Issue Date" to 130.dp,
+        "Expiry Date" to 130.dp,
+        "Validity" to 130.dp,
+        "Risk Level" to 110.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Compliance & License Audit Report",
         sectionTitle = "License & Permit Register",
@@ -370,59 +415,86 @@ fun ComplianceLicenseAuditReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Compliance & license report export started") },
         onClose = onClose,
         emptyMessage = "No licenses or compliance records found."
-    ) { item ->
+    ) { item: ComplianceLicenseItemDto ->
         val statusLabel = viewModel.formatStatusLabel(item.status)
         val (badgeText, badgeBg) = legalStatusBadgeColors(item.status)
 
-        DataCard(
-            item = item,
-            title = item.licenseName.ifBlank { "--" },
-            subtitle = item.licenseCode.ifBlank { "--" },
-            topBadgeText = statusLabel,
-            topBadgeTextColor = badgeText,
-            topBadgeBgColor = badgeBg,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Type: ${item.licenseType.ifBlank { "--" }}") {
-                        Text(
-                            text = "Custodian: ${item.licenseOwner.ifBlank { "--" }}",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Reg #", item.licenseNumber.ifBlank { "--" }),
-                                ReportGridCell("Issuing Authority", item.issuingAuthority.ifBlank { "--" }),
-                                ReportGridCell("Jurisdiction", item.jurisdiction.ifBlank { "--" })
-                            ),
-                            listOf(
-                                ReportGridCell("Issue Date", viewModel.formatDate(item.issueDate)),
-                                ReportGridCell("Expiry Date", viewModel.formatDate(item.expiryDate)),
-                                ReportGridCell(
-                                    label = "Validity",
-                                    value = item.daysRemaining.ifBlank { "--" },
-                                    valueColor = if (item.isExpired || item.daysRemaining.contains("overdue", ignoreCase = true)) redText else TextPrimary
-                                )
-                            ),
-                            listOf(
-                                ReportGridCell(
-                                    label = "Risk Level",
-                                    value = item.riskLevel.ifBlank { "--" },
-                                    valueColor = riskLevelColor(item.riskLevel)
-                                )
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Status: $statusLabel")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 130.dp) {
+                    Text(item.licenseCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.licenseName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.licenseType.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.licenseNumber.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.issuingAuthority.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.jurisdiction.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.licenseOwner.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.issueDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.expiryDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = item.daysRemaining.ifBlank { "—" },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (item.isExpired || item.daysRemaining.contains("overdue", ignoreCase = true)) redText else TextSecondary
+                    )
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(
+                        text = item.riskLevel.ifBlank { "—" },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = riskLevelColor(item.riskLevel)
+                    )
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = statusLabel, bgColor = badgeBg, textColor = badgeText)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }
 
@@ -436,7 +508,6 @@ fun LegalCasesDisputesReportScreen(
     onViewDetail: (LegalCaseDisputeItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.legalCasesSummary.collectAsState()
     val pagingState by viewModel.legalCasesPaging.collectAsState()
     val filteredList by viewModel.filteredLegalCasesList.collectAsState()
@@ -518,6 +589,21 @@ fun LegalCasesDisputesReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Case Code" to 130.dp,
+        "Matter Title" to 170.dp,
+        "Case Type" to 130.dp,
+        "Party Involved" to 150.dp,
+        "Jurisdiction" to 130.dp,
+        "Hearing Date" to 130.dp,
+        "Stage" to 120.dp,
+        "Timeline Alert" to 130.dp,
+        "Risk Level" to 110.dp,
+        "Legal Counsel" to 140.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Legal Cases & Disputes Report",
         sectionTitle = "Litigation & Dispute Register",
@@ -545,57 +631,83 @@ fun LegalCasesDisputesReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Legal cases & disputes report export started") },
         onClose = onClose,
         emptyMessage = "No legal cases or disputes found."
-    ) { item ->
-        val displayTitle = item.title.ifBlank { item.subject.ifBlank { "--" } }
-        val displayCode = item.disputeCode.ifBlank { item.caseCode.ifBlank { item.noticeCode.ifBlank { "--" } } }
+    ) { item: LegalCaseDisputeItemDto ->
+        val displayTitle = item.title.ifBlank { item.subject.ifBlank { "—" } }
+        val displayCode = item.disputeCode.ifBlank { item.caseCode.ifBlank { item.noticeCode.ifBlank { "—" } } }
         val statusLabel = viewModel.formatStatusLabel(item.status)
         val (badgeText, badgeBg) = legalStatusBadgeColors(item.status)
 
-        DataCard(
-            item = item,
-            title = displayTitle,
-            subtitle = displayCode,
-            topBadgeText = statusLabel,
-            topBadgeTextColor = badgeText,
-            topBadgeBgColor = badgeBg,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Type: ${item.caseType.ifBlank { "--" }}") {
-                        Text(
-                            text = "Party Involved: ${item.partyInvolved.ifBlank { "--" }}",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Jurisdiction / Forum", item.jurisdiction.ifBlank { "--" }),
-                                ReportGridCell("Hearing / Deadline", viewModel.formatDate(item.hearingDate ?: item.deadlineDate)),
-                                ReportGridCell(
-                                    label = "Timeline Alert",
-                                    value = item.timelineAlert.ifBlank { "--" },
-                                    valueColor = if (item.isOverdue || item.timelineAlert.contains("overdue", ignoreCase = true)) redText else TextPrimary
-                                )
-                            ),
-                            listOf(
-                                ReportGridCell("Stage", item.stage.ifBlank { "--" }),
-                                ReportGridCell(
-                                    label = "Risk Level",
-                                    value = item.riskLevel.ifBlank { "--" },
-                                    valueColor = riskLevelColor(item.riskLevel)
-                                ),
-                                ReportGridCell("Legal Counsel", item.legalCounsel.ifBlank { "--" })
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Status: $statusLabel")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 130.dp) {
+                    Text(displayCode, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(displayTitle, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.caseType.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.partyInvolved.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.jurisdiction.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.hearingDate ?: item.deadlineDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.stage.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = item.timelineAlert.ifBlank { "—" },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (item.isOverdue || item.timelineAlert.contains("overdue", ignoreCase = true)) redText else TextSecondary
+                    )
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(
+                        text = item.riskLevel.ifBlank { "—" },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = riskLevelColor(item.riskLevel)
+                    )
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.legalCounsel.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = statusLabel, bgColor = badgeBg, textColor = badgeText)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

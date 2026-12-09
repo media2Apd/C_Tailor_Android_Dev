@@ -2,10 +2,7 @@
 
 package com.cuso.tailor.view.home.reports.finance.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Balance
 import androidx.compose.material.icons.filled.Description
@@ -20,13 +17,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.finance.GstRateBreakdownItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.activity_purple_bg
 import com.cuso.tailor.ui.theme.blueText
 import com.cuso.tailor.ui.theme.greenBg
@@ -36,16 +34,15 @@ import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
 import com.cuso.tailor.utils.DynamicIslandManager
 import com.cuso.tailor.utils.PagingUiState
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
 @Composable
@@ -54,7 +51,6 @@ fun GstSummaryReportScreen(
     onViewDetail: (GstRateBreakdownItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val gstData by viewModel.gstSummaryData.collectAsState()
     val isLoading by viewModel.isLoadingGstSummary.collectAsState()
     val filteredList by viewModel.filteredGstRateBreakdownList.collectAsState()
@@ -139,6 +135,17 @@ fun GstSummaryReportScreen(
         if (period.from.isNotBlank() && period.to.isNotBlank()) "${period.from} - ${period.to}" else null
     }
 
+    val columns = listOf(
+        "Tax Name / Type" to 160.dp,
+        "Rate (%)" to 100.dp,
+        "Outward Taxable" to 140.dp,
+        "Output Tax" to 130.dp,
+        "Inward Taxable" to 140.dp,
+        "Input Tax (ITC)" to 130.dp,
+        "Net Tax Payable" to 140.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "GST / Tax Summary Report",
         subtitle = periodSubtitle,
@@ -169,59 +176,61 @@ fun GstSummaryReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("GST summary report export started") },
         onClose = onClose,
         emptyMessage = "No rate-wise GST tax breakdown records found."
-    ) { item ->
+    ) { item: GstRateBreakdownItemDto ->
         val displayTitle = item.taxName.ifBlank {
             "${item.taxType.ifBlank { "GST" }} ${item.ratePercent}%"
         }
 
-        DataCard(
-            item = item,
-            title = displayTitle,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Net Tax Payable") {
-                        Text(
-                            text = viewModel.formatCurrency(item.netTax),
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    ReportInlineMetricRow(label = "Rate") {
-                        Text(
-                            text = "${item.ratePercent}%",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Outward Taxable", viewModel.formatCurrency(item.outputTaxable)),
-                                ReportGridCell("Output Tax", viewModel.formatCurrency(item.outputTax))
-                            ),
-                            listOf(
-                                ReportGridCell("Inward Taxable", viewModel.formatCurrency(item.inputTaxable)),
-                                ReportGridCell("Input Tax Credit (ITC)", viewModel.formatCurrency(item.inputTax))
-                            )
-                        )
-                    )
-
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "GSTR-3B tax rate register")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 160.dp) {
+                    Text(displayTitle, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 100.dp) {
+                    Text("${item.ratePercent}%", fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.outputTaxable), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.outputTax), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.inputTaxable), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.inputTax), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(
+                        text = viewModel.formatCurrency(item.netTax),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Primary
+                    )
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

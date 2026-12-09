@@ -3,6 +3,7 @@
 package com.cuso.tailor.model.finance
 
 import com.cuso.tailor.model.report.ReportPaginationDto
+import com.cuso.tailor.model.sales.PaginationInfo
 import kotlinx.serialization.Serializable
 
 // =============================================================================
@@ -437,4 +438,413 @@ data class OverduePaymentSummaryDto(
     val totalSupplierOverdueAmount: Double = 0.0,
     val totalSupplierOverdueBills: Int = 0,
     val netOverdueBalance: Double = 0.0
+)
+
+// =============================================================
+// GST REPORTS DATA CLASSES
+// =============================================================
+
+data class GstItemDto(
+    val hsnCode: String? = null,
+    val description: String? = null,
+    val unit: String? = null,
+    val quantity: Double = 0.0,
+    val rate: Double = 0.0,
+    val taxableAmount: Double = 0.0,
+    val cgst: Double = 0.0,
+    val sgst: Double = 0.0,
+    val igst: Double = 0.0,
+    val totalTax: Double = 0.0,
+    val lineTotal: Double = 0.0,
+    val lineType: String? = null,
+    val itcEligibility: String? = null
+)
+
+data class Gstr1ItemDto(
+    val _id: String = "",
+    val invoiceNumber: String = "",
+    val invoiceDate: String = "",
+    val customerName: String = "",
+    val customerGstin: String = "",
+    val placeOfSupply: String = "",
+    val supplyType: String = "",
+    val isReverseCharge: String = "",
+    val taxableValue: Double = 0.0,
+    val cgstAmount: Double = 0.0,
+    val sgstAmount: Double = 0.0,
+    val igstAmount: Double = 0.0,
+    val totalTax: Double = 0.0,
+    val invoiceValue: Double = 0.0,
+    val items: List<GstItemDto> = emptyList()
+)
+
+data class Gstr1SummaryDto(
+    val totalInvoices: Int = 0,
+    val totalTaxableValue: Double = 0.0,
+    val totalTaxAmount: Double = 0.0,
+    val totalInvoiceValue: Double = 0.0,
+    val b2bCount: Int = 0,
+    val b2clCount: Int = 0,
+    val b2csCount: Int = 0,
+    val creditNotesCount: Int = 0
+)
+
+data class Gstr1Response(
+    val success: Boolean = false,
+    val message: String? = null,
+    val data: List<Gstr1ItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null,
+    val summary: Gstr1SummaryDto? = null
+)
+
+// GSTR-3B & Breakup & Tax Summary Shared Models
+data class GstKpiDto(
+    val totalOutputTax: Double? = null,
+    val outputTaxGrowth: String? = null,
+    val eligibleItc: Double? = null,
+    val itcGrowth: String? = null,
+    val netGstLiability: Double? = null,
+    val liabilityGrowth: String? = null,
+    val taxPaid: Double? = null,
+    val taxPaidGrowth: String? = null,
+    val totalCashPayable: Double? = null,
+    val totalCgst: Double? = null,
+    val cgstGrowth: String? = null,
+    val totalSgst: Double? = null,
+    val sgstGrowth: String? = null,
+    val totalIgst: Double? = null,
+    val igstGrowth: String? = null,
+    val totalGst: Double? = null,
+    val gstGrowth: String? = null,
+    val totalSalesGst: Double? = null,
+    val salesGstGrowth: String? = null,
+    val totalPurchaseGst: Double? = null,
+    val purchaseGstGrowth: String? = null,
+    val outputGst: Double? = null,
+    val outputGstGrowth: String? = null
+)
+
+data class GstSummaryTableRow(
+    val particulars: String = "",
+    val taxableValue: Double? = null,
+    val igst: Double = 0.0,
+    val cgst: Double = 0.0,
+    val sgst: Double = 0.0,
+    val totalGst: Double? = null
+)
+
+data class TaxPaymentDetailRow(
+    val taxType: String = "",
+    val totalLiability: Double = 0.0,
+    val itcUtilized: Double = 0.0,
+    val cashPayable: Double = 0.0,
+    val taxPaid: Double = 0.0,
+    val paymentDate: String? = null,
+    val paymentStatus: String = ""
+)
+
+data class Gstr3bData(
+    val success: Boolean = false,
+    val kpis: GstKpiDto? = null,
+    val gstSummaryTable: List<GstSummaryTableRow> = emptyList(),
+    val taxPaymentDetailsTable: List<TaxPaymentDetailRow> = emptyList()
+)
+
+data class Gstr3bResponse(
+    val success: Boolean = false,
+    val message: String? = null,
+    val data: Gstr3bData? = null
+)
+
+// Input GST Report
+data class InputGstItemDto(
+    val _id: String = "",
+    val billNumber: String = "",
+    val supplierBillReference: String = "",
+    val billDate: String = "",
+    val supplierInvoiceDate: String = "",
+    val supplierName: String = "",
+    val supplierGstin: String = "",
+    val placeOfSupply: String = "",
+    val taxType: String = "",
+    val isReverseCharge: String = "",
+    val taxableValue: Double = 0.0,
+    val cgstAmount: Double = 0.0,
+    val sgstAmount: Double = 0.0,
+    val igstAmount: Double = 0.0,
+    val totalTax: Double = 0.0,
+    val billValue: Double = 0.0,
+    val items: List<GstItemDto> = emptyList()
+)
+
+data class InputGstSummaryDto(
+    val totalBills: Int = 0,
+    val totalPurchaseValue: Double = 0.0,
+    val totalTaxableValue: Double = 0.0,
+    val totalCgst: Double = 0.0,
+    val totalSgst: Double = 0.0,
+    val totalIgst: Double = 0.0,
+    val grossInputGst: Double = 0.0,
+    val vendorCreditTaxReversal: Double = 0.0,
+    val ineligibleItc17_5: Double = 0.0,
+    val netEligibleItc: Double = 0.0
+)
+
+data class InputGstResponse(
+    val success: Boolean = false,
+    val message: String? = null,
+    val data: List<InputGstItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null,
+    val summary: InputGstSummaryDto? = null
+)
+
+// Output GST Report
+data class OutputGstItemDto(
+    val _id: String = "",
+    val invoiceNumber: String = "",
+    val invoiceDate: String = "",
+    val customerName: String = "",
+    val customerGstin: String = "",
+    val placeOfSupply: String = "",
+    val taxType: String = "",
+    val isReverseCharge: String = "",
+    val taxableValue: Double = 0.0,
+    val cgstAmount: Double = 0.0,
+    val sgstAmount: Double = 0.0,
+    val igstAmount: Double = 0.0,
+    val totalTax: Double = 0.0,
+    val invoiceValue: Double = 0.0,
+    val items: List<GstItemDto> = emptyList()
+)
+
+data class OutputGstSummaryDto(
+    val totalInvoices: Int = 0,
+    val totalInvoiceValue: Double = 0.0,
+    val totalTaxableValue: Double = 0.0,
+    val totalCgst: Double = 0.0,
+    val totalSgst: Double = 0.0,
+    val totalIgst: Double = 0.0,
+    val totalOutputGst: Double = 0.0,
+    val creditNoteTaxReversal: Double = 0.0,
+    val netOutputGstPayable: Double = 0.0
+)
+
+data class OutputGstResponse(
+    val success: Boolean = false,
+    val message: String? = null,
+    val data: List<OutputGstItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null,
+    val summary: OutputGstSummaryDto? = null
+)
+
+// Tax Breakup Report
+data class GstDistributionSlice(
+    val label: String = "",
+    val amount: Double = 0.0,
+    val percentage: Double = 0.0,
+    val color: String = ""
+)
+
+data class GstRateComparisonDto(
+    val slab: String = "",
+    val cgst: Double = 0.0,
+    val sgst: Double = 0.0,
+    val igst: Double = 0.0
+)
+
+data class GstBreakupByTypeDto(
+    val gstType: String = "",
+    val taxableValue: Double = 0.0,
+    val gstAmount: Double = 0.0,
+    val transactionCount: Int = 0,
+    val percentageContribution: String = ""
+)
+
+data class GstBreakupTotalsDto(
+    val taxableValue: Double = 0.0,
+    val gstAmount: Double = 0.0,
+    val transactionCount: Int = 0
+)
+
+data class GstBreakupData(
+    val success: Boolean = false,
+    val kpis: GstKpiDto? = null,
+    val distribution: List<GstDistributionSlice> = emptyList(),
+    val rateComparison: List<GstRateComparisonDto> = emptyList(),
+    val breakupByType: List<GstBreakupByTypeDto> = emptyList(),
+    val totals: GstBreakupTotalsDto? = null,
+    val taxPaymentTable: List<TaxPaymentDetailRow> = emptyList()
+)
+
+data class GstBreakupResponse(
+    val success: Boolean = false,
+    val message: String? = null,
+    val data: GstBreakupData? = null
+)
+
+// Tax Summary Report
+data class TaxSummaryRateComparisonDto(
+    val slab: String = "",
+    val salesGst: Double = 0.0,
+    val purchaseGst: Double = 0.0
+)
+
+data class RateWiseSummaryRow(
+    val gstRate: String = "",
+    val salesTaxableValue: Double = 0.0,
+    val salesGstAmount: Double = 0.0,
+    val purchaseTaxableValue: Double = 0.0,
+    val purchaseGstAmount: Double = 0.0,
+    val netGstDifference: Double = 0.0
+)
+
+data class RateWiseTotalsDto(
+    val salesTaxableValue: Double = 0.0,
+    val salesGstAmount: Double = 0.0,
+    val purchaseTaxableValue: Double = 0.0,
+    val purchaseGstAmount: Double = 0.0,
+    val netGstDifference: Double = 0.0
+)
+
+data class TaxSummaryData(
+    val success: Boolean = false,
+    val kpis: GstKpiDto? = null,
+    val distribution: List<GstDistributionSlice> = emptyList(),
+    val rateComparison: List<TaxSummaryRateComparisonDto> = emptyList(),
+    val rateWiseSummaryTable: List<RateWiseSummaryRow> = emptyList(),
+    val rateWiseTotals: RateWiseTotalsDto? = null,
+    val overallSummaryTable: List<GstSummaryTableRow> = emptyList()
+)
+
+data class TaxSummaryResponse(
+    val success: Boolean = false,
+    val message: String? = null,
+    val data: TaxSummaryData? = null
+)
+
+data class GstBreakupResponseDto(
+    val success: Boolean,
+    val message: String,
+    val data: GstBreakupData?
+)
+
+//data class GstBreakupData(
+//    val success: Boolean,
+//    val kpis: GstBreakupKpis?,
+//    val distribution: List<GstDistributionItem>?,
+//    val rateComparison: List<GstRateComparisonItem>?,
+//    val breakupByType: List<GstBreakupByTypeItem>?,
+//    val totals: GstBreakupTotals?,
+//    val taxPaymentTable: List<GstTaxPaymentItem>?
+//)
+
+data class GstBreakupKpis(
+    val totalCgst: Double?,
+    val cgstGrowth: String?,
+    val totalSgst: Double?,
+    val sgstGrowth: String?,
+    val totalIgst: Double?,
+    val igstGrowth: String?,
+    val totalGst: Double?,
+    val gstGrowth: String?
+)
+
+data class GstDistributionItem(
+    val label: String,
+    val amount: Double,
+    val percentage: Int,
+    val color: String
+)
+
+data class GstRateComparisonItem(
+    val slab: String,
+    val cgst: Double,
+    val sgst: Double,
+    val igst: Double
+)
+
+data class GstBreakupByTypeItem(
+    val gstType: String,
+    val taxableValue: Double,
+    val gstAmount: Double,
+    val transactionCount: Int,
+    val percentageContribution: String
+)
+
+data class GstBreakupTotals(
+    val taxableValue: Double,
+    val gstAmount: Double,
+    val transactionCount: Int
+)
+
+data class GstTaxPaymentItem(
+    val taxType: String,
+    val totalLiability: Double,
+    val itcUtilized: Double,
+    val cashPayable: Double,
+    val taxPaid: Double,
+    val paymentDate: String?,
+    val paymentStatus: String
+)
+
+
+data class GstTaxSummaryResponseDto(
+    val success: Boolean,
+    val message: String,
+    val data: GstTaxSummaryData?
+)
+
+data class GstTaxSummaryData(
+    val success: Boolean,
+    val kpis: GstTaxSummaryKpis?,
+    val distribution: List<GstDistributionItem>?,
+    val rateComparison: List<GstTaxSummaryRateComp>?,
+    val rateWiseSummaryTable: List<GstRateWiseSummaryItem>?,
+    val rateWiseTotals: GstRateWiseTotals?,
+    val overallSummaryTable: List<GstOverallSummaryItem>?
+)
+
+data class GstTaxSummaryKpis(
+    val totalSalesGst: Double?,
+    val salesGstGrowth: String?,
+    val totalPurchaseGst: Double?,
+    val purchaseGstGrowth: String?,
+    val outputGst: Double?,
+    val outputGstGrowth: String?,
+    val eligibleItc: Double?,
+    val itcGrowth: String?,
+    val netGstLiability: Double?,
+    val liabilityGrowth: String?
+)
+
+data class GstTaxSummaryRateComp(
+    val slab: String,
+    val salesGst: Double,
+    val purchaseGst: Double
+)
+
+data class GstRateWiseSummaryItem(
+    val gstRate: String,
+    val salesTaxableValue: Double,
+    val salesGstAmount: Double,
+    val purchaseTaxableValue: Double,
+    val purchaseGstAmount: Double,
+    val netGstDifference: Double
+)
+
+data class GstRateWiseTotals(
+    val salesTaxableValue: Double,
+    val salesGstAmount: Double,
+    val purchaseTaxableValue: Double,
+    val purchaseGstAmount: Double,
+    val netGstDifference: Double
+)
+
+data class GstOverallSummaryItem(
+    val particulars: String,
+    val taxableValue: Double?,
+    val igst: Double,
+    val cgst: Double,
+    val sgst: Double,
+    val totalGst: Double
 )

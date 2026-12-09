@@ -2,12 +2,8 @@
 
 package com.cuso.tailor.view.home.reports.sales.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material.icons.filled.Description
@@ -23,17 +19,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.QuotationDiscountLeakageItemDto
 import com.cuso.tailor.model.report.QuotationExpiringAuditItemDto
 import com.cuso.tailor.model.report.QuotationMasterRegisterItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
@@ -42,17 +40,18 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
+
 
 @Composable
 fun QuotationMasterRegisterReportScreen(
@@ -60,7 +59,6 @@ fun QuotationMasterRegisterReportScreen(
     onViewDetail: (QuotationMasterRegisterItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.quoteMasterSummary.collectAsState()
     val pagingState by viewModel.quoteMasterPaging.collectAsState()
     val filteredList by viewModel.filteredQuoteMasterList.collectAsState()
@@ -70,12 +68,12 @@ fun QuotationMasterRegisterReportScreen(
         mutableStateOf(
             listOf(
                 FilterSection(
-                    title = "Quotation Status",
+                    title = "Status",
                     options = listOf(
                         FilterOption("Draft", "Draft"),
                         FilterOption("Sent", "Sent"),
                         FilterOption("Accepted", "Accepted"),
-                        FilterOption("Converted", "Converted"),
+                        FilterOption("Rejected", "Rejected"),
                         FilterOption("Expired", "Expired")
                     ),
                     isMultiSelect = true
@@ -92,34 +90,34 @@ fun QuotationMasterRegisterReportScreen(
             ReportMetricSpec(
                 label = "TOTAL QUOTES",
                 value = (summary?.totalQuotesCount ?: 0).toString(),
-                subtitle = "${summary?.activeNegotiationCount ?: 0} active quotes",
+                subtitle = "${summary?.convertedToOrderCount ?: 0} converted",
                 icon = Icons.Default.Description,
                 iconTint = Primary,
                 iconBgColor = primary_light
             ),
             ReportMetricSpec(
-                label = "GROSS VALUE",
+                label = "TOTAL GROSS VALUE",
                 value = viewModel.formatCurrency(summary?.totalGrossValue ?: 0.0),
-                subtitle = "Discount: ${viewModel.formatCurrency(summary?.totalDiscountGiven ?: 0.0)}",
+                subtitle = "Base pipeline total",
                 icon = Icons.Default.CurrencyRupee,
                 valueColor = purpleText,
                 iconTint = purpleText,
                 iconBgColor = purpleBg
             ),
             ReportMetricSpec(
-                label = "CONVERTED ORDERS",
-                value = (summary?.convertedToOrderCount ?: 0).toString(),
-                subtitle = viewModel.formatCurrency(summary?.convertedValue ?: 0.0),
+                label = "CONVERTED VALUE",
+                value = viewModel.formatCurrency(summary?.convertedValue ?: 0.0),
+                subtitle = "${summary?.conversionRate ?: "0%"} win rate",
                 icon = Icons.Default.CheckCircleOutline,
                 valueColor = greentext,
                 iconTint = greentext,
                 iconBgColor = greenBg
             ),
             ReportMetricSpec(
-                label = "CONVERSION RATE",
-                value = summary?.conversionRate ?: "0%",
-                subtitle = "Active: ${viewModel.formatCurrency(summary?.activeNegotiationValue ?: 0.0)}",
-                icon = Icons.AutoMirrored.Filled.TrendingUp,
+                label = "ACTIVE NEGOTIATIONS",
+                value = (summary?.activeNegotiationCount ?: 0).toString(),
+                subtitle = viewModel.formatCurrency(summary?.activeNegotiationValue ?: 0.0),
+                icon = Icons.Default.Schedule,
                 valueColor = yellowText,
                 iconTint = yellowText,
                 iconBgColor = yellowBg
@@ -127,12 +125,27 @@ fun QuotationMasterRegisterReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Quotation Code" to 140.dp,
+        "Client Name" to 160.dp,
+        "Client Phone" to 130.dp,
+        "Item Preview" to 160.dp,
+        "Subtotal" to 130.dp,
+        "Discount" to 120.dp,
+        "Grand Total" to 130.dp,
+        "Quotation Date" to 130.dp,
+        "Expiry Date" to 130.dp,
+        "Salesperson" to 140.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
-        title = "Quotation Master Register Report",
-        sectionTitle = "Issued Quotations Ledger",
+        title = "Quotation Master Register",
+        sectionTitle = "Master Quotation Directory",
         searchQuery = searchQuery,
         onSearchQueryChange = viewModel::onQuoteMasterSearchChange,
-        searchPlaceholder = "Search by quote code, client or item...",
+        searchPlaceholder = "Search by quotation code or client...",
         metrics = metrics,
         pagingState = pagingState,
         filteredItems = filteredList,
@@ -141,7 +154,7 @@ fun QuotationMasterRegisterReportScreen(
         activeFilterCount = activeFilterCount,
         onApplyFilters = { updated ->
             filterSections = updated
-            val statuses = updated.find { it.title == "Quotation Status" }?.options?.filter { it.isSelected }?.map { it.id }?.toSet() ?: emptySet()
+            val statuses = updated.find { it.title == "Status" }?.options?.filter { it.isSelected }?.map { it.id }?.toSet() ?: emptySet()
             viewModel.applyQuoteMasterFilters(statuses)
         },
         onClearAllFilters = {
@@ -149,56 +162,81 @@ fun QuotationMasterRegisterReportScreen(
             viewModel.clearQuoteMasterFilters()
         },
         onLoadMore = { viewModel.loadQuoteMasterReport(isLoadMore = true) },
-        onShareClick = { DynamicIslandManager.showSuccess("Quotation register ready to share") },
-        onExportClick = { DynamicIslandManager.showSuccess("Quotation register export started") },
+        onShareClick = { DynamicIslandManager.showSuccess("Quotation master register ready to share") },
+        onExportClick = { DynamicIslandManager.showSuccess("Quotation master register export started") },
         onClose = onClose,
-        emptyMessage = "No quotations found."
-    ) { item ->
-        val (statusText, statusBg) = when (item.status.lowercase()) {
-            "accepted", "converted" -> greentext to greenBg
-            "expired", "rejected" -> redText to redBg
-            else -> Primary to primary_light
+        emptyMessage = "No quotation records found."
+    ) { item: QuotationMasterRegisterItemDto ->
+        val statusUpper = item.status.uppercase()
+        val (statusBg, statusTxt) = when {
+            statusUpper.contains("ACCEPT") || statusUpper.contains("CONVERT") -> greenBg to greentext
+            statusUpper.contains("REJECT") || statusUpper.contains("EXPIRE") -> redBg to redText
+            statusUpper.contains("SENT") || statusUpper.contains("DRAFT") -> yellowBg to yellowText
+            else -> primary_light to Primary
         }
 
-        DataCard(
-            item = item,
-            title = item.quotationCode.ifBlank { "--" },
-            subtitle = "${item.clientName}  •  ${item.itemPreview}",
-            topBadgeText = item.status.ifBlank { "--" },
-            topBadgeTextColor = statusText,
-            topBadgeBgColor = statusBg,
-            topBadgeInline = true,
-            actions = listOf(MenuAction("View Details", Icons.Default.Visibility) { onViewDetail(item) }),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Grand Total") {
-                        Text(
-                            text = viewModel.formatCurrency(item.grandTotal),
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Subtotal", viewModel.formatCurrency(item.subtotal)),
-                                ReportGridCell("Discount", viewModel.formatCurrency(item.totalDiscount)),
-                                ReportGridCell("Approval", viewModel.formatStatusLabel(item.approvalStatus))
-                            ),
-                            listOf(
-                                ReportGridCell("Client Phone", item.clientPhone.ifBlank { "--" }),
-                                ReportGridCell("Salesperson", item.salesperson.ifBlank { "--" }),
-                                ReportGridCell("Expiry Date", viewModel.formatDate(item.expiryDate))
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Quoted on ${viewModel.formatDate(item.quotationDate)}")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(item.quotationCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.clientName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.clientPhone.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.itemPreview.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.subtotal), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatCurrency(item.totalDiscount), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.grandTotal), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.quotationDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.expiryDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.salesperson.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = item.status.ifBlank { "Draft" }, bgColor = statusBg, textColor = statusTxt)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }
 
@@ -208,7 +246,6 @@ fun QuotationDiscountLeakageReportScreen(
     onViewDetail: (QuotationDiscountLeakageItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.quoteDiscountSummary.collectAsState()
     val pagingState by viewModel.quoteDiscountPaging.collectAsState()
     val filteredList by viewModel.filteredQuoteDiscountList.collectAsState()
@@ -256,6 +293,20 @@ fun QuotationDiscountLeakageReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Quotation Code" to 140.dp,
+        "Client Name" to 170.dp,
+        "Salesperson" to 140.dp,
+        "Subtotal" to 130.dp,
+        "Discount Amount" to 130.dp,
+        "Discount %" to 110.dp,
+        "Net Total" to 130.dp,
+        "Approval Status" to 130.dp,
+        "Quotation Date" to 130.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Discount Leakage & Margin Audit",
         sectionTitle = "Discounted Quotation Ledger",
@@ -275,39 +326,65 @@ fun QuotationDiscountLeakageReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Discount leakage report export started") },
         onClose = onClose,
         emptyMessage = "No discounted quotations found."
-    ) { item ->
-        DataCard(
-            item = item,
-            title = item.quotationCode.ifBlank { "--" },
-            subtitle = item.clientName.ifBlank { "--" },
-            topBadgeText = "${item.discountPercentage} Off",
-            topBadgeTextColor = redText,
-            topBadgeBgColor = redBg,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Subtotal", viewModel.formatCurrency(item.subtotal)),
-                                ReportGridCell("Discount", viewModel.formatCurrency(item.totalDiscount), valueColor = redText),
-                                ReportGridCell("Net Total", viewModel.formatCurrency(item.grandTotal))
-                            ),
-                            listOf(
-                                ReportGridCell("Approval", viewModel.formatStatusLabel(item.approvalStatus)),
-                                ReportGridCell("Salesperson", item.salesperson.ifBlank { "--" }),
-                                ReportGridCell("Date", viewModel.formatDate(item.quotationDate))
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(
-                        text = "Quoted on ${viewModel.formatDate(item.quotationDate)}  •  Status: ${item.status.ifBlank { "--" }}"
-                    )
-                }
+    ) { item: QuotationDiscountLeakageItemDto ->
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(item.quotationCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.clientName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.salesperson.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.subtotal), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.totalDiscount), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = redText)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = item.discountPercentage, bgColor = redBg, textColor = redText)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.grandTotal), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatStatusLabel(item.approvalStatus), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.quotationDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.status.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }
 
@@ -317,7 +394,6 @@ fun QuotationExpiringAuditReportScreen(
     onViewDetail: (QuotationExpiringAuditItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.quoteExpiringSummary.collectAsState()
     val pagingState by viewModel.quoteExpiringPaging.collectAsState()
     val filteredList by viewModel.filteredQuoteExpiringList.collectAsState()
@@ -367,6 +443,19 @@ fun QuotationExpiringAuditReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Quotation Code" to 140.dp,
+        "Client Name" to 160.dp,
+        "Client Phone" to 130.dp,
+        "Grand Total" to 130.dp,
+        "Salesperson" to 140.dp,
+        "Quotation Date" to 130.dp,
+        "Expiry Date" to 130.dp,
+        "Days Remaining" to 130.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Expiring Quotation Action Report",
         sectionTitle = "Expiring Quotations Watchlist",
@@ -386,44 +475,64 @@ fun QuotationExpiringAuditReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Expiring quotes report export started") },
         onClose = onClose,
         emptyMessage = "No expiring quotations found."
-    ) { item ->
+    ) { item: QuotationExpiringAuditItemDto ->
         val daysCount = item.daysRemaining.trim().substringBefore(" ").toIntOrNull() ?: Int.MAX_VALUE
         val isUrgent = daysCount <= 2
+        val (badgeText, badgeBg) = if (isUrgent) redText to redBg else yellowText to yellowBg
 
-        DataCard(
-            item = item,
-            title = item.quotationCode.ifBlank { "--" },
-            subtitle = item.clientName.ifBlank { "--" },
-            topBadgeText = item.daysRemaining.ifBlank { "--" },
-            topBadgeTextColor = if (isUrgent) redText else yellowText,
-            topBadgeBgColor = if (isUrgent) redBg else yellowBg,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Quote Value") {
-                        Text(
-                            text = viewModel.formatCurrency(item.grandTotal),
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Client Phone", item.clientPhone.ifBlank { "--" }),
-                                ReportGridCell("Salesperson", item.salesperson.ifBlank { "--" }),
-                                ReportGridCell("Status", item.status.ifBlank { "--" })
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(
-                        text = "Quoted: ${viewModel.formatDate(item.quotationDate)}  •  Expires: ${viewModel.formatDate(item.expiryDate)}"
-                    )
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(item.quotationCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.clientName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.clientPhone.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.grandTotal), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.salesperson.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.quotationDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.expiryDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    ReportTablePillBadge(text = item.daysRemaining.ifBlank { "—" }, bgColor = badgeBg, textColor = badgeText)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.status.ifBlank { "Sent" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

@@ -2,10 +2,7 @@
 
 package com.cuso.tailor.view.home.reports.sales.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AttachMoney
@@ -15,7 +12,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.WorkOutline
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,17 +19,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.OpportunityClosingAlertItemDto
 import com.cuso.tailor.model.report.OpportunityMasterRegisterItemDto
 import com.cuso.tailor.model.report.OpportunityStageFunnelItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
@@ -42,17 +40,18 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
+import androidx.compose.material3.Text
 
 @Composable
 fun OpportunityMasterRegisterReportScreen(
@@ -60,7 +59,6 @@ fun OpportunityMasterRegisterReportScreen(
     onViewDetail: (OpportunityMasterRegisterItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.oppMasterSummary.collectAsState()
     val pagingState by viewModel.oppMasterPaging.collectAsState()
     val filteredList by viewModel.filteredOppMasterList.collectAsState()
@@ -126,6 +124,21 @@ fun OpportunityMasterRegisterReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Opportunity Code" to 140.dp,
+        "Deal Name" to 170.dp,
+        "Client Name" to 150.dp,
+        "Client Phone" to 130.dp,
+        "Estimated Value" to 130.dp,
+        "Stage Name" to 130.dp,
+        "Probability" to 110.dp,
+        "Salesperson" to 140.dp,
+        "Expected Close" to 130.dp,
+        "Sales Order Code" to 140.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Opportunity Pipeline Master Register",
         sectionTitle = "Opportunity Deal Directory",
@@ -152,52 +165,75 @@ fun OpportunityMasterRegisterReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Opportunity register export started") },
         onClose = onClose,
         emptyMessage = "No opportunities found."
-    ) { item ->
+    ) { item: OpportunityMasterRegisterItemDto ->
         val (statusText, statusBg) = when (item.status.lowercase()) {
             "won", "active" -> greentext to greenBg
             "lost" -> redText to redBg
             else -> yellowText to yellowBg
         }
 
-        DataCard(
-            item = item,
-            title = item.name.ifBlank { item.opportunityCode },
-            subtitle = "${item.opportunityCode}  •  ${item.clientName}",
-            topBadgeText = item.status.ifBlank { "--" },
-            topBadgeTextColor = statusText,
-            topBadgeBgColor = statusBg,
-            topBadgeInline = true,
-            actions = listOf(MenuAction("View Details", Icons.Default.Visibility) { onViewDetail(item) }),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Estimated Value") {
-                        Text(
-                            text = viewModel.formatCurrency(item.estimatedValue),
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Stage", item.stageName.ifBlank { "--" }),
-                                ReportGridCell("Probability", item.probability.ifBlank { "--" }),
-                                ReportGridCell("Salesperson", item.salesperson.ifBlank { "--" })
-                            ),
-                            listOf(
-                                ReportGridCell("Client Phone", item.clientPhone.ifBlank { "--" }),
-                                ReportGridCell("Expected Close", viewModel.formatDate(item.expectedClosingDate)),
-                                ReportGridCell("Sales Order", item.salesOrderCode ?: "--")
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Created on ${viewModel.formatDate(item.createdAt)}")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(item.opportunityCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.name.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.clientName.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.clientPhone.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.estimatedValue), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.stageName.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.probability.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.salesperson.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.expectedClosingDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.salesOrderCode.orEmpty().ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = item.status.ifBlank { "Active" }, bgColor = statusBg, textColor = statusText)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }
 
@@ -207,7 +243,6 @@ fun OpportunityStageFunnelReportScreen(
     onViewDetail: (OpportunityStageFunnelItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.oppFunnelSummary.collectAsState()
     val pagingState by viewModel.oppFunnelPaging.collectAsState()
     val filteredList by viewModel.filteredOppFunnelList.collectAsState()
@@ -255,6 +290,19 @@ fun OpportunityStageFunnelReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Stage Code" to 130.dp,
+        "Stage Name" to 170.dp,
+        "Display Order" to 110.dp,
+        "Deals Count" to 110.dp,
+        "Converted Count" to 110.dp,
+        "Probability" to 110.dp,
+        "Total Stage Value" to 140.dp,
+        "Weighted Value" to 140.dp,
+        "Pipeline Share" to 120.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Opportunity Stage Funnel & Forecast",
         sectionTitle = "Funnel Stage Breakdown",
@@ -274,45 +322,61 @@ fun OpportunityStageFunnelReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Stage funnel report export started") },
         onClose = onClose,
         emptyMessage = "No stage funnel data found."
-    ) { item ->
-        DataCard(
-            item = item,
-            title = item.stageName.ifBlank { "--" },
-            subtitle = "${item.stageCode}  •  Order #${item.displayOrder}",
-            topBadgeText = item.percentOfPipeline,
-            topBadgeTextColor = Primary,
-            topBadgeBgColor = primary_light,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Stage Total Value") {
-                        Text(
-                            text = viewModel.formatCurrency(item.totalStageValue),
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Deals Count", item.dealsCount.toString()),
-                                ReportGridCell("Converted", item.convertedCount.toString()),
-                                ReportGridCell("Probability", "${item.probability}%")
-                            ),
-                            listOf(
-                                ReportGridCell("Stage Value", viewModel.formatCurrency(item.totalStageValue)),
-                                ReportGridCell("Weighted", viewModel.formatCurrency(item.weightedValue)),
-                                ReportGridCell("Pipeline Share", item.percentOfPipeline)
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Stage Code: ${item.stageCode}")
-                }
+    ) { item: OpportunityStageFunnelItemDto ->
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 130.dp) {
+                    Text(item.stageCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.stageName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.displayOrder.toString(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.dealsCount.toString(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.convertedCount.toString(), fontSize = 13.sp, color = greentext)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text("${item.probability}%", fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.totalStageValue), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.weightedValue), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    ReportTablePillBadge(text = item.percentOfPipeline, bgColor = primary_light, textColor = Primary)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }
 
@@ -322,7 +386,6 @@ fun OpportunityClosingAlertsReportScreen(
     onViewDetail: (OpportunityClosingAlertItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.oppAlertsSummary.collectAsState()
     val pagingState by viewModel.oppAlertsPaging.collectAsState()
     val filteredList by viewModel.filteredOppAlertsList.collectAsState()
@@ -384,6 +447,19 @@ fun OpportunityClosingAlertsReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Opportunity Code" to 140.dp,
+        "Deal Name" to 170.dp,
+        "Client Name" to 150.dp,
+        "Estimated Value" to 130.dp,
+        "Stage Name" to 130.dp,
+        "Probability" to 110.dp,
+        "Salesperson" to 140.dp,
+        "Expected Close" to 130.dp,
+        "Urgency Status" to 120.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Closing Soon & Overdue Deals Report",
         sectionTitle = "Urgent Deal Watchlist",
@@ -410,47 +486,63 @@ fun OpportunityClosingAlertsReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Closing alerts report export started") },
         onClose = onClose,
         emptyMessage = "No closing alert deals found."
-    ) { item ->
+    ) { item: OpportunityClosingAlertItemDto ->
         val badgeTextColor = if (item.isOverdue) redText else yellowText
         val badgeBgColor = if (item.isOverdue) redBg else yellowBg
 
-        DataCard(
-            item = item,
-            title = item.name.ifBlank { item.opportunityCode },
-            subtitle = "${item.opportunityCode}  •  ${item.clientName}",
-            topBadgeText = item.urgencyStatus.ifBlank { "--" },
-            topBadgeTextColor = badgeTextColor,
-            topBadgeBgColor = badgeBgColor,
-            topBadgeInline = true,
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Deal Value") {
-                        Text(
-                            text = viewModel.formatCurrency(item.estimatedValue),
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Stage", item.stageName.ifBlank { "--" }),
-                                ReportGridCell("Probability", item.probability.ifBlank { "--" }),
-                                ReportGridCell("Salesperson", item.salesperson.ifBlank { "--" })
-                            ),
-                            listOf(
-                                ReportGridCell("Client", item.clientName.ifBlank { "--" }),
-                                ReportGridCell("Status", item.urgencyStatus.ifBlank { "--" }, valueColor = badgeTextColor),
-                                ReportGridCell("Expected Close", viewModel.formatDate(item.expectedClosingDate))
-                            )
-                        )
-                    )
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Target close date: ${viewModel.formatDate(item.expectedClosingDate)}")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(item.opportunityCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.name.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.clientName.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.estimatedValue), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.stageName.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.probability.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.salesperson.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.expectedClosingDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    ReportTablePillBadge(text = item.urgencyStatus.ifBlank { "Alert" }, bgColor = badgeBgColor, textColor = badgeTextColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

@@ -2,10 +2,7 @@
 
 package com.cuso.tailor.view.home.reports.it.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.CloudQueue
@@ -21,16 +18,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.ItIntegrationSyncItemDto
 import com.cuso.tailor.model.report.ItSystemBackupItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
@@ -39,16 +38,16 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
 // =============================================================================
@@ -61,7 +60,6 @@ fun ItIntegrationSyncHealthReportScreen(
     onViewDetail: (ItIntegrationSyncItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.itIntegrationSyncSummary.collectAsState()
     val pagingState by viewModel.itIntegrationSyncPagingState.collectAsState()
     val filteredList by viewModel.filteredItIntegrationSyncList.collectAsState()
@@ -94,12 +92,10 @@ fun ItIntegrationSyncHealthReportScreen(
         filterSections.sumOf { section -> section.options.count { it.isSelected } }
     }
 
-    // Trigger initial report fetch on screen launch
     LaunchedEffect(Unit) {
         viewModel.loadItIntegrationSyncReport()
     }
 
-    // Top 4 KPI summary cards
     val metrics = remember(summary) {
         listOf(
             ReportMetricSpec(
@@ -142,6 +138,16 @@ fun ItIntegrationSyncHealthReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Platform" to 140.dp,
+        "Account / Ad ID" to 160.dp,
+        "Token Validity" to 150.dp,
+        "Last Sync Date" to 140.dp,
+        "Token Expiry" to 140.dp,
+        "Status" to 120.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Integration & Sync Health Report",
         subtitle = null,
@@ -174,9 +180,9 @@ fun ItIntegrationSyncHealthReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Integration & sync health report export started") },
         onClose = onClose,
         emptyMessage = "No integration channel records found."
-    ) { item ->
-        val platformTitle = item.platform.orEmpty().uppercase().ifBlank { "--" }
-        val statusLabel = item.statusBadge.orEmpty().uppercase().ifBlank { "--" }
+    ) { item: ItIntegrationSyncItemDto ->
+        val platformTitle = item.platform.orEmpty().uppercase().ifBlank { "—" }
+        val statusLabel = item.statusBadge.orEmpty().uppercase().ifBlank { "DISCONNECTED" }
         val isConnected = statusLabel == "CONNECTED" || statusLabel == "ACTIVE"
         val isFailed = statusLabel == "FAILED" || statusLabel == "DISCONNECTED" || statusLabel == "ERROR"
 
@@ -186,66 +192,53 @@ fun ItIntegrationSyncHealthReportScreen(
             else -> yellowText to yellowBg
         }
 
-        DataCard(
-            item = item,
-            title = platformTitle,
-            subtitle = null,
-            topBadgeText = statusLabel,
-            topBadgeTextColor = badgeTextColor,
-            topBadgeBgColor = badgeBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "External Account / Ad ID") {
-                        Text(
-                            text = item.adAccountId.orEmpty().ifBlank { "--" },
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
+            }
 
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell(
-                                    label = "Auth Token Validity",
-                                    value = item.tokenAlert.orEmpty().ifBlank { "--" },
-                                    valueColor = if (item.isExpired) redText else TextPrimary
-                                ),
-                                ReportGridCell(
-                                    label = "Sync Health",
-                                    value = statusLabel
-                                )
-                            ),
-                            listOf(
-                                ReportGridCell(
-                                    label = "Last Successful Sync",
-                                    value = viewModel.formatDate(item.lastSyncedAt)
-                                ),
-                                ReportGridCell(
-                                    label = "Token Expiry",
-                                    value = viewModel.formatDate(item.tokenExpiresAt)
-                                )
-                            )
-                        )
-                    )
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(platformTitle, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
 
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(
-                        text = "Expiry Date: ${viewModel.formatDate(item.tokenExpiresAt)}"
+                ReportTableCell(width = 160.dp) {
+                    Text(item.adAccountId.orEmpty().ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(
+                        text = item.tokenAlert.orEmpty().ifBlank { "—" },
+                        fontSize = 13.sp,
+                        fontWeight = if (item.isExpired) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (item.isExpired) redText else TextPrimary
                     )
                 }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatDate(item.lastSyncedAt), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatDate(item.tokenExpiresAt), fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    ReportTablePillBadge(text = statusLabel, bgColor = badgeBgColor, textColor = badgeTextColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
             }
-        )
+        }
     }
 }
 
@@ -259,7 +252,6 @@ fun ItSystemBackupHealthReportScreen(
     onViewDetail: (ItSystemBackupItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.itSystemBackupSummary.collectAsState()
     val pagingState by viewModel.itSystemBackupPagingState.collectAsState()
     val filteredList by viewModel.filteredItSystemBackupList.collectAsState()
@@ -294,12 +286,10 @@ fun ItSystemBackupHealthReportScreen(
         filterSections.sumOf { section -> section.options.count { it.isSelected } }
     }
 
-    // Trigger initial report fetch on screen launch
     LaunchedEffect(Unit) {
         viewModel.loadItSystemBackupReport()
     }
 
-    // Top 4 KPI summary cards
     val metrics = remember(summary) {
         listOf(
             ReportMetricSpec(
@@ -344,6 +334,20 @@ fun ItSystemBackupHealthReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Snapshot Code" to 140.dp,
+        "Job Title" to 160.dp,
+        "Target Source" to 140.dp,
+        "Type" to 120.dp,
+        "Storage" to 120.dp,
+        "Size" to 110.dp,
+        "Duration" to 110.dp,
+        "Health" to 110.dp,
+        "Status" to 110.dp,
+        "Timestamp" to 130.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "System & Backup Health Report",
         subtitle = null,
@@ -376,10 +380,10 @@ fun ItSystemBackupHealthReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("System & backup health report export started") },
         onClose = onClose,
         emptyMessage = "No backup snapshot records found."
-    ) { item ->
-        val backupCode = item.backupId.orEmpty().ifBlank { "--" }
-        val statusLabel = item.statusBadge.orEmpty().ifBlank { "--" }
-        val healthLabel = item.healthStatus.orEmpty().ifBlank { "--" }
+    ) { item: ItSystemBackupItemDto ->
+        val backupCode = item.backupId.orEmpty().ifBlank { "—" }
+        val statusLabel = item.statusBadge.orEmpty().ifBlank { "Pending" }
+        val healthLabel = item.healthStatus.orEmpty().ifBlank { "Healthy" }
 
         val (badgeTextColor, badgeBgColor) = when {
             statusLabel.equals("Completed", ignoreCase = true) ||
@@ -390,59 +394,63 @@ fun ItSystemBackupHealthReportScreen(
             else -> yellowText to yellowBg
         }
 
-        DataCard(
-            item = item,
-            title = "Snapshot Code: $backupCode",
-            subtitle = item.backupId.orEmpty().ifBlank { "--" },
-            topBadgeText = statusLabel,
-            topBadgeTextColor = badgeTextColor,
-            topBadgeBgColor = badgeBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Backup Job Title") {
-                        Text(
-                            text = item.title.orEmpty().ifBlank { "--" },
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Target Source", item.sourceEntity.orEmpty().ifBlank { "--" }),
-                                ReportGridCell("Type", item.backupType.orEmpty().ifBlank { "--" }),
-                                ReportGridCell("Environment", item.environment.orEmpty().ifBlank { "--" })
-                            ),
-                            listOf(
-                                ReportGridCell("Storage", item.storageMedium.orEmpty().ifBlank { "--" }),
-                                ReportGridCell("Compressed Size", item.formattedSize.orEmpty().ifBlank { "--" }),
-                                ReportGridCell("Duration", item.duration.orEmpty().ifBlank { "--" })
-                            ),
-                            listOf(
-                                ReportGridCell("Status", statusLabel, valueColor = badgeTextColor),
-                                ReportGridCell("Health", healthLabel),
-                                ReportGridCell("Timestamp", viewModel.formatDate(item.createdAt))
-                            )
-                        )
-                    )
-
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(
-                        text = "Snapshot Timestamp: ${viewModel.formatDate(item.createdAt)}  •  Verification: ${item.verificationStatus.orEmpty().ifBlank { "--" }}"
-                    )
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(backupCode, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.title.orEmpty().ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.sourceEntity.orEmpty().ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.backupType.orEmpty().ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.storageMedium.orEmpty().ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.formattedSize.orEmpty().ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.duration.orEmpty().ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = healthLabel, bgColor = badgeBgColor, textColor = badgeTextColor)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = statusLabel, bgColor = badgeBgColor, textColor = badgeTextColor)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.createdAt), fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

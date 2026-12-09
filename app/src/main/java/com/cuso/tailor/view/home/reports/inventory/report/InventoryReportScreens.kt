@@ -1,20 +1,9 @@
-@file:Suppress("AssignedValueIsNeverRead")
+@file:Suppress("AssignedValueIsNeverRead", "unused")
+
 package com.cuso.tailor.view.home.reports.inventory.report
 
 import android.annotation.SuppressLint
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AttachMoney
@@ -26,37 +15,32 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MonitorHeart
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SouthWest
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
-import com.cuso.tailor.ui.theme.dividerColor
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
-import com.cuso.tailor.ui.theme.iconMuted
-import com.cuso.tailor.ui.theme.mutedText
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.orangeBg
 import com.cuso.tailor.ui.theme.orangeText
 import com.cuso.tailor.ui.theme.primary_light
@@ -64,192 +48,31 @@ import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
 import com.cuso.tailor.ui.theme.redBg
 import com.cuso.tailor.ui.theme.redText
-import com.cuso.tailor.ui.theme.sectionBorder
-import com.cuso.tailor.ui.theme.whiteBg
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
+import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
-/*
- * ASSUMPTIONS (adjust to your real DTOs / FilterSection):
- *
- * FilterSection(title: String, options: List<String>, selected: Set<String>)
- *
- * StockSummaryDto: totalActiveSkus, totalUnits, stockValuation, lowStockItems, outOfStockItems
- * StockSummaryItemDtoReport: name, sku, statusBadge, category, isFabric, uom,
- *                            totalValuation, onHand, reserved, available
- *
- * LowStockReorderSummaryDto: lowStockSkus, unitsDeficit, outOfStockCount,
- *                            automatedRulesActive, pendingPoApprovals, estReorderCost
- * LowStockReorderItemDto: name, sku, statusBadge, estCost, stockAvailable, threshold, uom,
- *                         suggestedOrder, preferredSupplier, automationRule
- *
- * StockMovementSummaryDto: totalMovements, totalInwardQty, totalOutwardQty, manualAdjustments
- * StockMovementItemDto: itemName, sku, movementType, isPositive, quantity, uom,
- *                       movementDate (ISO string), warehouse, bin, handledBy, reason
- *
- * MaterialConsumptionSummaryDto: consumptionEvents, totalConsumedUnits, consumedValuation, fabricDrawEvents
- * MaterialConsumptionItemDto: itemName, sku, quantity, uom, totalValue, consumptionDate (ISO string),
- *                             materialClassification, warehouse, handledBy, usageStream
- *
- * InventoryValuationSummaryDto: assetCostValue, expectedRetailRevenue, potentialGrossProfit, overallGrossMargin
- * InventoryValuationItemDto: name, sku, category, retailPrice, costPrice, stockUnits,
- *                            assetCostValue, expectedRetailValue, potentialProfit, marginPercent
- *
- * All numeric fields are assumed to be Double (Int is fine for counts).
- */
-
 // =============================================================================
-// SHARED UI PIECES FOR REPORT RECORD CARDS
+// SMALL HELPERS
 // =============================================================================
 
-/** Small coloured pill shown at the top-right of a record card (e.g. "In Stock"). */
-data class ReportBadge(
-    val text: String,
-    val textColor: Color,
-    val bgColor: Color
-)
-
-@Composable
-fun ReportStatusChip(badge: ReportBadge) {
-    val tokens = LocalAppTokens.current
-    Surface(
-        shape = RoundedCornerShape(tokens.cardCornerRadius * 2f),
-        color = badge.bgColor,
-        // Soft border built from the text colour so the chip works with any palette pair
-        border = BorderStroke(tokens.extraPadding * 0.08f, badge.textColor.copy(alpha = 0.25f))
-    ) {
-        Text(
-            text = badge.text,
-            fontSize = tokens.caption,
-            fontWeight = FontWeight.Medium,
-            color = badge.textColor,
-            maxLines = 1,
-            modifier = Modifier.padding(
-                horizontal = tokens.extraPadding * 0.9f,
-                vertical = tokens.extraPadding * 0.3f
-            )
-        )
-    }
-}
-
-/**
- * Generic record card used by every report list item:
- * header (title, code, badge, menu) -> divider -> summary row -> detail grid box.
- */
-@Composable
-fun ReportRecordCard(
-    title: String,
-    code: String,
-    badge: ReportBadge?,
-    summaryLabel: String,
-    gridRows: List<List<ReportGridCell>>,
-    modifier: Modifier = Modifier,
-    summaryTrailing: @Composable () -> Unit
-) {
-    val tokens = LocalAppTokens.current
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(
-                horizontal = tokens.screenPadding,
-                vertical = tokens.extraPadding * 0.5f
-            ),
-        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f),
-        color = whiteBg,
-        border = BorderStroke(tokens.extraPadding * 0.1f, sectionBorder)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(tokens.extraPadding * 1.2f),
-            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.8f)
-        ) {
-            // Header: title + code on the left, badge and overflow menu on the right
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        fontSize = tokens.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = TextPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = code,
-                        fontSize = tokens.bodySmall,
-                        fontWeight = FontWeight.Normal,
-                        color = mutedText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(Modifier.width(tokens.extraPadding * 0.6f))
-                if (badge != null) {
-                    ReportStatusChip(badge)
-                    Spacer(Modifier.width(tokens.extraPadding * 0.4f))
-                }
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = "More",
-                    tint = iconMuted,
-                    modifier = Modifier.size(tokens.iconSize * 0.9f)
-                )
-            }
-
-            androidx.compose.material3.HorizontalDivider(color = dividerColor)
-
-            // Summary row: label on the left, key value on the right
-            ReportInlineMetricRow(label = summaryLabel) {
-                summaryTrailing()
-            }
-
-            // Detail grid box with the remaining fields
-            ReportDetailGridBox(rows = gridRows)
-        }
-    }
-}
-
-/** Bold value text used in the summary row trailing slot. */
-@Composable
-private fun SummaryValue(text: String, color: Color = TextPrimary) {
-    val tokens = LocalAppTokens.current
-    Text(
-        text = text,
-        fontSize = tokens.bodyMedium,
-        fontWeight = FontWeight.Medium,
-        color = color,
-        maxLines = 1
-    )
-}
-
-// =============================================================================
-// SMALL HELPERS (formatting, colours, filter plumbing)
-// =============================================================================
-
-/** Shows whole numbers without decimals, otherwise two decimals. */
 @SuppressLint("DefaultLocale")
 private fun Double.fmtQty(): String =
     if (this % 1.0 == 0.0) this.toLong().toString() else String.format("%.2f", this)
 
-/** Signed quantity such as +10 or -25. */
 private fun Double.fmtSigned(): String =
     if (this >= 0) "+${this.fmtQty()}" else this.fmtQty()
 
-/** Maps a stock status label to a (text, background) colour pair from Color.kt. */
 private fun stockStatusColors(label: String): Pair<Color, Color> {
     val key = label.lowercase()
     return when {
@@ -260,7 +83,6 @@ private fun stockStatusColors(label: String): Pair<Color, Color> {
     }
 }
 
-/** Maps a stock movement type to a (text, background) colour pair. */
 private fun movementTypeColors(type: String): Pair<Color, Color> {
     val key = type.lowercase()
     return when {
@@ -271,7 +93,6 @@ private fun movementTypeColors(type: String): Pair<Color, Color> {
     }
 }
 
-/** Reads the selected values of one filter section by its title. */
 private fun List<FilterSection>.selectedOf(title: String): Set<String> =
     find { it.title == title }
         ?.options
@@ -280,11 +101,9 @@ private fun List<FilterSection>.selectedOf(title: String): Set<String> =
         ?.toSet()
         .orEmpty()
 
-/** Counts how many filter values are currently active across all sections. */
 private fun List<FilterSection>.activeCount(): Int =
     sumOf { section -> section.options.count { it.isSelected } }
 
-/** Returns a copy of the sections with every selection cleared. */
 private fun List<FilterSection>.cleared(): List<FilterSection> =
     map { section ->
         section.copy(options = section.options.map { it.copy(isSelected = false) })
@@ -304,7 +123,6 @@ fun StockSummaryReportScreen(
     val query by viewModel.stockSummarySearchQuery.collectAsState()
     val summary by viewModel.stockSummary.collectAsState()
 
-    // Local copy of the filter sections so the active filter count can be shown
     var sections by remember {
         mutableStateOf(
             listOf(
@@ -327,12 +145,10 @@ fun StockSummaryReportScreen(
         )
     }
 
-    // Initial load
     LaunchedEffect(Unit) { viewModel.loadStockSummaryReport() }
 
     val activeFilterCount = remember(sections) { sections.activeCount() }
 
-    // Top metric cards
     val metrics = remember(summary) {
         listOf(
             ReportMetricSpec(
@@ -373,6 +189,20 @@ fun StockSummaryReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Item Name" to 170.dp,
+        "SKU" to 130.dp,
+        "Category" to 140.dp,
+        "Type" to 130.dp,
+        "UOM" to 100.dp,
+        "On Hand" to 110.dp,
+        "Reserved" to 110.dp,
+        "Available" to 110.dp,
+        "Valuation" to 140.dp,
+        "Status" to 120.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Stock Summary Report",
         sectionTitle = "Stock Inventory Directory",
@@ -403,25 +233,64 @@ fun StockSummaryReportScreen(
         emptyMessage = "No stock records found."
     ) { item ->
         val (txt, bg) = stockStatusColors(item.statusBadge)
-        ReportRecordCard(
-            title = item.name,
-            code = item.sku,
-            badge = ReportBadge(item.statusBadge, txt, bg),
-            summaryLabel = "Total Valuation",
-            gridRows = listOf(
-                listOf(
-                    ReportGridCell("Category", item.category),
-                    ReportGridCell("Type", if (item.isFabric) "Fabric" else "Standard Item"),
-                    ReportGridCell("UOM", item.unit)
-                ),
-                listOf(
-                    ReportGridCell("On Hand", item.onHandQuantity.fmtQty()),
-                    ReportGridCell("Reserved", item.reservedQuantity.fmtQty()),
-                    ReportGridCell("Available", item.availableQuantity.fmtQty())
+
+        Column {
+            if (items.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
+            }
+
+            ReportTableRow {
+                ReportTableCell(width = 170.dp) {
+                    Text(item.name.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.sku.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.category.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(if (item.isFabric) "Fabric" else "Standard Item", fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 100.dp) {
+                    Text(item.unit.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.onHandQuantity.fmtQty(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.reservedQuantity.fmtQty(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.availableQuantity.fmtQty(), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.stockValuation), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = greentext)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    ReportTablePillBadge(text = item.statusBadge, bgColor = bg, textColor = txt)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { }
+                        )
+                    ),
+                    width = 80.dp
                 )
-            )
-        ) {
-            SummaryValue(viewModel.formatCurrency(item.stockValuation))
+            }
         }
     }
 }
@@ -501,6 +370,20 @@ fun LowStockReorderReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Item Name" to 170.dp,
+        "SKU" to 130.dp,
+        "Available" to 110.dp,
+        "Threshold" to 110.dp,
+        "UOM" to 100.dp,
+        "Suggested Order" to 140.dp,
+        "Preferred Supplier" to 160.dp,
+        "Automation Rule" to 140.dp,
+        "Est. Cost" to 130.dp,
+        "Status" to 120.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Low Stock & Reorder Report",
         sectionTitle = "Reorder Procurement Schedule",
@@ -528,26 +411,64 @@ fun LowStockReorderReportScreen(
         emptyMessage = "No low stock items found."
     ) { item ->
         val (txt, bg) = stockStatusColors(item.statusBadge)
-        ReportRecordCard(
-            title = item.name,
-            code = item.sku,
-            badge = ReportBadge(item.statusBadge, txt, bg),
-            summaryLabel = "Est. Cost",
-            gridRows = listOf(
-                listOf(
-                    ReportGridCell("Stock Available", item.availableQuantity.fmtQty()),
-                    ReportGridCell("Threshold", item.reorderLevel.fmtQty()),
-                    ReportGridCell("UOM", item.unit)
-                ),
-                listOf(
-                    // Highlighted values: suggested order in primary, automation rule in orange
-                    ReportGridCell("Suggested Order", "${item.suggestedOrderQty.fmtQty()} ${item.unit}", Primary),
-                    ReportGridCell("Preferred Supplier", item.preferredSupplier),
-                    ReportGridCell("Automation Rule", item.automationRule, orangeText)
+
+        Column {
+            if (items.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
+            }
+
+            ReportTableRow {
+                ReportTableCell(width = 170.dp) {
+                    Text(item.name.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.sku.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.availableQuantity.fmtQty(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.reorderLevel.fmtQty(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 100.dp) {
+                    Text(item.unit.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text("${item.suggestedOrderQty.fmtQty()} ${item.unit}", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Primary)
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.preferredSupplier.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.automationRule.ifBlank { "—" }, fontSize = 13.sp, color = orangeText)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.estimatedCost), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = greentext)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    ReportTablePillBadge(text = item.statusBadge, bgColor = bg, textColor = txt)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { }
+                        )
+                    ),
+                    width = 80.dp
                 )
-            )
-        ) {
-            SummaryValue(viewModel.formatCurrency(item.estimatedCost))
+            }
         }
     }
 }
@@ -579,7 +500,6 @@ fun StockMovementReportScreen(
                         FilterOption("Transfer", "Transfer")
                     )
                 ),
-                // Values must stay lowercase: the ViewModel compares against "inward" / "outward"
                 FilterSection(
                     title = "Direction",
                     options = listOf(
@@ -616,7 +536,6 @@ fun StockMovementReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL OUTWARD QTY",
-                // Outward total may already be negative; force a minus sign for display
                 value = "-${kotlin.math.abs(summary?.totalOutwardQty ?: 0.0).fmtQty()}",
                 subtitle = "Sold & consumed",
                 icon = Icons.Default.NorthEast,
@@ -635,6 +554,19 @@ fun StockMovementReportScreen(
             )
         )
     }
+
+    val columns = listOf(
+        "Item Name" to 170.dp,
+        "SKU" to 130.dp,
+        "Movement Type" to 140.dp,
+        "Quantity & Unit" to 130.dp,
+        "Date" to 130.dp,
+        "Warehouse" to 140.dp,
+        "Bin / Rack" to 120.dp,
+        "Logged By" to 140.dp,
+        "Reason / Notes" to 160.dp,
+        "Action" to 80.dp
+    )
 
     ReportInfinitelyPaginatedScaffold(
         title = "Stock Movement Report",
@@ -666,31 +598,61 @@ fun StockMovementReportScreen(
         emptyMessage = "No stock movements found."
     ) { item ->
         val (txt, bg) = movementTypeColors(item.movementType)
-        // Inward movements are green, outward movements are red
         val qtyColor = if (item.isPositive) greentext else redText
-        ReportRecordCard(
-            title = item.itemName,
-            code = item.sku,
-            badge = ReportBadge(item.movementType.uppercase(), txt, bg),
-            summaryLabel = "Quantity & UOM",
-            gridRows = listOf(
-                listOf(
-                    ReportGridCell("Date / Time", viewModel.formatDate(item.createdAt)),
-                    ReportGridCell("Warehouse", item.warehouse)
-                ),
-                listOf(
-                    ReportGridCell("Bin / Rack", item.bin),
-                    ReportGridCell("Logged By", item.handledBy)
-                ),
-                listOf(
-                    ReportGridCell("Reason / Notes", item.reason)
+
+        Column {
+            if (items.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
+            }
+
+            ReportTableRow {
+                ReportTableCell(width = 170.dp) {
+                    Text(item.itemName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.sku.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    ReportTablePillBadge(text = item.movementType.uppercase().ifBlank { "MOVE" }, bgColor = bg, textColor = txt)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text("${item.quantity} ${item.unit}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = qtyColor)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.createdAt), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.warehouse.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.bin.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.handledBy.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.reason.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { }
+                        )
+                    ),
+                    width = 80.dp
                 )
-            )
-        ) {
-            SummaryValue(
-                text = "${item.quantity} ${item.unit}",
-                color = qtyColor
-            )
+            }
         }
     }
 }
@@ -768,6 +730,21 @@ fun MaterialConsumptionReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Item Name" to 170.dp,
+        "SKU" to 130.dp,
+        "Consumed Qty" to 130.dp,
+        "Total Value" to 130.dp,
+        "Date" to 130.dp,
+        "Classification" to 150.dp,
+        "Warehouse" to 140.dp,
+        "Cost Price" to 120.dp,
+        "Craftsman" to 140.dp,
+        "Usage Stream" to 150.dp,
+        "Reason / Notes" to 160.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Material Consumption Report",
         sectionTitle = "Material Consumption Registry",
@@ -794,43 +771,66 @@ fun MaterialConsumptionReportScreen(
         onClose = onClose,
         emptyMessage = "No consumption records found."
     ) { item ->
-        ReportRecordCard(
-            title = item.itemName.ifBlank { "--" },
-            code = item.sku.ifBlank { "--" },
-            // This card has no status badge in the design
-            badge = null,
-            summaryLabel = "Consumed Qty",
-            gridRows = listOf(
-                listOf(
-                    ReportGridCell("Date / Time", viewModel.formatDate(item.createdAt)),
-                    ReportGridCell("Material Classification", item.materialType.ifBlank { "--" })
-                ),
-                listOf(
-                    ReportGridCell("Location", item.warehouse.ifBlank { "--" }),
-                    ReportGridCell("Cost Price", viewModel.formatCurrency(item.costPrice))
-                ),
-                listOf(
-                    ReportGridCell("Craftsman / Staff", item.handledBy.ifBlank { "--" }),
-                    ReportGridCell("Usage Stream", item.typeBadge.ifBlank { "--" })
-                ),
-                listOf(
-                    ReportGridCell("Reason / Notes", item.reason.ifBlank { "--" })
+        Column {
+            if (items.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
+            }
+
+            ReportTableRow {
+                ReportTableCell(width = 170.dp) {
+                    Text(item.itemName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.sku.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text("${item.quantity.fmtQty()} ${item.unit}", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.consumptionValue), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = greentext)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.createdAt), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.materialType.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.warehouse.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatCurrency(item.costPrice), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.handledBy.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    ReportTablePillBadge(text = item.typeBadge.ifBlank { "PRODUCTION" })
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.reason.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { }
+                        )
+                    ),
+                    width = 80.dp
                 )
-            )
-        ) {
-            // Trailing slot: "1 Pieces | Rs 900" with a thin divider between the two values
-            val tokens = LocalAppTokens.current
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SummaryValue("${item.quantity.fmtQty()} ${item.unit}")
-                Spacer(Modifier.width(tokens.extraPadding * 0.6f))
-                Box(
-                    modifier = Modifier
-                        .width(tokens.extraPadding * 0.1f)
-                        .height(tokens.iconSize * 0.7f)
-                        .background(dividerColor)
-                )
-                Spacer(Modifier.width(tokens.extraPadding * 0.6f))
-                SummaryValue(viewModel.formatCurrency(item.consumptionValue), greentext)
             }
         }
     }
@@ -853,7 +853,6 @@ fun InventoryValuationReportScreen(
     var sections by remember {
         mutableStateOf(
             listOf(
-                // Values must stay lowercase: the ViewModel compares against these exact keys
                 FilterSection(
                     title = "Margin",
                     options = listOf(
@@ -910,6 +909,19 @@ fun InventoryValuationReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Item Name" to 170.dp,
+        "SKU" to 130.dp,
+        "Category" to 140.dp,
+        "Stock Units" to 110.dp,
+        "Cost Price" to 120.dp,
+        "Retail Price" to 120.dp,
+        "Asset Cost Value" to 140.dp,
+        "Expected Retail" to 140.dp,
+        "Gross Margin" to 120.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Inventory Valuation Report",
         sectionTitle = "Stock Valuation Ledger",
@@ -936,32 +948,65 @@ fun InventoryValuationReportScreen(
         onClose = onClose,
         emptyMessage = "No valuation records found."
     ) { item ->
-        // Margin is green when profitable, red when negative, neutral at break-even
         val marginColor = when {
             item.potentialProfit > 0.0 -> greentext
             item.potentialProfit < 0.0 -> redText
             else -> TextPrimary
         }
-        ReportRecordCard(
-            title = item.name,
-            code = item.sku,
-            // Category is shown as the green chip in the design
-            badge = ReportBadge(item.category, greentext, greenBg),
-            summaryLabel = "Retail Price (\u20B9)",
-            gridRows = listOf(
-                listOf(
-                    ReportGridCell("Asset Cost Value", viewModel.formatCurrency(item.totalCostValue), Primary),
-                    ReportGridCell("Expected Retail Value", viewModel.formatCurrency(item.totalRetailValue), greentext),
-                    ReportGridCell("Est. Margin", item.marginPercent, marginColor)
-                ),
-                listOf(
-                    ReportGridCell("Stock Units", item.currentStock.fmtQty()),
-                    ReportGridCell("Category", item.category),
-                    ReportGridCell("Cost (\u20B9)", viewModel.formatCurrency(item.costPrice))
+
+        Column {
+            if (items.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
+            }
+
+            ReportTableRow {
+                ReportTableCell(width = 170.dp) {
+                    Text(item.name.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.sku.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    ReportTablePillBadge(text = item.category.ifBlank { "Standard" }, bgColor = greenBg, textColor = greentext)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.currentStock.fmtQty(), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatCurrency(item.costPrice), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatCurrency(item.sellingPrice), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.totalCostValue), fontSize = 13.sp, color = Primary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(viewModel.formatCurrency(item.totalRetailValue), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = greentext)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.marginPercent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = marginColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { }
+                        )
+                    ),
+                    width = 80.dp
                 )
-            )
-        ) {
-            SummaryValue(viewModel.formatCurrency(item.sellingPrice))
+            }
         }
     }
 }

@@ -1242,9 +1242,11 @@ fun HomeScreenRouter(
             "reports_it_integration_sync", "reports_it_system_backup",
             "reports_it", "reports_security", "reports_legal",
                 // Finance
-            "reports_fin_revenue_expense", "reports_fin_receivables_aging", "reports_fin_payables_aging",
+            "reports_fin_gstr1", "reports_fin_gstr3b", "reports_fin_input_gst", "reports_fin_output_gst",
+            "reports_fin_gst_breakup", "reports_fin_revenue_expense", "reports_fin_receivables_aging", "reports_fin_payables_aging",
             "reports_fin_gst_summary", "reports_fin_payment_collection", "reports_fin_advance_payment",
             "reports_fin_payment_mode", "reports_fin_balance_pending", "reports_fin_overdue_payment",
+            "reports_fin_cash_flow", "reports_fin_tax_summary", "reports_fin_gst_sales", "reports_fin_gst_purchase",
                 // Inventory
             "reports_inv_stock_summary", "reports_inv_low_stock", "reports_inv_stock_movement",
             "reports_inv_material_consumption", "reports_inv_valuation",
@@ -1988,7 +1990,20 @@ private fun SalesRouter(
                 mode = LeadFormMode.VIEW,
                 onBack = onGoBack,
                 onEditRequested = { onSafeNavigate("edit_lead", PermissionAction.EDIT) },
-                onConvertToOpportunity = { onSafeNavigate("convert_lead_to_opportunity", PermissionAction.CREATE) }
+                onConvertToOpportunity = { onSafeNavigate("convert_lead_to_opportunity", PermissionAction.CREATE) },
+                onConvertToOrder = { orderReviewData ->
+                    // Check order permissions and redirect to Create Order screen with prefilled lead data
+                    if (!permissionViewModel.isPlanFeatureSubscribed("sales", "orders")) {
+                        onPaywallRequired(permissionViewModel.getPaywallConfigForModule("sales"))
+                    } else if (permissionViewModel.canUserAction("sales", "orders", PermissionAction.CREATE)) {
+                        OrderFlowStore.clear()
+                        onPendingOrderReviewDataChange(orderReviewData)
+                        onOrderFlowOriginChange("lead")
+                        onNavigate("create_order")
+                    } else {
+                        onSafeNavigate("create_order", PermissionAction.CREATE)
+                    }
+                }
             )
         }
 
@@ -2565,7 +2580,6 @@ private fun SalesRouter(
                 navController = navController,
                 widthSizeClass = widthSizeClass,
                 onBack = {
-                    onSalesSettingsModeChange(false)
                     onGoBack()
                 },
                 onBreadCrumbClick = { onOpenModulesPanel("Sales") },
@@ -3149,7 +3163,6 @@ private fun FinanceRouter(
                     creditNoteId = id,
                     viewModel = financeViewModel,
                     onBack = {
-                        onCreditNoteSelected(null)
                         onGoBack()
                     }
                 )
@@ -3280,7 +3293,6 @@ private fun FinanceRouter(
                     returnId = id,
                     viewModel = financeViewModel,
                     onBack = {
-                        onPurchaseReturnIdSelected(null)
                         onGoBack()
                     },
                     onSettleRefund = { },
@@ -3599,7 +3611,6 @@ private fun FinanceRouter(
                     shiftId = shiftId,
                     viewModel = financeViewModel,
                     onBack = {
-                        onCashShiftSelected(null)
                         onGoBack()
                     }
                 )
@@ -3636,7 +3647,6 @@ private fun FinanceRouter(
                     accountId = validId,
                     viewModel = financeViewModel,
                     onBack = {
-                        onBankAccountIdSelected(null)
                         onGoBack()
                     }
                 )
@@ -3667,7 +3677,6 @@ private fun FinanceRouter(
                     statementId = id,
                     viewModel = financeViewModel,
                     onBack = {
-                        onStatementIdSelected(null)
                         onGoBack()
                     }
                 )
@@ -4155,7 +4164,6 @@ private fun InventoryMainRouter(
                     approvalId = id,
                     viewModel = inventoryViewModel,
                     onBack = {
-                        onApprovalIdSelected(null)
                         onGoBack()
                     },
                     onDownloadPdf = { }
@@ -5563,7 +5571,6 @@ private fun HrRouter(
                 viewModel = settingsViewModel,
                 editPolicyId = selectedLeavePolicyIdForEdit,
                 onBack = {
-                    onLeavePolicyIdForEditSelected(null)
                     onGoBack()
                 },
                 onSavedSuccess = {
@@ -5580,7 +5587,6 @@ private fun HrRouter(
                     policyId = validId,
                     viewModel = settingsViewModel,
                     onBack = {
-                        onLeavePolicyIdForViewSelected(null)
                         onGoBack()
                     },
                     onEditPolicy = { policyId ->
@@ -5825,7 +5831,6 @@ private fun LogisticsRouter(
                     deliveryId = id,
                     viewModel = logisticsViewModel,
                     onBack = {
-                        onLogisticsPackageIdSelected(null)
                         onGoBack()
                     }
                 )
@@ -5863,7 +5868,6 @@ private fun LogisticsRouter(
                     shipmentId = validId,
                     viewModel = logisticsViewModel,
                     onBack = {
-                        onShipmentIdSelected(null)
                         onGoBack()
                     }
                 )
@@ -5890,7 +5894,6 @@ private fun LogisticsRouter(
                     deliveryId = validId,
                     viewModel = logisticsViewModel,
                     onBack = {
-                        onLogisticsPackageIdSelected(null)
                         onGoBack()
                     }
                 )
@@ -5921,7 +5924,6 @@ private fun LogisticsRouter(
                     courierId = validId,
                     viewModel = logisticsViewModel,
                     onBack = {
-                        onLogisticsPackageIdSelected(null)
                         onGoBack()
                     },
                     onEditCourierClick = {
@@ -6045,7 +6047,6 @@ private fun LogisticsRouter(
                     codOrderId = validId,
                     viewModel = logisticsViewModel,
                     onBack = {
-                        onLogisticsPackageIdSelected(null)
                         onGoBack()
                     },
                     onViewTrackingHistory = { trackingId ->
@@ -6740,7 +6741,6 @@ private fun ServicesRouter(
                     orderId = orderIdToLoad,
                     viewModel = servicesViewModel,
                     onBack = {
-                        onOrderIdSelected(null)
                         onGoBack()
                     },
                     onVerifyClick = { id ->
@@ -7726,10 +7726,17 @@ private fun ReportsRouter(
                     val id = reportItem.id.lowercase()
                     val title = reportItem.title.lowercase()
                     when {
+                        // Direct match if the report item already contains the target route
+                        id.startsWith("reports_fin_") -> onSafeNavigate(reportItem.id, PermissionAction.VIEW)
+                        id == "fin_gstr1_sales" || id.contains("gstr1") || id.contains("gstr-1") || title.contains("gstr-1") -> onSafeNavigate("reports_fin_gstr1", PermissionAction.VIEW)
+                        id == "fin_gstr3b_summary" || id.contains("gstr3b") || id.contains("gstr-3b") || title.contains("gstr-3b") -> onSafeNavigate("reports_fin_gstr3b", PermissionAction.VIEW)
+                        id == "fin_input_gst" || id.contains("input") || title.contains("input gst") -> onSafeNavigate("reports_fin_input_gst", PermissionAction.VIEW)
+                        id == "fin_output_gst" || id.contains("output") || title.contains("output gst") -> onSafeNavigate("reports_fin_output_gst", PermissionAction.VIEW)
+                        id == "fin_gst_breakup" || id.contains("breakup") || title.contains("breakup") -> onSafeNavigate("reports_fin_gst_breakup", PermissionAction.VIEW)
+                        id == "fin_gst_tax_summary" || id.contains("summary") || title.contains("tax summary") -> onSafeNavigate("reports_fin_gst_summary", PermissionAction.VIEW)
                         id == "revenueexpensesummary" || id.contains("revenue") || title.contains("revenue") || title.contains("p&l") -> onSafeNavigate("reports_fin_revenue_expense", PermissionAction.VIEW)
                         id == "receivablesaging" || id.contains("receivable") || title.contains("receivable") -> onSafeNavigate("reports_fin_receivables_aging", PermissionAction.VIEW)
                         id == "payablesaging" || id.contains("payable") || title.contains("payable") -> onSafeNavigate("reports_fin_payables_aging", PermissionAction.VIEW)
-                        id == "gstsummary" || id.contains("gst") || title.contains("gst") || title.contains("tax") -> onSafeNavigate("reports_fin_gst_summary", PermissionAction.VIEW)
                         id == "advancepayments" || id.contains("advance") || title.contains("advance") -> onSafeNavigate("reports_fin_advance_payment", PermissionAction.VIEW)
                         id == "paymentmodes" || id.contains("payment_mode") || id.contains("paymentmode") || title.contains("payment mode") -> onSafeNavigate("reports_fin_payment_mode", PermissionAction.VIEW)
                         id == "paymentcollections" || id.contains("collection") || title.contains("collection") -> onSafeNavigate("reports_fin_payment_collection", PermissionAction.VIEW)
@@ -7741,16 +7748,21 @@ private fun ReportsRouter(
             )
         }
 
+        // Finance Reports Hub
+        "reports_fin_gstr1" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { Gstr1SalesReportScreen(onClose = onGoBack) }
+        "reports_fin_gstr3b" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { Gstr3bSummaryReportScreen(onClose = onGoBack) }
+        "reports_fin_input_gst" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { InputGstReportScreen(onClose = onGoBack) }
+        "reports_fin_output_gst" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { OutputGstReportScreen(onClose = onGoBack) }
+        "reports_fin_gst_breakup" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { GstTaxBreakupReportScreen(onClose = onGoBack) }
+        "reports_fin_gst_summary" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { GstSummaryReportScreen(onClose = onGoBack) }
         "reports_fin_revenue_expense" -> ReportsGuard("revenueExpenseSummary", PermissionAction.VIEW) { RevenueExpenseSummaryReportScreen(onClose = onGoBack) }
         "reports_fin_receivables_aging" -> ReportsGuard("receivablesAging", PermissionAction.VIEW) { ReceivablesAgingReportScreen(onClose = onGoBack) }
         "reports_fin_payables_aging" -> ReportsGuard("payablesAging", PermissionAction.VIEW) { PayablesAgingReportScreen(onClose = onGoBack) }
-        "reports_fin_gst_summary" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { GstSummaryReportScreen(onClose = onGoBack) }
         "reports_fin_payment_collection" -> ReportsGuard("paymentCollections", PermissionAction.VIEW) { PaymentCollectionReportScreen(onClose = onGoBack) }
         "reports_fin_advance_payment" -> ReportsGuard("advancePayments", PermissionAction.VIEW) { AdvancePaymentReportScreen(onClose = onGoBack) }
         "reports_fin_payment_mode" -> ReportsGuard("paymentModes", PermissionAction.VIEW) { PaymentModeReportScreen(onClose = onGoBack) }
         "reports_fin_balance_pending" -> ReportsGuard("balancePending", PermissionAction.VIEW) { BalancePendingReportScreen(onClose = onGoBack) }
         "reports_fin_overdue_payment" -> ReportsGuard("overduePayments", PermissionAction.VIEW) { OverduePaymentReportScreen(onClose = onGoBack) }
-
         "reports_inventory" -> ReportCategoryGuard(ReportPermissions.INVENTORY_REPORT_KEYS) {
             InventoryReportsScreen(
                 onClose = onGoBack,

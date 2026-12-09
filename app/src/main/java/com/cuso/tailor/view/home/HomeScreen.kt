@@ -1067,6 +1067,11 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "reports_legal",
 
             // ── Finance report sub-screens ──
+            "reports_fin_gstr1",
+            "reports_fin_gstr3b",
+            "reports_fin_input_gst",
+            "reports_fin_output_gst",
+            "reports_fin_gst_breakup",
             "reports_fin_revenue_expense",
             "reports_fin_receivables_aging",
             "reports_fin_payables_aging",
@@ -3375,6 +3380,12 @@ fun normalizeRoute(rawKey: String): String {
         "reports_marketing" -> "reports_marketing"
         "reports_inventory", "reports_reports_inventory" -> "reports_inventory"
         "reports_finance", "reports_reports_finance" -> "reports_finance"
+        "reports_fin_gstr1", "fin_gstr1", "fin_gstr1_sales" -> "reports_fin_gstr1"
+        "reports_fin_gstr3b", "fin_gstr3b", "fin_gstr3b_summary" -> "reports_fin_gstr3b"
+        "reports_fin_input_gst", "fin_input_gst" -> "reports_fin_input_gst"
+        "reports_fin_output_gst", "fin_output_gst" -> "reports_fin_output_gst"
+        "reports_fin_gst_breakup", "fin_gst_breakup" -> "reports_fin_gst_breakup"
+        "reports_fin_gst_summary", "fin_gst_tax_summary" -> "reports_fin_gst_summary"
         "reports_logistics" -> "reports_logistics"
         "reports_services" -> "reports_services"
         "reports_human_resource", "reports_hr" -> "reports_human_resource"

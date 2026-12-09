@@ -2,10 +2,7 @@
 
 package com.cuso.tailor.view.home.reports.hr.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.CurrencyRupee
@@ -20,16 +17,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.ReimbursementRecordDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
-import com.cuso.tailor.ui.theme.grey_border
+import com.cuso.tailor.ui.theme.light_grey
 import com.cuso.tailor.ui.theme.mutedText
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
@@ -39,16 +37,16 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
 @Composable
@@ -57,7 +55,6 @@ fun ReimbursementReportScreen(
     onViewDetail: (ReimbursementRecordDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val analytics by viewModel.reimbursementAnalytics.collectAsState()
     val pagingState by viewModel.reimbursementPagingState.collectAsState()
     val filteredList by viewModel.filteredReimbursementList.collectAsState()
@@ -143,6 +140,19 @@ fun ReimbursementReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Member Name" to 160.dp,
+        "Department" to 140.dp,
+        "Claim Type" to 140.dp,
+        "Expense Date" to 130.dp,
+        "Claim Amount" to 130.dp,
+        "Approval Status" to 140.dp,
+        "Payment Status" to 130.dp,
+        "Approver" to 150.dp,
+        "Logged Date" to 130.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Reimbursement Claims & Settlement Report",
         subtitle = null,
@@ -175,66 +185,78 @@ fun ReimbursementReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Reimbursement report export started") },
         onClose = onClose,
         emptyMessage = "No reimbursement claims found."
-    ) { item ->
+    ) { item: ReimbursementRecordDto ->
         val approvalLabel = viewModel.formatStatusLabel(item.status)
         val paymentLabel = viewModel.formatStatusLabel(item.paymentStatus)
         val (statusTextColor, statusBgColor) = when (item.status.lowercase()) {
             "paid", "approved" -> greentext to greenBg
             "rejected", "cancelled" -> redText to redBg
             "pending_approval", "submitted" -> yellowText to yellowBg
-            else -> mutedText to grey_border
+            else -> mutedText to light_grey
         }
-        val memberName = item.organizationMemberId?.fullName ?: "--"
-        val departmentName = item.departmentId?.name?.ifBlank { "--" } ?: "--"
+        val memberName = item.organizationMemberId?.fullName ?: "—"
+        val departmentName = item.departmentId?.name?.ifBlank { "—" } ?: "—"
         val expenseDate = viewModel.formatDate(item.expenseDate)
         val loggedDate = viewModel.formatDate(item.createdAt)
 
-        DataCard(
-            item = item,
-            title = memberName,
-            subtitle = "$departmentName  •  ${item.claimType}",
-            topBadgeText = approvalLabel,
-            topBadgeTextColor = statusTextColor,
-            topBadgeBgColor = statusBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Claim Amount") {
-                        Text(
-                            text = viewModel.formatCurrency(item.totalClaimAmount),
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Approval", approvalLabel),
-                                ReportGridCell("Disbursement", paymentLabel),
-                                ReportGridCell("Approver", item.resolveApproverName())
-                            ),
-                            listOf(
-                                ReportGridCell("Expense Date", expenseDate),
-                                ReportGridCell("Department", departmentName),
-                                ReportGridCell("Claim Type", item.claimType.ifBlank { "--" })
-                            )
-                        )
-                    )
-
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Logged on $loggedDate")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 160.dp) {
+                    Text(memberName, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(departmentName, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.claimType.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(expenseDate, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = viewModel.formatCurrency(item.totalClaimAmount),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    ReportTablePillBadge(text = approvalLabel, bgColor = statusBgColor, textColor = statusTextColor)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(paymentLabel, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.resolveApproverName().ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(loggedDate, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

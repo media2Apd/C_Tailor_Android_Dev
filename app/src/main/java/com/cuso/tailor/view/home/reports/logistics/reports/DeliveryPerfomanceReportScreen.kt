@@ -2,17 +2,13 @@
 
 package com.cuso.tailor.view.home.reports.logistics.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -20,13 +16,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.logistics.DeliveryPerformanceItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
 import com.cuso.tailor.ui.theme.primary_light
@@ -35,17 +32,18 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
+import androidx.compose.material3.Text
 
 @Composable
 fun DeliveryPerformanceReportScreen(
@@ -53,7 +51,6 @@ fun DeliveryPerformanceReportScreen(
     onViewDetail: (DeliveryPerformanceItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.deliveryPerfSummary.collectAsState()
     val pagingState by viewModel.deliveryPerfPaging.collectAsState()
     val filteredList by viewModel.filteredDeliveryPerfList.collectAsState()
@@ -134,6 +131,20 @@ fun DeliveryPerformanceReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Delivery No" to 140.dp,
+        "Order Code" to 130.dp,
+        "Customer Name" to 160.dp,
+        "Garment Name" to 150.dp,
+        "Courier / Staff" to 140.dp,
+        "Trial Status" to 120.dp,
+        "Target Date" to 130.dp,
+        "Priority" to 110.dp,
+        "Failure Note" to 150.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Delivery Performance Report",
         subtitle = null,
@@ -166,7 +177,7 @@ fun DeliveryPerformanceReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Delivery performance report export started") },
         onClose = onClose,
         emptyMessage = "No delivery performance records found."
-    ) { item ->
+    ) { item: DeliveryPerformanceItemDto ->
         val badgeTextColor = when {
             item.statusBadge.equals("Delivered", ignoreCase = true) -> greentext
             item.statusBadge.equals("Failed", ignoreCase = true) -> redText
@@ -179,53 +190,65 @@ fun DeliveryPerformanceReportScreen(
             item.statusBadge.equals("In Transit", ignoreCase = true) -> yellowBg
             else -> primary_light
         }
-        val courierOrStaff = item.assignedTo.ifBlank { item.courierPartner }.ifBlank { "--" }
+        val courierOrStaff = item.assignedTo.ifBlank { item.courierPartner }.ifBlank { "—" }
 
-        DataCard(
-            item = item,
-            title = item.customerName.ifBlank { "--" },
-            subtitle = "${item.deliveryNumber.ifBlank { "--" }}  •  ${item.orderCode.ifBlank { "--" }}",
-            topBadgeText = item.statusBadge.ifBlank { "Assigned" },
-            topBadgeTextColor = badgeTextColor,
-            topBadgeBgColor = badgeBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Garment / Item") {
-                        Text(
-                            text = item.garmentName.ifBlank { "--" },
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Client Trial", item.trialCompleted.ifBlank { "--" }),
-                                ReportGridCell("Courier / Staff", courierOrStaff),
-                                ReportGridCell("Failure Note", item.failureReason.ifBlank { "None" })
-                            ),
-                            listOf(
-                                ReportGridCell("Target / Promise Date", viewModel.formatDate(item.targetDate)),
-                                ReportGridCell("Priority", item.priority.ifBlank { "Normal" })
-                            )
-                        )
-                    )
-
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Created on ${viewModel.formatDate(item.createdAt)}")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(item.deliveryNumber.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.orderCode.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.customerName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.garmentName.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(courierOrStaff, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.trialCompleted.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.targetDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.priority.ifBlank { "Normal" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.failureReason.ifBlank { "None" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = item.statusBadge.ifBlank { "Assigned" }, bgColor = badgeBgColor, textColor = badgeTextColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

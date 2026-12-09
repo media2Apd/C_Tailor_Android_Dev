@@ -2,10 +2,7 @@
 
 package com.cuso.tailor.view.home.reports.hr.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AttachMoney
@@ -20,16 +17,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.PieceRateRecordDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
-import com.cuso.tailor.ui.theme.grey_border
+import com.cuso.tailor.ui.theme.light_grey
 import com.cuso.tailor.ui.theme.mutedText
 import com.cuso.tailor.ui.theme.orangeBg
 import com.cuso.tailor.ui.theme.orangeText
@@ -41,16 +39,16 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
 @Composable
@@ -59,7 +57,6 @@ fun PieceRateReportScreen(
     onViewDetail: (PieceRateRecordDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val analytics by viewModel.pieceRateAnalytics.collectAsState()
     val pagingState by viewModel.pieceRatePagingState.collectAsState()
     val filteredList by viewModel.filteredPieceRateList.collectAsState()
@@ -132,6 +129,18 @@ fun PieceRateReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Operation" to 160.dp,
+        "Garment Type" to 140.dp,
+        "Category" to 140.dp,
+        "Regular Rate" to 130.dp,
+        "OT Rate" to 120.dp,
+        "Effective Date" to 130.dp,
+        "Approved By" to 140.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Piece Rate Master & Wage Report",
         subtitle = "Tariff Register",
@@ -162,61 +171,69 @@ fun PieceRateReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Piece rate report export started") },
         onClose = onClose,
         emptyMessage = "No piece rate tariffs found."
-    ) { item ->
+    ) { item: PieceRateRecordDto ->
         val (statusTextColor, statusBgColor) = when (item.status.lowercase()) {
             "active" -> greentext to greenBg
             "scheduled" -> yellowText to yellowBg
             "inactive" -> redText to redBg
-            else -> mutedText to grey_border
+            else -> mutedText to light_grey
         }
         val effectiveDate = viewModel.formatDate(item.effectiveFrom)
 
-        DataCard(
-            item = item,
-            title = item.workflowName,
-            subtitle = "${item.garmentName}  •  ${item.garmentCategoryName}",
-            topBadgeText = item.status,
-            topBadgeTextColor = statusTextColor,
-            topBadgeBgColor = statusBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Regular Rate / Piece") {
-                        Text(
-                            text = viewModel.formatCurrency(item.regularRatePerPiece),
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Operation", item.workflowName.ifBlank { "--" }),
-                                ReportGridCell("Garment Type", item.garmentName.ifBlank { "--" }),
-                                ReportGridCell("OT Rate / Pc", viewModel.formatCurrency(item.otRatePerPiece))
-                            ),
-                            listOf(
-                                ReportGridCell("Effective Date", effectiveDate),
-                                ReportGridCell("Category", item.garmentCategoryName.ifBlank { "--" }),
-                                ReportGridCell("Approved By", item.createdBy.ifBlank { "--" })
-                            )
-                        )
-                    )
-
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Effective from $effectiveDate")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 160.dp) {
+                    Text(item.workflowName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.garmentName.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.garmentCategoryName.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = viewModel.formatCurrency(item.regularRatePerPiece),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatCurrency(item.otRatePerPiece), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(effectiveDate, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.createdBy.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = item.status.ifBlank { "Active" }, bgColor = statusBgColor, textColor = statusTextColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

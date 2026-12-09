@@ -2,10 +2,7 @@
 
 package com.cuso.tailor.view.home.reports.finance.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -20,31 +17,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.finance.PaymentModeItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
 import com.cuso.tailor.ui.theme.redBg
 import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
 
 @Composable
@@ -53,7 +52,6 @@ fun PaymentModeReportScreen(
     onViewDetail: (PaymentModeItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.paymentModeSummary.collectAsState()
     val pagingState by viewModel.paymentModePagingState.collectAsState()
     val filteredList by viewModel.filteredPaymentModeList.collectAsState()
@@ -125,6 +123,19 @@ fun PaymentModeReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Receipt No" to 140.dp,
+        "Customer" to 160.dp,
+        "Customer Code" to 130.dp,
+        "Mobile" to 130.dp,
+        "Payment Mode" to 130.dp,
+        "Payment Date" to 130.dp,
+        "Reference / UTR" to 140.dp,
+        "Deposited To" to 140.dp,
+        "Amount" to 130.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Payment Mode Breakdown Report",
         subtitle = "Channel-wise payment inflows and drawer deposit register",
@@ -155,56 +166,69 @@ fun PaymentModeReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Payment mode report export started") },
         onClose = onClose,
         emptyMessage = "No payment mode transactions found."
-    ) { item ->
+    ) { item: PaymentModeItemDto ->
         val customerName = item.customer?.customerName.orEmpty().ifBlank { "Walk-in Customer" }
-        val customerPhone = item.customer?.mobileNumber.orEmpty().ifBlank { "--" }
-        val customerCode = item.customer?.customerCode.orEmpty().ifBlank { "--" }
+        val customerPhone = item.customer?.mobileNumber.orEmpty().ifBlank { "—" }
+        val customerCode = item.customer?.customerCode.orEmpty().ifBlank { "—" }
 
-        DataCard(
-            item = item,
-            title = customerName,
-            subtitle = item.paymentNumber.ifBlank { "--" },
-            topBadgeText = item.paymentMode.ifBlank { "Cash" },
-            topBadgeTextColor = Primary,
-            topBadgeBgColor = primary_light,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Contact number") {
-                        Text(
-                            text = customerPhone,
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Payment Date", viewModel.formatDate(item.paymentDate)),
-                                ReportGridCell("Amount", viewModel.formatCurrency(item.amount)),
-                                ReportGridCell("Mode", item.paymentMode.ifBlank { "--" })
-                            ),
-                            listOf(
-                                ReportGridCell("Reference / UTR", item.referenceNumber.ifBlank { "--" }),
-                                ReportGridCell("Deposited To", item.depositedTo.ifBlank { "--" })
-                            )
-                        )
-                    )
-
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Customer code: $customerCode")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(item.paymentNumber.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(customerName, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(customerCode, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(customerPhone, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    ReportTablePillBadge(text = item.paymentMode.ifBlank { "Cash" }, bgColor = primary_light, textColor = Primary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.paymentDate), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.referenceNumber.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.depositedTo.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(
+                        text = viewModel.formatCurrency(item.amount),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

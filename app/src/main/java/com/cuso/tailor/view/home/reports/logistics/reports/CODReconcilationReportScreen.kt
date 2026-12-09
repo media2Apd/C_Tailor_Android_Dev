@@ -2,10 +2,7 @@
 
 package com.cuso.tailor.view.home.reports.logistics.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CheckCircleOutline
@@ -19,30 +16,35 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.logistics.CodReconciliationItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
+import androidx.compose.material3.Text
 
 @Composable
 fun CodReconciliationReportScreen(
@@ -50,7 +52,6 @@ fun CodReconciliationReportScreen(
     onViewDetail: (CodReconciliationItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.codReconSummary.collectAsState()
     val pagingState by viewModel.codReconPaging.collectAsState()
     val filteredList by viewModel.filteredCodReconList.collectAsState()
@@ -120,6 +121,20 @@ fun CodReconciliationReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Recipient Name" to 160.dp,
+        "Shipment ID" to 140.dp,
+        "Order Code" to 130.dp,
+        "Destination City" to 130.dp,
+        "Courier Partner" to 140.dp,
+        "COD Amount" to 130.dp,
+        "Freight" to 110.dp,
+        "Net Settlement" to 130.dp,
+        "Dispatch Date" to 130.dp,
+        "Status" to 130.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "COD Reconciliation Report",
         subtitle = null,
@@ -150,55 +165,70 @@ fun CodReconciliationReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("COD reconciliation report export started") },
         onClose = onClose,
         emptyMessage = "No COD reconciliation records found."
-    ) { item ->
+    ) { item: CodReconciliationItemDto ->
         val badgeTextColor = if (item.isSettled) greentext else yellowText
         val badgeBgColor = if (item.isSettled) greenBg else yellowBg
         val badgeLabel = item.remittanceBadge.ifBlank {
             if (item.isSettled) "Remitted / Settled" else "Pending Payout"
         }
 
-        DataCard(
-            item = item,
-            title = item.recipientName.ifBlank { "--" },
-            subtitle = "${item.shipmentId.ifBlank { "--" }}  •  ${item.orderCode.ifBlank { "--" }}",
-            topBadgeText = badgeLabel,
-            topBadgeTextColor = badgeTextColor,
-            topBadgeBgColor = badgeBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("COD AMOUNT", viewModel.formatCurrency(item.codAmount)),
-                                ReportGridCell("FREIGHT", viewModel.formatCurrency(item.deliveryCharge)),
-                                ReportGridCell("NET SETTLEMENT", viewModel.formatCurrency(item.netReceivable))
-                            ),
-                            listOf(
-                                ReportGridCell("City", item.destinationCity.ifBlank { "--" }),
-                                ReportGridCell("Courier Partner", item.courierPartner.ifBlank { "--" }),
-                                ReportGridCell("Dispatch Date", viewModel.formatDate(item.createdAt))
-                            ),
-                            listOf(
-                                ReportGridCell("Remittance Status", if (item.isSettled) "Settled" else "Pending"),
-                                ReportGridCell("Order #", item.orderCode.ifBlank { "--" }),
-                                ReportGridCell("Shipment #", item.shipmentId.ifBlank { "--" })
-                            )
-                        )
-                    )
-
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Dispatched: ${viewModel.formatDate(item.createdAt)}")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 160.dp) {
+                    Text(item.recipientName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.shipmentId.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.orderCode.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.destinationCity.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.courierPartner.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.codAmount), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(viewModel.formatCurrency(item.deliveryCharge), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatCurrency(item.netReceivable), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = greentext)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.createdAt), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    ReportTablePillBadge(text = badgeLabel, bgColor = badgeBgColor, textColor = badgeTextColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

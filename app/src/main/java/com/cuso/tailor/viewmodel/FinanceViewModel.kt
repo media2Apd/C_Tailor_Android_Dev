@@ -73,6 +73,14 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import javax.inject.Inject
 
+// ── GST Reports Endpoints ──
+private const val GSTR1_REPORT_URL = "/api/finance/reports/gst/gstr-1"
+private const val GSTR3B_REPORT_URL = "/api/finance/reports/gst/gstr3b"
+private const val INPUT_GST_REPORT_URL = "/api/finance/reports/gst/input"
+private const val OUTPUT_GST_REPORT_URL = "/api/finance/reports/gst/output"
+private const val GST_BREAKUP_REPORT_URL = "/api/finance/reports/gst/breakup"
+private const val GST_TAX_SUMMARY_REPORT_URL = "/api/finance/reports/gst/tax-summary"
+
 sealed class CreateAccountState {
     object Idle : CreateAccountState()
     object Loading : CreateAccountState()
@@ -470,6 +478,157 @@ class FinanceViewModel @Inject constructor(
         fetchAllDashboardData()
         fetchBankAccounts()
         fetchBankStatements()
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // ── GST REPORTS STATES & APIS ──
+    // ─────────────────────────────────────────────────────────────
+
+    // 1. GSTR-1 State
+    private val _gstr1List = MutableStateFlow<List<Gstr1ItemDto>>(emptyList())
+    val gstr1List: StateFlow<List<Gstr1ItemDto>> = _gstr1List.asStateFlow()
+
+    private val _gstr1Summary = MutableStateFlow<Gstr1SummaryDto?>(null)
+    val gstr1Summary: StateFlow<Gstr1SummaryDto?> = _gstr1Summary.asStateFlow()
+
+    private val _isLoadingGstr1 = MutableStateFlow(false)
+    val isLoadingGstr1: StateFlow<Boolean> = _isLoadingGstr1.asStateFlow()
+
+    fun fetchGstr1Report(page: Int = 1, limit: Int = 10, search: String? = null) {
+        viewModelScope.launch {
+            _isLoadingGstr1.value = true
+            val queryParams = mutableMapOf<String, Any>("page" to page, "limit" to limit)
+            search?.takeIf { it.isNotBlank() }?.let { queryParams["search"] = it.trim() }
+
+            repo.request<Gstr1Response> {
+                get(GSTR1_REPORT_URL, queryParams)
+            }.fold(
+                onSuccess = { res ->
+                    _gstr1List.value = res.data
+                    _gstr1Summary.value = res.summary
+                },
+                onFailure = { _gstr1List.value = emptyList() }
+            )
+            _isLoadingGstr1.value = false
+        }
+    }
+
+    // 2. GSTR-3B State
+    private val _gstr3bData = MutableStateFlow<Gstr3bData?>(null)
+    val gstr3bData: StateFlow<Gstr3bData?> = _gstr3bData.asStateFlow()
+
+    private val _isLoadingGstr3b = MutableStateFlow(false)
+    val isLoadingGstr3b: StateFlow<Boolean> = _isLoadingGstr3b.asStateFlow()
+
+    fun fetchGstr3bReport() {
+        viewModelScope.launch {
+            _isLoadingGstr3b.value = true
+            repo.request<Gstr3bResponse> {
+                get(GSTR3B_REPORT_URL)
+            }.fold(
+                onSuccess = { res -> _gstr3bData.value = res.data },
+                onFailure = { _gstr3bData.value = null }
+            )
+            _isLoadingGstr3b.value = false
+        }
+    }
+
+    // 3. Input GST State
+    private val _inputGstList = MutableStateFlow<List<InputGstItemDto>>(emptyList())
+    val inputGstList: StateFlow<List<InputGstItemDto>> = _inputGstList.asStateFlow()
+
+    private val _inputGstSummary = MutableStateFlow<InputGstSummaryDto?>(null)
+    val inputGstSummary: StateFlow<InputGstSummaryDto?> = _inputGstSummary.asStateFlow()
+
+    private val _isLoadingInputGst = MutableStateFlow(false)
+    val isLoadingInputGst: StateFlow<Boolean> = _isLoadingInputGst.asStateFlow()
+
+    fun fetchInputGstReport(page: Int = 1, limit: Int = 10, search: String? = null) {
+        viewModelScope.launch {
+            _isLoadingInputGst.value = true
+            val queryParams = mutableMapOf<String, Any>("page" to page, "limit" to limit)
+            search?.takeIf { it.isNotBlank() }?.let { queryParams["search"] = it.trim() }
+
+            repo.request<InputGstResponse> {
+                get(INPUT_GST_REPORT_URL, queryParams)
+            }.fold(
+                onSuccess = { res ->
+                    _inputGstList.value = res.data
+                    _inputGstSummary.value = res.summary
+                },
+                onFailure = { _inputGstList.value = emptyList() }
+            )
+            _isLoadingInputGst.value = false
+        }
+    }
+
+    // 4. Output GST State
+    private val _outputGstList = MutableStateFlow<List<OutputGstItemDto>>(emptyList())
+    val outputGstList: StateFlow<List<OutputGstItemDto>> = _outputGstList.asStateFlow()
+
+    private val _outputGstSummary = MutableStateFlow<OutputGstSummaryDto?>(null)
+    val outputGstSummary: StateFlow<OutputGstSummaryDto?> = _outputGstSummary.asStateFlow()
+
+    private val _isLoadingOutputGst = MutableStateFlow(false)
+    val isLoadingOutputGst: StateFlow<Boolean> = _isLoadingOutputGst.asStateFlow()
+
+    fun fetchOutputGstReport(page: Int = 1, limit: Int = 10, search: String? = null) {
+        viewModelScope.launch {
+            _isLoadingOutputGst.value = true
+            val queryParams = mutableMapOf<String, Any>("page" to page, "limit" to limit)
+            search?.takeIf { it.isNotBlank() }?.let { queryParams["search"] = it.trim() }
+
+            repo.request<OutputGstResponse> {
+                get(OUTPUT_GST_REPORT_URL, queryParams)
+            }.fold(
+                onSuccess = { res ->
+                    _outputGstList.value = res.data
+                    _outputGstSummary.value = res.summary
+                },
+                onFailure = { _outputGstList.value = emptyList() }
+            )
+            _isLoadingOutputGst.value = false
+        }
+    }
+
+    // 5. GST Breakup State
+    private val _gstBreakupData = MutableStateFlow<GstBreakupData?>(null)
+    val gstBreakupData: StateFlow<GstBreakupData?> = _gstBreakupData.asStateFlow()
+
+    private val _isLoadingGstBreakup = MutableStateFlow(false)
+    val isLoadingGstBreakup: StateFlow<Boolean> = _isLoadingGstBreakup.asStateFlow()
+
+    fun fetchGstBreakupReport() {
+        viewModelScope.launch {
+            _isLoadingGstBreakup.value = true
+            repo.request<GstBreakupResponse> {
+                get(GST_BREAKUP_REPORT_URL)
+            }.fold(
+                onSuccess = { res -> _gstBreakupData.value = res.data },
+                onFailure = { _gstBreakupData.value = null }
+            )
+            _isLoadingGstBreakup.value = false
+        }
+    }
+
+    // 6. GST Tax Summary State
+    private val _gstTaxSummaryData = MutableStateFlow<TaxSummaryData?>(null)
+    val gstTaxSummaryData: StateFlow<TaxSummaryData?> = _gstTaxSummaryData.asStateFlow()
+
+    private val _isLoadingGstTaxSummary = MutableStateFlow(false)
+    val isLoadingGstTaxSummary: StateFlow<Boolean> = _isLoadingGstTaxSummary.asStateFlow()
+
+    fun fetchGstTaxSummaryReport() {
+        viewModelScope.launch {
+            _isLoadingGstTaxSummary.value = true
+            repo.request<TaxSummaryResponse> {
+                get(GST_TAX_SUMMARY_REPORT_URL)
+            }.fold(
+                onSuccess = { res -> _gstTaxSummaryData.value = res.data },
+                onFailure = { _gstTaxSummaryData.value = null }
+            )
+            _isLoadingGstTaxSummary.value = false
+        }
     }
 
     fun loadBranches() {

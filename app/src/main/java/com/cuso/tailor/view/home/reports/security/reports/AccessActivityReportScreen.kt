@@ -2,26 +2,13 @@
 
 package com.cuso.tailor.view.home.reports.security.reports
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,36 +16,35 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.SecurityAccessReportItemDto
 import com.cuso.tailor.ui.theme.Primary
-import com.cuso.tailor.ui.theme.Primary_background
 import com.cuso.tailor.ui.theme.TextPrimary
-import com.cuso.tailor.ui.theme.dividerColor
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
-import com.cuso.tailor.ui.theme.grey_border
-import com.cuso.tailor.ui.theme.mutedText
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.redBg
 import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
+import androidx.compose.material3.Text
 
 @Composable
 fun AccessActivityReportScreen(
@@ -66,7 +52,6 @@ fun AccessActivityReportScreen(
     onAuditLogClick: (SecurityAccessReportItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.securityAccessSummary.collectAsState()
     val pagingState by viewModel.securityAccessPagingState.collectAsState()
     val filteredList by viewModel.filteredSecurityAccessList.collectAsState()
@@ -145,6 +130,18 @@ fun AccessActivityReportScreen(
         )
     }
 
+    val columns = listOf(
+        "User Account" to 150.dp,
+        "Event Type" to 140.dp,
+        "Origin IP" to 130.dp,
+        "Location" to 140.dp,
+        "Action Detail" to 170.dp,
+        "Client App" to 170.dp,
+        "Timestamp" to 130.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Access & Permission Activity Report",
         subtitle = "Chronological audit of member authentications, privilege boundary transitions, failed login attempts, and suspicious access",
@@ -177,180 +174,59 @@ fun AccessActivityReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Access activity report export started") },
         onClose = onClose,
         emptyMessage = "No access activity records found."
-    ) { item ->
+    ) { item: SecurityAccessReportItemDto ->
         val badgeTextColor = if (item.isSuspicious) redText else greentext
         val badgeBgColor = if (item.isSuspicious) redBg else greenBg
-        val cornerRadius = tokens.cardCornerRadius * 0.65f
-        val borderThickness = tokens.extraPadding * 0.1f
 
-        DataCard(
-            item = item,
-            title = item.user.ifBlank { "--" },
-            subtitle = "Identity / User Account",
-            topBadgeText = item.statusBadge.ifBlank { "Normal Operation" },
-            topBadgeTextColor = badgeTextColor,
-            topBadgeBgColor = badgeBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "Audit Log",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onAuditLogClick(item) }
-                )
-            ),
-            onClick = onAuditLogClick,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Activity Type") {
-                        Text(
-                            text = item.eventType.ifBlank { "--" },
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(cornerRadius))
-                            .background(Primary_background)
-                            .border(borderThickness, grey_border, RoundedCornerShape(cornerRadius))
-                            .padding(tokens.extraPadding * 1.2f),
-                        verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.8f)
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.25f)
-                            ) {
-                                Text(
-                                    text = "Origin IP",
-                                    fontSize = tokens.caption,
-                                    color = mutedText,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = item.ipAddress.ifBlank { "--" },
-                                    fontSize = tokens.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.25f)
-                            ) {
-                                Text(
-                                    text = "Location",
-                                    fontSize = tokens.caption,
-                                    color = mutedText,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = item.location.ifBlank { "--" },
-                                    fontSize = tokens.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.25f)
-                            ) {
-                                Text(
-                                    text = "Detail / Action",
-                                    fontSize = tokens.caption,
-                                    color = mutedText,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = item.actionDetail.ifBlank { "--" },
-                                    fontSize = tokens.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Safety Status",
-                                fontSize = tokens.caption,
-                                color = mutedText
-                            )
-                            Text(
-                                text = item.statusBadge.ifBlank { "--" },
-                                fontSize = tokens.bodySmall,
-                                fontWeight = FontWeight.Medium,
-                                color = badgeTextColor
-                            )
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.25f)) {
-                            Text(
-                                text = "Client App",
-                                fontSize = tokens.caption,
-                                color = mutedText
-                            )
-                            Text(
-                                text = item.deviceAgent.ifBlank { "--" },
-                                fontSize = tokens.bodySmall,
-                                fontWeight = FontWeight.Normal,
-                                color = TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = dividerColor)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Timestamp: ${viewModel.formatDate(item.createdAt)}",
-                            fontSize = tokens.caption,
-                            color = mutedText
-                        )
-
-                        Row(
-                            modifier = Modifier.clickable { onAuditLogClick(item) },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.4f)
-                        ) {
-                            Text(
-                                text = "Audit log",
-                                fontSize = tokens.bodySmall,
-                                fontWeight = FontWeight.Medium,
-                                color = Primary
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = "Audit log",
-                                tint = Primary,
-                                modifier = Modifier.size(tokens.iconSize * 0.8f)
-                            )
-                        }
-                    }
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 150.dp) {
+                    Text(item.user.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.eventType.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.ipAddress.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.location.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.actionDetail.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 170.dp) {
+                    Text(item.deviceAgent.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.createdAt), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = item.statusBadge.ifBlank { "Normal" }, bgColor = badgeBgColor, textColor = badgeTextColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "Audit Log",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onAuditLogClick(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

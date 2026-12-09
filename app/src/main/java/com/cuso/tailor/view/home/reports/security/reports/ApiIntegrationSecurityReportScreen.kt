@@ -2,17 +2,13 @@
 
 package com.cuso.tailor.view.home.reports.security.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -20,15 +16,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.SecurityApiIntegrationReportItemDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
@@ -37,17 +35,18 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
+import androidx.compose.material3.Text
 
 @Composable
 fun ApiIntegrationSecurityReportScreen(
@@ -55,7 +54,6 @@ fun ApiIntegrationSecurityReportScreen(
     onViewDetail: (SecurityApiIntegrationReportItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.securityApiIntegrationSummary.collectAsState()
     val pagingState by viewModel.securityApiIntegrationsPagingState.collectAsState()
     val filteredList by viewModel.filteredSecurityApiIntegrationsList.collectAsState()
@@ -136,6 +134,19 @@ fun ApiIntegrationSecurityReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Integration Name" to 170.dp,
+        "Category" to 130.dp,
+        "Auth Type" to 120.dp,
+        "Success Rate" to 120.dp,
+        "Latency" to 100.dp,
+        "Rate Limit" to 120.dp,
+        "Admin Owner" to 140.dp,
+        "Last Sync" to 130.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "API & Integration Security Report",
         subtitle = null,
@@ -168,7 +179,7 @@ fun ApiIntegrationSecurityReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("API security report export started") },
         onClose = onClose,
         emptyMessage = "No API integrations found."
-    ) { item ->
+    ) { item: SecurityApiIntegrationReportItemDto ->
         val (statusTextColor, statusBgColor) = when (item.status.lowercase()) {
             "connected", "active" -> greentext to greenBg
             "error", "failed", "disconnected" -> redText to redBg
@@ -176,52 +187,59 @@ fun ApiIntegrationSecurityReportScreen(
         }
         val lastSyncDate = viewModel.formatDate(item.lastSync ?: item.createdAt)
 
-        DataCard(
-            item = item,
-            title = item.name.ifBlank { "--" },
-            subtitle = "${item.category}  •  ${item.authType}",
-            topBadgeText = item.status.ifBlank { "--" },
-            topBadgeTextColor = statusTextColor,
-            topBadgeBgColor = statusBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Integration Category") {
-                        Text(
-                            text = item.category.ifBlank { "--" },
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary
-                        )
-                    }
-
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Connection", item.status.ifBlank { "--" }, valueColor = statusTextColor),
-                                ReportGridCell("Rate Limit Usage", item.rateLimitUsage.ifBlank { "--" }),
-                                ReportGridCell("Success Rate", item.deliverySuccessRate.ifBlank { "--" })
-                            ),
-                            listOf(
-                                ReportGridCell("Latency", item.latency.ifBlank { "--" }),
-                                ReportGridCell("Admin Owner", item.createdBy.ifBlank { "--" }),
-                                ReportGridCell("Last Sync", lastSyncDate)
-                            )
-                        )
-                    )
-
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Last audited: $lastSyncDate")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 170.dp) {
+                    Text(item.name.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.category.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.authType.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.deliverySuccessRate.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = greentext)
+                }
+
+                ReportTableCell(width = 100.dp) {
+                    Text(item.latency.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.rateLimitUsage.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.createdBy.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(lastSyncDate, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = item.status.ifBlank { "Connected" }, bgColor = statusBgColor, textColor = statusTextColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

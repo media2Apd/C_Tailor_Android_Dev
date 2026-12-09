@@ -1,5 +1,6 @@
-package com.cuso.tailor.viewmodel
+@file:Suppress("unused","unusedVariable")
 
+package com.cuso.tailor.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -78,6 +79,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 // Finance payment terms dropdown endpoint
 private const val FINANCE_PAYMENT_TERMS_DROPDOWN_URL = "/api/finance/settings/payment-terms/dropdown"
+
+
 
 /**
  * ViewModel managing Sales, Leads pipeline, Customer searches,
@@ -165,6 +168,62 @@ class SalesViewModel @Inject constructor(
     private val _isLoadingLeadDetails = MutableStateFlow(false)
     val isLoadingLeadDetails: StateFlow<Boolean> = _isLoadingLeadDetails.asStateFlow()
 
+    // ── Lead Follow-ups State ──
+    private val _leadFollowUps = MutableStateFlow<List<LeadFollowUpItem>>(emptyList())
+    val leadFollowUps: StateFlow<List<LeadFollowUpItem>> = _leadFollowUps.asStateFlow()
+
+    private val _isLoadingFollowUps = MutableStateFlow(false)
+    val isLoadingFollowUps: StateFlow<Boolean> = _isLoadingFollowUps.asStateFlow()
+
+    fun fetchLeadFollowUps(leadId: String) {
+        if (leadId.isBlank()) return
+        viewModelScope.launch {
+            _isLoadingFollowUps.value = true
+            apiRepository.request<LeadFollowUpsResponse> {
+                get("/api/sales/leads/follow-up/lead-by/$leadId")
+            }.fold(
+                onSuccess = { response ->
+                    _leadFollowUps.value = response.data
+                },
+                onFailure = {
+                    _leadFollowUps.value = emptyList()
+                }
+            )
+            _isLoadingFollowUps.value = false
+        }
+    }
+    // ── Create Follow-up State & Function ──
+    private val _createFollowUpState = MutableStateFlow<SaleState<String>>(SaleState.Idle)
+    val createFollowUpState: StateFlow<SaleState<String>> = _createFollowUpState.asStateFlow()
+
+    fun createLeadFollowUp(
+        request: CreateLeadFollowUpRequest,
+        onSuccess: () -> Unit = {}
+    ) {
+        launchBusy {
+            _createFollowUpState.value = SaleState.Loading
+            apiRepository.request<CreateLeadFollowUpResponse> {
+                post("/api/sales/leads/follow-up/create", request)
+            }.fold(
+                onSuccess = { response ->
+                    if (response.success) {
+                        _createFollowUpState.value = SaleState.Success(response.message ?: "Lead follow-up created successfully")
+                        fetchLeadFollowUps(request.leadId)
+                        onSuccess()
+                    } else {
+                        _createFollowUpState.value = SaleState.Error(response.message ?: "Failed to create follow-up")
+                    }
+                },
+                onFailure = { error ->
+                    _createFollowUpState.value = SaleState.Error(error.message ?: "Network error creating follow-up")
+                }
+            )
+        }
+    }
+
+    fun resetCreateFollowUpState() {
+        _createFollowUpState.value = SaleState.Idle
+    }
     private val _leadDetailsError = MutableStateFlow<String?>(null)
     val leadDetailsError: StateFlow<String?> = _leadDetailsError.asStateFlow()
 
@@ -1349,3 +1408,54 @@ sealed class ConvertOrderState {
     data class Success(val data: ConvertToOrderData) : ConvertOrderState()
     data class Error(val message: String) : ConvertOrderState()
 }
+
+data class LeadFollowUpItem(
+    val _id: String = "",
+    val organizationId: String? = null,
+    val leadId: Any? = null,
+    val followUpDate: String = "",
+    val followUpTime: String? = null,
+    val nextFollowUpDate: String? = null,
+    val nextFollowUpTime: String? = null,
+    val reminderEnabled: Boolean = false,
+    val reminderMinutesBefore: Int? = null,
+    val reminderTime: String? = null,
+    val remarks: String? = null,
+    val followUpType: String = "Call",
+    val status: String? = null,
+    val createdBy: Any? = null,
+    val createdAt: String = "",
+    val updatedAt: String = ""
+) {
+    val targetLeadId: String
+        get() = when (val l = leadId) {
+            is String -> l
+            is Map<*, *> -> (l["_id"] as? String).orEmpty()
+            else -> ""
+        }
+}
+
+data class LeadFollowUpsResponse(
+    val success: Boolean = false,
+    val message: String? = null,
+    val data: List<LeadFollowUpItem> = emptyList()
+)
+
+data class CreateLeadFollowUpRequest(
+    val leadId: String,
+    val followUpDate: String,
+    val followUpTime: String,
+    val followUpType: String,
+    val remarks: String,
+    val nextFollowUpDate: String? = null,
+    val nextFollowUpTime: String? = null,
+    val reminderEnabled: Boolean = false,
+    val reminderMinutesBefore: Int? = null,
+    val status: String? = "New"
+)
+
+data class CreateLeadFollowUpResponse(
+    val success: Boolean = false,
+    val message: String? = null,
+    val data: LeadFollowUpItem? = null
+)

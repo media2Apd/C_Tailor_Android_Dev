@@ -2,15 +2,7 @@
 
 package com.cuso.tailor.view.home.reports.hr.reports
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CheckCircleOutline
@@ -25,18 +17,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
+import com.cuso.tailor.model.report.AttendanceRecordDto
 import com.cuso.tailor.ui.theme.Primary
 import com.cuso.tailor.ui.theme.TextPrimary
 import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
-import com.cuso.tailor.ui.theme.grey_border
+import com.cuso.tailor.ui.theme.headerGrey
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.purpleBg
 import com.cuso.tailor.ui.theme.purpleText
@@ -45,18 +36,17 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
-import com.cuso.tailor.view.home.reports.ReportInlineMetricRow
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
-import com.cuso.tailor.model.report.AttendanceRecordDto
 
 @Composable
 fun AttendanceReportScreen(
@@ -64,7 +54,6 @@ fun AttendanceReportScreen(
     onViewDetail: (AttendanceRecordDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val analytics by viewModel.attendanceAnalytics.collectAsState()
     val pagingState by viewModel.attendancePagingState.collectAsState()
     val filteredList by viewModel.filteredAttendanceList.collectAsState()
@@ -156,6 +145,20 @@ fun AttendanceReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Employee Name" to 160.dp,
+        "Employee Code" to 130.dp,
+        "Date" to 130.dp,
+        "Status" to 110.dp,
+        "Work Mode" to 120.dp,
+        "Punch In" to 120.dp,
+        "Punch Out" to 120.dp,
+        "Work Hours" to 120.dp,
+        "Overtime" to 120.dp,
+        "Late (Mins)" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Attendance Register & Analytics Report",
         subtitle = analytics?.filterApplied?.monthLabel?.takeIf { it.isNotBlank() },
@@ -190,92 +193,76 @@ fun AttendanceReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Attendance report export started") },
         onClose = onClose,
         emptyMessage = "No attendance records found."
-    ) { item ->
+    ) { item: AttendanceRecordDto ->
         val isPresent = item.status.equals("present", ignoreCase = true)
         val badgeTextColor = if (isPresent) greentext else redText
         val badgeBgColor = if (isPresent) greenBg else redBg
-        val formattedDate = viewModel.formatDate(item.date)
-        val empCode = item.employeeCode.ifBlank { "--" }
 
-        DataCard(
-            item = item,
-            title = item.employeeName,
-            subtitle = "$empCode  •  Date: $formattedDate",
-            topBadgeText = item.status.uppercase(),
-            topBadgeTextColor = badgeTextColor,
-            topBadgeBgColor = badgeBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportInlineMetricRow(label = "Attendance Flag") {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (item.isLate && item.lateMinutes > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
-                                        .background(redBg)
-                                        .padding(
-                                            horizontal = tokens.extraPadding * 0.8f,
-                                            vertical = tokens.extraPadding * 0.25f
-                                        )
-                                ) {
-                                    Text(
-                                        text = "Late by ${item.lateMinutes}m",
-                                        fontSize = tokens.caption,
-                                        fontWeight = FontWeight.Medium,
-                                        color = redText
-                                    )
-                                }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
-                                    .background(grey_border)
-                                    .padding(
-                                        horizontal = tokens.extraPadding * 0.8f,
-                                        vertical = tokens.extraPadding * 0.25f
-                                    )
-                            ) {
-                                Text(
-                                    text = item.workMode.uppercase().ifBlank { "--" },
-                                    fontSize = tokens.caption,
-                                    fontWeight = FontWeight.Medium,
-                                    color = TextSecondary
-                                )
-                            }
-                        }
-                    }
-
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("First Punch In", viewModel.formatTime(item.firstIn)),
-                                ReportGridCell("Last Punch Out", viewModel.formatTime(item.lastOut)),
-                                ReportGridCell("Work Hours", viewModel.formatMinutesToHours(item.totalWorkingMinutes))
-                            ),
-                            listOf(
-                                ReportGridCell("Overtime", viewModel.formatMinutesToHours(item.overtimeMinutes)),
-                                ReportGridCell("Mode", item.workMode.uppercase().ifBlank { "--" }),
-                                ReportGridCell("Date", formattedDate)
-                            )
-                        )
-                    )
-
-                    Spacer(Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Logged on ${viewModel.formatDate(item.createdAt)}")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 160.dp) {
+                    Text(item.employeeName.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.employeeCode.ifBlank { "—" }, fontSize = 13.sp, color = headerGrey)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.date), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(
+                        text = item.status.uppercase().ifBlank { "ABSENT" },
+                        bgColor = badgeBgColor,
+                        textColor = badgeTextColor
+                    )
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(item.workMode.uppercase().ifBlank { "OFFICE" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatTime(item.firstIn), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatTime(item.lastOut), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatMinutesToHours(item.totalWorkingMinutes), fontSize = 13.sp, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 120.dp) {
+                    Text(viewModel.formatMinutesToHours(item.overtimeMinutes), fontSize = 13.sp, color = purpleText)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    if (item.isLate && item.lateMinutes > 0) {
+                        Text("${item.lateMinutes}m", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = redText)
+                    } else {
+                        Text("—", fontSize = 13.sp, color = headerGrey)
+                    }
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

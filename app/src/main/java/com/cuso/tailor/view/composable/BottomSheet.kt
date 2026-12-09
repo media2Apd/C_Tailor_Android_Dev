@@ -56,8 +56,13 @@ import com.cuso.tailor.ui.theme.mutedText
 import com.cuso.tailor.ui.theme.whiteBg
 import kotlinx.coroutines.launch
 
+/** The three resting positions of the bottom sheet. */
 enum class SheetValue { Hidden, Collapsed, Expanded }
 
+/**
+ * Applies a blur to the layer when [radius] is greater than zero.
+ * Blur is only rendered on Android 12 (API 31) and above; older versions are left untouched.
+ */
 fun Modifier.blurScrim(radius: Dp): Modifier = this.then(
     if (radius.value > 0f) {
         Modifier.graphicsLayer {
@@ -71,6 +76,29 @@ fun Modifier.blurScrim(radius: Dp): Modifier = this.then(
     } else Modifier
 )
 
+/**
+ * A draggable bottom sheet with three states (Hidden, Collapsed, Expanded),
+ * an animated blur + dim scrim behind it, and a handle that turns into a close button.
+ *
+ * @param state Current sheet state.
+ * @param onStateChange Called when a drag settles on a new state.
+ * @param title Optional title shown in the header.
+ * @param subtitle Optional subtitle shown under the title.
+ * @param headerContent Optional custom header; replaces title and subtitle when provided.
+ * @param peekHeight Visible height of the sheet in the Collapsed state.
+ * @param topInset Gap kept between the top of the screen and the sheet in the Expanded state.
+ * @param collapsedFraction If set, Collapsed height as a fraction of screen height (overrides [peekHeight]).
+ * @param expandedFraction If set, Expanded height as a fraction of screen height (overrides [topInset]).
+ * @param maxBlurRadius Blur radius applied behind the sheet when it is fully visible.
+ * @param maxScrimAlpha Scrim opacity when the sheet is fully visible.
+ * @param sheetBackgroundColor Background color of the sheet.
+ * @param collapsedCornerRadius Top corner radius in the Collapsed state; shrinks to 0 when Expanded.
+ * @param dragCloseEnabled Whether dragging down or tapping the scrim can close the sheet.
+ * @param scrollableContent Whether the content area is wrapped in a vertical scroll.
+ * @param onDismissRequest Called when the sheet is dismissed (scrim tap, drag down, close button).
+ * @param onBlurScrimChange Reports the live blur radius and scrim alpha so the caller can sync other UI.
+ * @param content The sheet body.
+ */
 @SuppressLint("ConfigurationScreenWidthHeight")
 @Composable
 fun SmoothBottomSheet(
@@ -97,7 +125,8 @@ fun SmoothBottomSheet(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
-    // Fix: Use LocalConfiguration to get screen height safely without crashing inside vertical scroll parents
+    // Read the screen height from the configuration. This is safe to use inside
+    // vertically scrolling parents, where measuring the container would crash.
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val screenHeightDp = configuration.screenHeightDp.dp
 
@@ -108,12 +137,14 @@ fun SmoothBottomSheet(
         val topInsetPx = expandedFraction?.let { containerHeightPx * (1f - it) }
             ?: with(density) { topInset.toPx() }
 
+        // Y offsets (from the top of the screen) for each resting state.
         val hiddenY = containerHeightPx
         val collapsedY = containerHeightPx - peekHeightPx
         val expandedY = topInsetPx
 
         val offsetY = remember { Animatable(hiddenY) }
 
+        // Keep the sheet parked off-screen while hidden, even if the layout size changes.
         LaunchedEffect(hiddenY, collapsedY, expandedY) {
             if (state == SheetValue.Hidden) {
                 offsetY.snapTo(hiddenY)
@@ -123,6 +154,7 @@ fun SmoothBottomSheet(
         var blurRadiusDp by remember { mutableFloatStateOf(0f) }
         var scrimAlpha by remember { mutableFloatStateOf(0f) }
 
+        // Derive blur and scrim strength from how far the sheet has travelled up.
         LaunchedEffect(offsetY.value) {
             val fraction = (1f - (offsetY.value / hiddenY)).coerceIn(0f, 1f)
             blurRadiusDp = maxBlurRadius.value * fraction
@@ -130,6 +162,7 @@ fun SmoothBottomSheet(
             onBlurScrimChange(blurRadiusDp.dp, scrimAlpha)
         }
 
+        // Animate to the target position whenever the requested state changes.
         LaunchedEffect(state) {
             val target = when (state) {
                 SheetValue.Hidden -> hiddenY
@@ -142,18 +175,21 @@ fun SmoothBottomSheet(
             )
         }
 
+        // Nothing to draw while the sheet is fully hidden.
         if (state == SheetValue.Hidden && offsetY.value >= hiddenY) return@Box
 
+        // Corners are rounded when collapsed and square off as the sheet expands.
         val cornerFraction = (offsetY.value / collapsedY).coerceIn(0f, 1f)
         val cornerRadius = collapsedCornerRadius * cornerFraction
 
+        // 0f = collapsed, 1f = fully expanded. Drives the handle and close button animation.
         val expandRange = (collapsedY - expandedY).let { if (it == 0f) 1f else it }
         val expandFraction = ((collapsedY - offsetY.value) / expandRange).coerceIn(0f, 1f)
 
         val sheetHeightPx = (containerHeightPx - offsetY.value).coerceAtLeast(0f)
         val sheetHeightDp = with(density) { sheetHeightPx.toDp() }
 
-        // Background Scrim
+        // Background scrim: blurred and dimmed, tap to dismiss.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -174,7 +210,7 @@ fun SmoothBottomSheet(
                 )
         )
 
-        // Sheet Content Container
+        // Sheet container, anchored to the bottom and sized by the current offset.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -185,9 +221,9 @@ fun SmoothBottomSheet(
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() }
-                ) { /* Consume click events */ }
+                ) { /* Consume clicks so they do not reach the scrim */ }
         ) {
-            // Drag Handle & Header Top Area
+            // Drag handle and header. This whole area is the drag target.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -202,6 +238,7 @@ fun SmoothBottomSheet(
                         },
                         onDragStopped = { velocity ->
                             scope.launch {
+                                // Pick the nearest state based on position and fling velocity.
                                 val target = resolveDragTarget(
                                     currentY = offsetY.value,
                                     velocity = velocity,
@@ -229,7 +266,7 @@ fun SmoothBottomSheet(
                         }
                     )
             ) {
-                // Centered Dashed Drag Handle
+                // Drag handle, centered. It fades and shrinks as the sheet expands.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -248,7 +285,7 @@ fun SmoothBottomSheet(
                     }
                 }
 
-                // Header Row
+                // Header row: title/subtitle (or custom header) on the left, close button on the right.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -281,7 +318,8 @@ fun SmoothBottomSheet(
                         }
                     }
 
-                    // Close "X" Button
+                    // Close "X" button. It fades in, scales up and rotates into place as the sheet expands.
+                    // Clicks are only enabled once it is mostly visible.
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Close",
@@ -310,7 +348,7 @@ fun SmoothBottomSheet(
                 }
             }
 
-            // Scrollable Content
+            // Sheet body. Scrolls vertically when [scrollableContent] is true.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -334,6 +372,10 @@ fun SmoothBottomSheet(
     }
 }
 
+/**
+ * Decides which state the sheet should settle on after a drag ends.
+ * A fast fling wins over position; otherwise the sheet snaps to the nearest sensible state.
+ */
 private fun resolveDragTarget(
     currentY: Float,
     velocity: Float,
@@ -344,17 +386,20 @@ private fun resolveDragTarget(
 ): Float {
     val flingThreshold = 800f
 
+    // Fast upward fling expands; fast downward fling closes (or returns to collapsed).
     if (velocity < -flingThreshold) return expandedY
     if (velocity > flingThreshold) {
         return if (dragCloseEnabled && currentY >= collapsedY - 40f) hiddenY else collapsedY
     }
 
     return when {
+        // Between collapsed and expanded: expand once dragged past 20% of the range.
         currentY < collapsedY -> {
             val range = collapsedY - expandedY
             val progress = 1f - (currentY - expandedY) / range
             if (progress > 0.2f) expandedY else collapsedY
         }
+        // Below collapsed: close once dragged past 35% of the way down.
         else -> {
             if (!dragCloseEnabled) return collapsedY
             val range = hiddenY - collapsedY
@@ -364,6 +409,7 @@ private fun resolveDragTarget(
     }
 }
 
+/** The small rounded pill shown at the top of the sheet as a drag affordance. */
 @Composable
 private fun DashedHandle() {
     Box(

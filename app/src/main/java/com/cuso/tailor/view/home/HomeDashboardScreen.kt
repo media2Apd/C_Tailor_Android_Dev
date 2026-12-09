@@ -617,11 +617,11 @@ private fun SalesTargetsSection(revenueData: RevenueTrendData?) {
 // ---------------------------------------------------------------
 // REUSABLE ATTRACTIVE ANIMATED DONUT CHART COMPONENT
 // ---------------------------------------------------------------
-private data class DonutSegment(val value: Float, val color: Color)
-private data class LegendItemData(val label: String, val count: String, val color: Color)
+ data class DonutSegment(val value: Float, val color: Color)
+ data class LegendItemData(val label: String, val count: String, val color: Color)
 
 @Composable
-private fun DonutChartCard(
+fun DonutChartCard(
     title: String,
     subtitle: String,
     centerValue: String,

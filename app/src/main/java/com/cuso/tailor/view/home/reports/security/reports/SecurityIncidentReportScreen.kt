@@ -2,10 +2,7 @@
 
 package com.cuso.tailor.view.home.reports.security.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.Info
@@ -19,10 +16,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.report.SecurityIncidentReportItemDto
 import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.badgeGrey
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
@@ -32,16 +32,18 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
-import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
-import com.cuso.tailor.view.home.reports.ReportCardFooterCaption
-import com.cuso.tailor.view.home.reports.ReportDetailGridBox
-import com.cuso.tailor.view.home.reports.ReportGridCell
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
+import com.cuso.tailor.view.home.reports.ReportTableActionCell
+import com.cuso.tailor.view.home.reports.ReportTableCell
+import com.cuso.tailor.view.home.reports.ReportTableHeader
+import com.cuso.tailor.view.home.reports.ReportTablePillBadge
+import com.cuso.tailor.view.home.reports.ReportTableRow
 import com.cuso.tailor.viewmodel.ReportViewModel
+import androidx.compose.material3.Text
 
 @Composable
 fun SecurityIncidentsReportScreen(
@@ -49,7 +51,6 @@ fun SecurityIncidentsReportScreen(
     onViewDetail: (SecurityIncidentReportItemDto) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel()
 ) {
-    val tokens = LocalAppTokens.current
     val summary by viewModel.securityIncidentSummary.collectAsState()
     val pagingState by viewModel.securityIncidentsPagingState.collectAsState()
     val filteredList by viewModel.filteredSecurityIncidentsList.collectAsState()
@@ -141,6 +142,19 @@ fun SecurityIncidentsReportScreen(
         )
     }
 
+    val columns = listOf(
+        "Alert Code" to 140.dp,
+        "Event Type" to 140.dp,
+        "Target Account" to 150.dp,
+        "Severity" to 110.dp,
+        "IP Address" to 130.dp,
+        "Geo Location" to 130.dp,
+        "Device / Client" to 160.dp,
+        "Timestamp" to 130.dp,
+        "Status" to 110.dp,
+        "Action" to 80.dp
+    )
+
     ReportInfinitelyPaginatedScaffold(
         title = "Security Incidents & Alerts Report",
         subtitle = null,
@@ -175,7 +189,7 @@ fun SecurityIncidentsReportScreen(
         onExportClick = { DynamicIslandManager.showSuccess("Security incidents report export started") },
         onClose = onClose,
         emptyMessage = "No security incidents found."
-    ) { item ->
+    ) { item: SecurityIncidentReportItemDto ->
         val isOpen = item.status.equals("open", ignoreCase = true)
         val badgeTextColor = if (isOpen) yellowText else greentext
         val badgeBgColor = if (isOpen) yellowBg else greenBg
@@ -185,43 +199,59 @@ fun SecurityIncidentsReportScreen(
             else -> TextPrimary
         }
 
-        DataCard(
-            item = item,
-            title = item.alertCode.ifBlank { "--" },
-            subtitle = "${item.eventType}  •  ${item.severity}",
-            topBadgeText = item.status.uppercase(),
-            topBadgeTextColor = badgeTextColor,
-            topBadgeBgColor = badgeBgColor,
-            topBadgeInline = true,
-            actions = listOf(
-                MenuAction(
-                    label = "View Details",
-                    icon = Icons.Default.Visibility,
-                    onClick = { onViewDetail(item) }
-                )
-            ),
-            onClick = onViewDetail,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)) {
-                    ReportDetailGridBox(
-                        rows = listOf(
-                            listOf(
-                                ReportGridCell("Target Account", item.user.ifBlank { "--" }),
-                                ReportGridCell("IP Address", item.ipAddress.ifBlank { "--" }),
-                                ReportGridCell("Geo Location", item.location.ifBlank { "--" })
-                            ),
-                            listOf(
-                                ReportGridCell("Event Type", item.eventType.ifBlank { "--" }),
-                                ReportGridCell("Severity", item.severity.ifBlank { "--" }, valueColor = severityColor),
-                                ReportGridCell("Device / Client", item.userAgent.ifBlank { "--" })
-                            )
-                        )
-                    )
-
-                    Spacer(androidx.compose.ui.Modifier.height(tokens.extraPadding * 0.2f))
-                    ReportCardFooterCaption(text = "Timestamp: ${viewModel.formatDate(item.createdAt)}")
-                }
+        Column {
+            if (filteredList.firstOrNull() == item) {
+                ReportTableHeader(columns = columns)
             }
-        )
+
+            ReportTableRow {
+                ReportTableCell(width = 140.dp) {
+                    Text(item.alertCode.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
+
+                ReportTableCell(width = 140.dp) {
+                    Text(item.eventType.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 150.dp) {
+                    Text(item.user.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    Text(item.severity.ifBlank { "—" }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = severityColor)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.ipAddress.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(item.location.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 160.dp) {
+                    Text(item.userAgent.ifBlank { "—" }, fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 130.dp) {
+                    Text(viewModel.formatDate(item.createdAt), fontSize = 13.sp, color = TextSecondary)
+                }
+
+                ReportTableCell(width = 110.dp) {
+                    ReportTablePillBadge(text = item.status.ifBlank { "Open" }, bgColor = badgeBgColor, textColor = badgeTextColor)
+                }
+
+                ReportTableActionCell(
+                    actions = listOf(
+                        MenuAction(
+                            label = "View Details",
+                            icon = Icons.Default.Visibility,
+                            onClick = { onViewDetail(item) }
+                        )
+                    ),
+                    width = 80.dp
+                )
+            }
+        }
     }
 }

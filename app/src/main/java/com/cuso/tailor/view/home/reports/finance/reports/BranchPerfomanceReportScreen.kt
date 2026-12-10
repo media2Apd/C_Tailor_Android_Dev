@@ -10,10 +10,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -42,7 +42,6 @@ import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.home.reports.*
 import com.cuso.tailor.viewmodel.FinanceViewModel
 import com.cuso.tailor.model.finance.BranchComparisonChartDto
-import com.cuso.tailor.model.finance.BranchSalesRowDto
 @Composable
 fun BranchPerformanceReportScreen(
     onClose: () -> Unit,
@@ -86,7 +85,7 @@ fun BranchPerformanceReportScreen(
                 label = "TOTAL REVENUE",
                 value = "₹${kpis?.totalRevenue ?: 0.0}",
                 subtitle = "Net revenue realized",
-                icon = Icons.Default.TrendingUp,
+                icon = Icons.AutoMirrored.Filled.TrendingUp,
                 iconBgColor = primary_light,
                 iconTint = Primary
             ),

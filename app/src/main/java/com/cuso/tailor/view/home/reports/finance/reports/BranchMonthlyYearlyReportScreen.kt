@@ -1,7 +1,6 @@
 package com.cuso.tailor.view.home.reports.finance.reports
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -9,11 +8,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.MoneyOff
-import androidx.compose.material.icons.filled.ShowChart
-import androidx.compose.material.icons.filled.TrendingDown
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -69,7 +68,7 @@ fun PerformanceComparisonReportScreen(
                 label = "TOTAL REVENUE",
                 value = "₹${kpis?.totalRevenue ?: 0.0}",
                 subtitle = "Net realized revenue",
-                icon = Icons.Default.TrendingUp,
+                icon = Icons.AutoMirrored.Filled.TrendingUp,
                 iconBgColor = primary_light,
                 iconTint = Primary
             ),
@@ -85,7 +84,7 @@ fun PerformanceComparisonReportScreen(
                 label = "NET PROFIT / LOSS",
                 value = "-₹${kpis?.netProfit ?: 0.0}",
                 subtitle = "Bottom line profit",
-                icon = Icons.Default.TrendingDown,
+                icon = Icons.AutoMirrored.Filled.TrendingDown,
                 iconBgColor = redBg,
                 iconTint = redText,
                 valueColor = redText
@@ -94,7 +93,7 @@ fun PerformanceComparisonReportScreen(
                 label = "AVERAGE GROWTH %",
                 value = "+100%",
                 subtitle = "Compared to prior cycle",
-                icon = Icons.Default.ShowChart,
+                icon = Icons.AutoMirrored.Filled.ShowChart,
                 iconBgColor = greenBg,
                 iconTint = greentext,
                 valueColor = greentext

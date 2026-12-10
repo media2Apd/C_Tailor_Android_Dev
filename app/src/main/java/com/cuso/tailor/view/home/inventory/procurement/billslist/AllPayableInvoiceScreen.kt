@@ -27,7 +27,9 @@ import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.home.formatIndianNumber
 import com.cuso.tailor.viewmodel.InventoryViewModel
+import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 
 data class PayableInvoiceItemModel(
     val id: String,
@@ -56,24 +58,80 @@ fun AllBillListScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedItemIds by remember { mutableStateOf(setOf<String>()) }
+    val filterDrawerState = rememberFilterDrawerState()
+
+    // Applied and draft filter states
+    var appliedFromDate by remember { mutableStateOf("") }
+    var appliedToDate by remember { mutableStateOf("") }
+    var draftFromDate by remember { mutableStateOf("") }
+    var draftToDate by remember { mutableStateOf("") }
+    var selectedStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     // Initial load
     LaunchedEffect(Unit) {
         viewModel.fetchAllBills()
     }
 
+    LaunchedEffect(filterDrawerState.isOpen) {
+        if (filterDrawerState.isOpen) {
+            draftFromDate = appliedFromDate
+            draftToDate = appliedToDate
+        }
+    }
+
+    val filterSections = remember(selectedStatuses) {
+        listOf(
+            FilterSection(
+                title = "Status",
+                isMultiSelect = true,
+                options = listOf("Draft", "Sent", "Partially Paid", "Paid", "Void").map { label ->
+                    FilterOption(
+                        id = label.lowercase().replace(" ", "_"),
+                        label = label,
+                        isSelected = label in selectedStatuses
+                    )
+                }
+            )
+        )
+    }
+
+    val activeFilterCount = (if (appliedFromDate.isNotBlank()) 1 else 0) +
+            (if (appliedToDate.isNotBlank()) 1 else 0) +
+            selectedStatuses.size
+
     val displayItems = remember(billsPagingState.items) {
         billsPagingState.items.map { it.toUiModel() }
     }
 
-    val filteredList = remember(displayItems, searchQuery) {
-        if (searchQuery.isBlank()) {
-            displayItems
-        } else {
-            displayItems.filter {
-                it.billNo.contains(searchQuery, ignoreCase = true) ||
-                        it.vendorName.contains(searchQuery, ignoreCase = true)
+    val filteredList = remember(
+        displayItems,
+        searchQuery,
+        appliedFromDate,
+        appliedToDate,
+        selectedStatuses
+    ) {
+        val fromEpoch = parseBillFilterDateMillis(appliedFromDate)
+        val toEpoch = parseBillFilterDateMillis(appliedToDate)
+
+        displayItems.filter { item ->
+            val matchesSearch = searchQuery.isBlank() ||
+                    item.billNo.contains(searchQuery, ignoreCase = true) ||
+                    item.vendorName.contains(searchQuery, ignoreCase = true)
+
+            val billMillis = parseBillFilterDateMillis(item.raw?.billDate)
+            val matchesFromDate = fromEpoch == null || (billMillis != null && billMillis >= fromEpoch)
+            val matchesToDate = toEpoch == null || (billMillis != null && billMillis <= toEpoch)
+
+            val matchesStatus = selectedStatuses.isEmpty() || selectedStatuses.any { statusLabel ->
+                when (statusLabel) {
+                    "Partially Paid" -> item.status.equals("partially_paid", ignoreCase = true) ||
+                            item.status.equals("Partially Paid", ignoreCase = true) ||
+                            (item.raw != null && item.raw.balanceDue > 0.0 && item.raw.balanceDue < item.raw.grandTotal)
+                    else -> item.status.equals(statusLabel, ignoreCase = true)
+                }
             }
+
+            matchesSearch && matchesFromDate && matchesToDate && matchesStatus
         }
     }
 
@@ -123,7 +181,8 @@ fun AllBillListScreen(
                     },
                     placeholder = "Search Bill No or Vendor...",
                     showFilterIcon = true,
-                    onFilterClick = { },
+                    filterCount = activeFilterCount,
+                    onFilterClick = { filterDrawerState.open() },
                     height = tokens.fieldHeight * 1.1f
                 )
 
@@ -186,7 +245,63 @@ fun AllBillListScreen(
                 }
             }
         }
+
+        // Reusable FilterDrawer overlay above FabScaffold
+        FilterDrawer(
+            state = filterDrawerState,
+            title = "Filter Bills",
+            sections = filterSections,
+            onApply = { updatedSections ->
+                appliedFromDate = draftFromDate
+                appliedToDate = draftToDate
+                selectedStatuses = updatedSections
+                    .firstOrNull { it.title == "Status" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+            },
+            onClearAll = {
+                draftFromDate = ""
+                draftToDate = ""
+                appliedFromDate = ""
+                appliedToDate = ""
+                selectedStatuses = emptySet()
+            }
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f)
+            ) {
+                FormLabel(text = "From Date")
+                DatePickerField(
+                    value = draftFromDate,
+                    onDateSelected = { draftFromDate = it }
+                )
+                FormLabel(text = "To Date")
+                DatePickerField(
+                    value = draftToDate,
+                    onDateSelected = { draftToDate = it }
+                )
+            }
+        }
     }
+}
+
+private fun parseBillFilterDateMillis(raw: String?): Long? {
+    if (raw.isNullOrBlank()) return null
+    val dateOnly = raw.substringBefore("T").trim()
+    val patterns = listOf("yyyy-MM-dd", "dd-MM-yyyy", "dd/MM/yyyy")
+    for (pattern in patterns) {
+        try {
+            val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                isLenient = false
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            val parsed = sdf.parse(dateOnly)
+            if (parsed != null) return parsed.time
+        } catch (_: Exception) {
+        }
+    }
+    return null
 }
 
 @Composable

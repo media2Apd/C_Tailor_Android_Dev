@@ -61,20 +61,99 @@ fun FinanceCustomerScreen(
 ) {
     val tokens = LocalAppTokens.current
     val viewModel: FinanceViewModel = hiltViewModel()
+    val branchViewModel: BranchViewModel = hiltViewModel()
 
     val customerListResponse by viewModel.financeCustomerList.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoadingFinanceCustomers.collectAsStateWithLifecycle()
     val isLoadingMore by viewModel.isLoadingMoreFinanceCustomers.collectAsStateWithLifecycle()
     val canLoadMore by viewModel.canLoadMoreFinanceCustomers.collectAsStateWithLifecycle()
     val error by viewModel.financeCustomerError.collectAsStateWithLifecycle()
+    val branchUiState by branchViewModel.uiState.collectAsStateWithLifecycle()
 
     var searchQuery by remember { mutableStateOf("") }
+    val filterDrawerState = rememberFilterDrawerState()
+
+    // Selected filter values
+    var selectedCustomerTypes by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedCustomerLevels by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedBranches by remember { mutableStateOf<Set<String>>(emptySet()) }
+
     val listState = rememberLazyListState()
 
-    // Initial data fetch
+    // Initial data and branches fetch
     LaunchedEffect(Unit) {
         viewModel.fetchCustomerForFinance()
+        branchViewModel.loadBranches()
     }
+
+    val branchOptions = remember(branchUiState) {
+        (branchUiState as? BranchUiState.Success)
+            ?.branches
+            ?.mapNotNull { it.name?.takeIf { name -> name.isNotBlank() } }
+            .orEmpty()
+    }
+
+    // Build reusable FilterSection list for FilterDrawer
+    val filterSections = remember(
+        branchOptions,
+        selectedCustomerTypes,
+        selectedCustomerLevels,
+        selectedStatuses,
+        selectedBranches
+    ) {
+        listOf(
+            FilterSection(
+                title = "Customer Type",
+                options = listOf("Individual", "Corporate").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedCustomerTypes
+                    )
+                },
+                isMultiSelect = true
+            ),
+            FilterSection(
+                title = "Customer Level",
+                options = listOf("Regular", "Premium", "VIP", "Elite").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedCustomerLevels
+                    )
+                },
+                isMultiSelect = true
+            ),
+            FilterSection(
+                title = "Status",
+                options = listOf("Active", "Inactive", "Suspended").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedStatuses
+                    )
+                },
+                isMultiSelect = true
+            ),
+            FilterSection(
+                title = "Branch",
+                options = branchOptions.map { branchName ->
+                    FilterOption(
+                        id = branchName,
+                        label = branchName,
+                        isSelected = branchName in selectedBranches
+                    )
+                },
+                isMultiSelect = true
+            )
+        )
+    }
+
+    val activeFilterCount = selectedCustomerTypes.size +
+            selectedCustomerLevels.size +
+            selectedStatuses.size +
+            selectedBranches.size
 
     // Infinite scroll detection: triggers loadMore near end of list
     LaunchedEffect(listState) {
@@ -94,48 +173,72 @@ fun FinanceCustomerScreen(
 
     val allCustomers = customerListResponse?.data.orEmpty()
 
-    val filteredCustomers = remember(allCustomers, searchQuery) {
-        if (searchQuery.isBlank()) {
-            allCustomers
-        } else {
-            allCustomers.filter { customer ->
+    val filteredCustomers = remember(
+        allCustomers,
+        searchQuery,
+        selectedCustomerTypes,
+        selectedCustomerLevels,
+        selectedStatuses,
+        selectedBranches
+    ) {
+        allCustomers.filter { customer ->
+            val matchesSearch = if (searchQuery.isBlank()) {
+                true
+            } else {
                 customer.name.contains(searchQuery, ignoreCase = true) ||
                         customer.mobile.contains(searchQuery, ignoreCase = true) ||
                         (customer.customerCode?.contains(searchQuery, ignoreCase = true) == true)
             }
+
+            val matchesType = selectedCustomerTypes.isEmpty() ||
+                    selectedCustomerTypes.any { it.equals(customer.type, ignoreCase = true) }
+
+            val customerStatus = customer.status?.ifBlank { "Active" } ?: "Active"
+            val matchesStatus = selectedStatuses.isEmpty() ||
+                    selectedStatuses.any { it.equals(customerStatus, ignoreCase = true) }
+
+            // Wire customerLevel / branch fields from CustomerItemV2 or server-side filter params if available
+            val matchesLevel = selectedCustomerLevels.isEmpty()
+            val matchesBranch = selectedBranches.isEmpty() ||
+                    selectedBranches.any { branchName ->
+                        customer.displayAddress.contains(branchName, ignoreCase = true)
+                    }
+
+            matchesSearch && matchesType && matchesStatus && matchesLevel && matchesBranch
         }
     }
 
-    // Screen wrapped with Draggable FabScaffold
-    FabScaffold(
-        modifier = Modifier.fillMaxSize(),
-        fab = FabConfig(
-            label = "Add Customer",
-            icon = Icons.Default.Add,
-            onClick = { onAddCustomer() }
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Transparent)
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Screen wrapped with Draggable FabScaffold
+        FabScaffold(
+            modifier = Modifier.fillMaxSize(),
+            fab = FabConfig(
+                label = "Add Customer",
+                icon = Icons.Default.Add,
+                onClick = { onAddCustomer() }
+            )
         ) {
-            // --- HEADER SECTION ---
-            Column(modifier = Modifier.fillMaxWidth()) {
-                TitleBar(title = "All Customers", onClose = onClose)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Transparent)
+            ) {
+                // --- HEADER SECTION ---
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TitleBar(title = "All Customers", onClose = onClose)
 
-                SearchFilterBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    placeholder = "Search by Name, Code or Mobile...",
-                    accentColor = BluePrimary,
-                    borderColor = BorderGray,
-                    textSecondaryColor = TextSecondary,
-                    onFilterClick = { }
-                )
+                    SearchFilterBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = "Search by Name, Code or Mobile...",
+                        filterCount = activeFilterCount,
+                        accentColor = BluePrimary,
+                        borderColor = BorderGray,
+                        textSecondaryColor = TextSecondary,
+                        onFilterClick = { filterDrawerState.open() }
+                    )
 
-            }
-
+                }
             // --- CONTENT SECTION ---
             Box(
                 modifier = Modifier
@@ -199,7 +302,6 @@ fun FinanceCustomerScreen(
                                     onEdit = { onCustomerEdit(customer._id) }
                                 )
                             }
-
                             if (isLoadingMore) {
                                 item {
                                     Box(
@@ -216,7 +318,42 @@ fun FinanceCustomerScreen(
                     }
                 }
             }
+            }
         }
+
+        // Reusable FilterDrawer overlay above FabScaffold
+        FilterDrawer(
+            state = filterDrawerState,
+            title = "Filter Customers",
+            sections = filterSections,
+            onApply = { updatedSections ->
+                selectedCustomerTypes = updatedSections
+                    .firstOrNull { it.title == "Customer Type" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+
+                selectedCustomerLevels = updatedSections
+                    .firstOrNull { it.title == "Customer Level" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+
+                selectedStatuses = updatedSections
+                    .firstOrNull { it.title == "Status" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+
+                selectedBranches = updatedSections
+                    .firstOrNull { it.title == "Branch" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+            },
+            onClearAll = {
+                selectedCustomerTypes = emptySet()
+                selectedCustomerLevels = emptySet()
+                selectedStatuses = emptySet()
+                selectedBranches = emptySet()
+            }
+        )
     }
 }
 

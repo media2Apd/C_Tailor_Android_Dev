@@ -21,11 +21,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.finance.CreditNoteItemDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.*
+import com.cuso.tailor.viewmodel.BranchUiState
+import com.cuso.tailor.viewmodel.BranchViewModel
 import com.cuso.tailor.viewmodel.FinanceViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -35,18 +39,119 @@ fun CreditNotesListScreen(
     viewModel: FinanceViewModel,
     onBack: () -> Unit,
     onNavigateToCreate: () -> Unit,
-    onNavigateToDetail: (String) -> Unit
+    onNavigateToDetail: (String) -> Unit,
+    branchViewModel: BranchViewModel = hiltViewModel()
 ) {
     val tokens = LocalAppTokens.current
     val creditNotes by viewModel.creditNotes.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val branchUiState by branchViewModel.uiState.collectAsStateWithLifecycle()
 
     var searchQuery by remember { mutableStateOf("") }
     var itemToDelete by remember { mutableStateOf<CreditNoteItemDto?>(null) }
+    val filterDrawerState = rememberFilterDrawerState()
 
-    // Re-fetch credit notes list whenever this screen is displayed or returned to
+    // Selected filter values
+    var selectedCreditStatus by remember { mutableStateOf<String?>(null) }
+    var selectedApprovalStatus by remember { mutableStateOf<String?>(null) }
+    var selectedBranches by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    // Re-fetch credit notes and branches whenever this screen is displayed
     LaunchedEffect(Unit) {
         viewModel.fetchCreditNotes()
+        branchViewModel.loadBranches()
+    }
+
+    val branchOptions = remember(branchUiState) {
+        (branchUiState as? BranchUiState.Success)
+            ?.branches
+            ?.mapNotNull { it.name?.takeIf { name -> name.isNotBlank() } }
+            .orEmpty()
+    }
+
+    // Build reusable FilterSection list for FilterDrawer
+    val filterSections = remember(
+        branchOptions,
+        selectedCreditStatus,
+        selectedApprovalStatus,
+        selectedBranches
+    ) {
+        listOf(
+            FilterSection(
+                title = "Credit Status",
+                options = listOf(
+                    "Open",
+                    "Partially Applied",
+                    "Closed",
+                    "Draft",
+                    "Void"
+                ).map { label ->
+                    FilterOption(
+                        id = label.lowercase().replace(" ", "_"),
+                        label = label,
+                        isSelected = label == selectedCreditStatus
+                    )
+                },
+                isMultiSelect = false
+            ),
+            FilterSection(
+                title = "Approval Status",
+                options = listOf(
+                    "Pending Approval",
+                    "Approved",
+                    "Rejected",
+                    "Not Required"
+                ).map { label ->
+                    FilterOption(
+                        id = label.lowercase().replace(" ", "_"),
+                        label = label,
+                        isSelected = label == selectedApprovalStatus
+                    )
+                },
+                isMultiSelect = false
+            ),
+            FilterSection(
+                title = "Branch",
+                options = branchOptions.map { branchName ->
+                    FilterOption(
+                        id = branchName,
+                        label = branchName,
+                        isSelected = branchName in selectedBranches
+                    )
+                },
+                isMultiSelect = true
+            )
+        )
+    }
+
+    val activeFilterCount = (if (selectedCreditStatus != null) 1 else 0) +
+            (if (selectedApprovalStatus != null) 1 else 0) +
+            selectedBranches.size
+
+    val filteredCreditNotes = remember(
+        creditNotes,
+        selectedCreditStatus,
+        selectedApprovalStatus,
+        selectedBranches
+    ) {
+        creditNotes.filter { item ->
+            val statusUpper = item.status.uppercase(Locale.US).trim()
+            val matchesCreditStatus = when (selectedCreditStatus) {
+                null -> true
+                "Open" -> statusUpper == "OPEN"
+                "Partially Applied" -> statusUpper.contains("PARTIAL")
+                "Closed" -> statusUpper == "CLOSED" || statusUpper == "FULLY_APPLIED" || statusUpper == "APPLIED"
+                "Draft" -> statusUpper == "DRAFT"
+                "Void" -> statusUpper.contains("VOID")
+                else -> true
+            }
+
+            // Wire approvalStatus / branch fields from CreditNoteItemDto or server-side filter params in FinanceViewModel if available
+            val matchesApprovalStatus = selectedApprovalStatus == null
+            val matchesBranch = selectedBranches.isEmpty()
+
+            matchesCreditStatus && matchesApprovalStatus && matchesBranch
+        }
     }
 
     // Reusable Delete Confirmation Dialog
@@ -66,96 +171,66 @@ fun CreditNotesListScreen(
         )
     }
 
-    FabScaffold(
-        modifier = Modifier.fillMaxSize(),
-        fab = FabConfig(
-            label = "New Credit Note",
-            icon = Icons.Default.Add,
-            onClick = onNavigateToCreate
-        )
-    ) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    TitleBar(title = "Credit", onClose = onBack)
-                }
-            }
-        ) { padding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            ) {
-                // Search and Filter Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(tokens.fieldHeight)
-                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
-                            .background(whiteBg)
-                            .border(1.dp, grey_border, RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
-                            .padding(horizontal = tokens.cardPadding * 0.6f),
-                        contentAlignment = Alignment.CenterStart
+    Box(modifier = Modifier.fillMaxSize()) {
+        FabScaffold(
+            modifier = Modifier.fillMaxSize(),
+            fab = FabConfig(
+                label = "New Credit Note",
+                icon = Icons.Default.Add,
+                onClick = onNavigateToCreate
+            )
+        ) {
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Outlined.Search,
-                                contentDescription = null,
-                                tint = mutedText,
-                                modifier = Modifier.size(tokens.iconSize)
-                            )
-                            Spacer(Modifier.width(tokens.extraPadding * 0.8f))
-                            FormTextField(
-                                value = searchQuery,
-                                onValueChange = {
-                                    searchQuery = it
-                                    viewModel.fetchCreditNotes(it)
-                                },
-                                placeholder = "Search SO number, customer...",
-                                containerColor = Color.Transparent,
-                                borderColor = Color.Transparent,
-                                modifier = Modifier.fillMaxWidth()
+                        TitleBar(title = "Credit", onClose = onBack)
+                    }
+                }
+            ) { padding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                ) {
+                    // Reusable Search and Filter Bar with badge
+                    SearchFilterBar(
+                        query = searchQuery,
+                        onQueryChange = {
+                            searchQuery = it
+                            viewModel.fetchCreditNotes(it)
+                        },
+                        placeholder = "Search SO number, customer...",
+                        filterCount = activeFilterCount,
+                        accentColor = Primary,
+                        borderColor = grey_border,
+                        textSecondaryColor = mutedText,
+                        onFilterClick = { filterDrawerState.open() }
+                    )
+
+                    if (isLoading && creditNotes.isEmpty()) {
+                        ListSkeleton()
+                    } else if (filteredCreditNotes.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No credit notes found",
+                                fontSize = tokens.bodyMedium,
+                                color = mutedText,
+                                fontWeight = FontWeight.Medium
                             )
                         }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(tokens.fieldHeight)
-                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
-                            .background(whiteBg)
-                            .border(1.dp, grey_border, RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
-                            .clickable { },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.FilterList,
-                            contentDescription = "Filter",
-                            tint = TitleColor,
-                            modifier = Modifier.size(tokens.iconSize)
-                        )
-                    }
-                }
-
-                if (isLoading && creditNotes.isEmpty()) {
-                    ListSkeleton()
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = tokens.buttonHeight * 1.5f)
-                    ) {
-                        items(creditNotes, key = { it.id }) { item ->
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = tokens.buttonHeight * 1.5f)
+                        ) {
+                            items(filteredCreditNotes, key = { it.id }) { item ->
                             val customerName = item.customerSnapshot?.name
                                 ?: item.customerId?.fullName
                                 ?: ""
@@ -301,11 +376,38 @@ fun CreditNotesListScreen(
                                     }
                                 }
                             )
+                            }
                         }
                     }
                 }
             }
         }
+
+        // Reusable FilterDrawer overlay above FabScaffold
+        FilterDrawer(
+            state = filterDrawerState,
+            title = "Filter Credits",
+            sections = filterSections,
+            onApply = { updatedSections ->
+                selectedCreditStatus = updatedSections
+                    .firstOrNull { it.title == "Credit Status" }
+                    ?.options?.firstOrNull { it.isSelected }?.label
+
+                selectedApprovalStatus = updatedSections
+                    .firstOrNull { it.title == "Approval Status" }
+                    ?.options?.firstOrNull { it.isSelected }?.label
+
+                selectedBranches = updatedSections
+                    .firstOrNull { it.title == "Branch" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+            },
+            onClearAll = {
+                selectedCreditStatus = null
+                selectedApprovalStatus = null
+                selectedBranches = emptySet()
+            }
+        )
     }
 }
 

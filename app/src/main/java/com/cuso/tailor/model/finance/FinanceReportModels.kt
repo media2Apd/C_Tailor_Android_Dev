@@ -848,3 +848,184 @@ data class GstOverallSummaryItem(
     val sgst: Double,
     val totalGst: Double
 )
+
+data class ReportKpisDto(
+    val totalValue: Double? = null,
+    val totalSales: Double? = null,
+    val salesGrowth: String? = null,
+    val totalRevenue: Double? = null,
+    val revenueGrowth: String? = null,
+    val totalExpenses: Double? = null,
+    val netProfit: Double? = null,
+    val totalOutstanding: Double? = null,
+    val totalCollection: Double? = null,
+    val pendingCollection: Double? = null,
+    val totalInvoices: Int? = null,
+    val invoicesGrowth: String? = null,
+    val highestRevenueBranch: String? = null,
+    val highestBranchGrowth: String? = null
+)
+
+// You can map the JSON responses to these DTOs following the exact structure you provided.
+// Example:
+@Serializable
+data class GstSalesPurchaseKpisDto(
+    val totalValue: Double = 0.0,
+    val valueGrowth: String = "",
+    val totalTaxable: Double = 0.0,
+    val taxableGrowth: String = "",
+    val totalGst: Double = 0.0,
+    val gstGrowth: String = "",
+    val totalCount: Int = 0,
+    val countGrowth: String = ""
+)
+
+@Serializable
+data class GstSalesPurchaseRateComparisonDto(
+    val slab: String = "",
+    val salesGst: Double = 0.0,
+    val purchaseGst: Double = 0.0
+)
+
+@Serializable
+data class GstSalesPurchaseItemDto(
+    val _id: String = "",
+    val date: String = "",
+    val invoiceNumber: String = "",
+    val branch: String = "",
+    val customerName: String = "",
+    val productName: String = "",
+    val quantity: Int = 0,
+    val taxableValue: Double = 0.0,
+    val totalTax: Double = 0.0,
+    val grandTotal: Double = 0.0
+)
+
+@Serializable
+data class GstSalesPurchaseResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: GstSalesPurchaseKpisDto? = null,
+    val distribution: List<GstDistributionSlice> = emptyList(),
+    val rateComparison: List<GstSalesPurchaseRateComparisonDto> = emptyList(),
+    val data: List<GstSalesPurchaseItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+@Serializable
+data class BranchComparisonChartDto(
+    val branch: String = "",
+    val grossSales: Double = 0.0,
+    val netRevenue: Double = 0.0
+)
+
+data class BranchPerformanceResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: ReportKpisDto? = null,
+    val comparisonChart: List<BranchComparisonChartDto> = emptyList(),
+    val data: List<BranchSalesRowDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+data class PnlSummaryResponse(
+    val success: Boolean,
+    val message: String,
+    val kpis: ReportKpisDto,
+    val data: List<Any>,
+    val pagination: PaginationInfo
+)
+data class OutstandingPaymentResponse(
+    val success: Boolean,
+    val message: String,
+    val kpis: ReportKpisDto,
+    val data: List<Any>,
+    val pagination: PaginationInfo
+)
+data class CollectionSummaryResponse(
+    val success: Boolean,
+    val message: String,
+    val kpis: ReportKpisDto,
+    val data: List<Any>,
+    val pagination: PaginationInfo
+)
+data class PerformanceComparisonResponse(
+    val success: Boolean,
+    val message: String,
+    val kpis: ReportKpisDto,
+    val charts: Any,
+    val data: List<Any>,
+    val pagination: PaginationInfo
+)
+
+
+@Serializable
+data class BranchSalesRowDto(
+    val _id: String = "",
+    val branchId: String = "",
+    val branchName: String = "",
+    val branchCode: String = "",
+    val totalInvoices: Int = 0,
+    val grossSales: Double = 0.0,
+    val discount: Double = 0.0,
+    val taxableValue: Double = 0.0,
+    val gstAmount: Double = 0.0,
+    val netRevenue: Double = 0.0
+)
+
+@Serializable
+data class BranchPnlRowDto(
+    val branchId: String = "",
+    val branchName: String = "",
+    val branchCode: String = "",
+    val totalRevenue: Double = 0.0,
+    val costOfSales: Double = 0.0,
+    val grossProfit: Double = 0.0,
+    val operatingExpenses: Double = 0.0,
+    val otherIncome: Double = 0.0,
+    val netProfitLoss: Double = 0.0
+)
+
+@Serializable
+data class BranchOutstandingRowDto(
+    val branchName: String = "",
+    val customerName: String = "",
+    val invoiceNumber: String = "",
+    val invoiceDate: String = "",
+    val dueDate: String = "",
+    val invoiceAmount: Double = 0.0,
+    val paidAmount: Double = 0.0,
+    val outstandingAmount: Double = 0.0,
+    val paymentStatus: String = "Overdue"
+)
+
+@Serializable
+data class PaymentReceiptRowDto(
+    val branchName: String = "",
+    val customerName: String = "",
+    val receiptNumber: String = "",
+    val date: String = "",
+    val paymentMode: String = "",
+    val referenceTransactionId: String = "",
+    val paymentType: String = "",
+    val linkedTo: String = "",
+    val amountCollected: Double = 0.0
+)
+
+@Serializable
+data class PaymentModeStatItem(
+    val mode: String = "",
+    val amount: Double = 0.0,
+    val percentage: Int = 0
+)
+
+@Serializable
+data class PerformanceComparisonRowDto(
+    val branchName: String = "",
+    val branchCode: String = "",
+    val period: String = "",
+    val totalSales: Double = 0.0,
+    val totalRevenue: Double = 0.0,
+    val totalExpenses: Double = 0.0,
+    val netProfitLoss: Double = 0.0,
+    val previousPeriodRevenue: Double = 0.0,
+    val growthPercentage: String = "+0%"
+)

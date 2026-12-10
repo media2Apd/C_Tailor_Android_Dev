@@ -80,6 +80,14 @@ private const val INPUT_GST_REPORT_URL = "/api/finance/reports/gst/input"
 private const val OUTPUT_GST_REPORT_URL = "/api/finance/reports/gst/output"
 private const val GST_BREAKUP_REPORT_URL = "/api/finance/reports/gst/breakup"
 private const val GST_TAX_SUMMARY_REPORT_URL = "/api/finance/reports/gst/tax-summary"
+private const val GST_SALES_PURCHASE_REPORT_URL = "/api/finance/reports/gst/sales-purchases"
+
+// ── Branch & Financial Reports Endpoints ──
+private const val BRANCH_PERFORMANCE_REPORT_URL = "/api/finance/reports/branch/performance"
+private const val BRANCH_PNL_SUMMARY_REPORT_URL = "/api/finance/reports/branch/pnl-summary"
+private const val BRANCH_OUTSTANDING_PAYMENTS_URL = "/api/finance/reports/branch/outstanding-payments"
+private const val BRANCH_COLLECTION_SUMMARY_URL = "/api/finance/reports/branch/collection-summary"
+private const val PERFORMANCE_COMPARISON_URL = "/api/finance/reports/branch/performance-comparison"
 
 sealed class CreateAccountState {
     object Idle : CreateAccountState()
@@ -608,6 +616,81 @@ class FinanceViewModel @Inject constructor(
                 onFailure = { _gstBreakupData.value = null }
             )
             _isLoadingGstBreakup.value = false
+        }
+    }
+    // ─────────────────────────────────────────────────────────────
+    // ── FINANCIAL REPORTS METHODS ──
+    // ─────────────────────────────────────────────────────────────
+
+    // --- 1. GST Sales/Purchase Report ---
+    private val _gstSalesReport = MutableStateFlow<GstSalesPurchaseResponse?>(null)
+    val gstSalesReport: StateFlow<GstSalesPurchaseResponse?> = _gstSalesReport.asStateFlow()
+
+    fun fetchGstSalesReport(type: String, page: Int = 1) {
+        launchBusy {
+            repo.request<GstSalesPurchaseResponse> {
+                get(GST_SALES_PURCHASE_REPORT_URL, mapOf("type" to type, "page" to page, "limit" to 10))
+            }.onSuccess { _gstSalesReport.value = it }
+        }
+    }
+
+    // --- 2. Branch Performance Report ---
+    private val _branchPerformance = MutableStateFlow<BranchPerformanceResponse?>(null)
+    val branchPerformance: StateFlow<BranchPerformanceResponse?> = _branchPerformance.asStateFlow()
+
+    fun fetchBranchPerformance(page: Int = 1) {
+        launchBusy {
+            repo.request<BranchPerformanceResponse> {
+                get(BRANCH_PERFORMANCE_REPORT_URL, mapOf("page" to page, "limit" to 10))
+            }.onSuccess { _branchPerformance.value = it }
+        }
+    }
+
+    // --- 3. Branch P&L Summary ---
+    private val _pnlSummary = MutableStateFlow<PnlSummaryResponse?>(null)
+    val pnlSummary: StateFlow<PnlSummaryResponse?> = _pnlSummary.asStateFlow()
+
+    fun fetchPnlSummary(page: Int = 1) {
+        launchBusy {
+            repo.request<PnlSummaryResponse> {
+                get(BRANCH_PNL_SUMMARY_REPORT_URL, mapOf("page" to page, "limit" to 10))
+            }.onSuccess { _pnlSummary.value = it }
+        }
+    }
+
+    // --- 4. Branch Outstanding Payments ---
+    private val _outstandingPayments = MutableStateFlow<OutstandingPaymentResponse?>(null)
+    val outstandingPayments: StateFlow<OutstandingPaymentResponse?> = _outstandingPayments.asStateFlow()
+
+    fun fetchOutstandingPayments(page: Int = 1) {
+        launchBusy {
+            repo.request<OutstandingPaymentResponse> {
+                get(BRANCH_OUTSTANDING_PAYMENTS_URL, mapOf("page" to page, "limit" to 10))
+            }.onSuccess { _outstandingPayments.value = it }
+        }
+    }
+
+    // --- 5. Branch Collection Summary ---
+    private val _collectionSummary = MutableStateFlow<CollectionSummaryResponse?>(null)
+    val collectionSummary: StateFlow<CollectionSummaryResponse?> = _collectionSummary.asStateFlow()
+
+    fun fetchCollectionSummary(page: Int = 1) {
+        launchBusy {
+            repo.request<CollectionSummaryResponse> {
+                get(BRANCH_COLLECTION_SUMMARY_URL, mapOf("page" to page, "limit" to 10))
+            }.onSuccess { _collectionSummary.value = it }
+        }
+    }
+
+    // --- 6. Performance Comparison (Monthly/Yearly) ---
+    private val _performanceComparison = MutableStateFlow<PerformanceComparisonResponse?>(null)
+    val performanceComparison: StateFlow<PerformanceComparisonResponse?> = _performanceComparison.asStateFlow()
+
+    fun fetchPerformanceComparison(viewMode: String = "monthly", page: Int = 1) {
+        launchBusy {
+            repo.request<PerformanceComparisonResponse> {
+                get(PERFORMANCE_COMPARISON_URL, mapOf("viewMode" to viewMode, "page" to page, "limit" to 10))
+            }.onSuccess { _performanceComparison.value = it }
         }
     }
 

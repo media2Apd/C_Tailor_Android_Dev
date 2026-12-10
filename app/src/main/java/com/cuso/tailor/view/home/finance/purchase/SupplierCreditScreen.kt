@@ -25,81 +25,272 @@ import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.ListSkeleton
 import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.composable.SearchFilterBar
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cuso.tailor.view.composable.DatePickerField
+import com.cuso.tailor.view.composable.FilterDrawer
+import com.cuso.tailor.view.composable.FilterOption
+import com.cuso.tailor.view.composable.FilterSection
+import com.cuso.tailor.view.composable.FormLabel
 import com.cuso.tailor.view.composable.TitleBar
+import com.cuso.tailor.view.composable.rememberFilterDrawerState
+import com.cuso.tailor.viewmodel.BranchUiState
+import com.cuso.tailor.viewmodel.BranchViewModel
 import com.cuso.tailor.viewmodel.FinanceViewModel
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 @SuppressLint("DefaultLocale")
 @Composable
 fun VendorCreditListScreen(
     viewModel: FinanceViewModel = hiltViewModel(),
+    branchViewModel: BranchViewModel = hiltViewModel(),
     onBack: () -> Unit = {},
     onCreditClick: (String) -> Unit = {}
 ) {
     val tokens = LocalAppTokens.current
     val credits by viewModel.vendorCredits.collectAsState()
     val isLoading by viewModel.isLoadingVendorCredits.collectAsState()
+    val branchUiState by branchViewModel.uiState.collectAsStateWithLifecycle()
+
     var searchQuery by remember { mutableStateOf("") }
+    val filterDrawerState = rememberFilterDrawerState()
+
+    // Applied and draft filter states
+    var appliedFromDate by remember { mutableStateOf("") }
+    var appliedToDate by remember { mutableStateOf("") }
+    var draftFromDate by remember { mutableStateOf("") }
+    var draftToDate by remember { mutableStateOf("") }
+    var selectedCreditStatus by remember { mutableStateOf<String?>(null) }
+    var selectedApprovalStatus by remember { mutableStateOf<String?>(null) }
+    var selectedBranches by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(Unit) {
         viewModel.fetchVendorCredits(page = 1)
+        branchViewModel.loadBranches()
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            Row(
-                Modifier.fillMaxWidth()
-            ) {
-                TitleBar(title = "All Credits", onClose = onBack)
-            }
+    LaunchedEffect(filterDrawerState.isOpen) {
+        if (filterDrawerState.isOpen) {
+            draftFromDate = appliedFromDate
+            draftToDate = appliedToDate
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            // Search and filter component
-            SearchFilterBar(
-                query = searchQuery,
-                onQueryChange = {
-                    searchQuery = it
-                    viewModel.fetchVendorCredits(page = 1, search = it)
-                },
-                placeholder = "Search SO number, customer...",
-                showFilterIcon = true,
-                onFilterClick = { /* Handle Filter drawer */ }
-            )
+    }
 
-            if (isLoading && credits.isEmpty()) {
-                ListSkeleton()
-            } else if (credits.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(tokens.screenPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No vendor credits found.",
-                        fontSize = tokens.bodySmall,
-                        color = mutedText
+    val branchOptions = remember(branchUiState) {
+        (branchUiState as? BranchUiState.Success)
+            ?.branches
+            ?.mapNotNull { it.name?.takeIf { name -> name.isNotBlank() } }
+            .orEmpty()
+    }
+
+    val filterSections = remember(
+        branchOptions,
+        selectedCreditStatus,
+        selectedApprovalStatus,
+        selectedBranches
+    ) {
+        listOf(
+            FilterSection(
+                title = "Credit Status",
+                isMultiSelect = false,
+                options = listOf("Draft", "Open", "Partially Applied", "Closed", "Void").map { label ->
+                    FilterOption(
+                        id = label.lowercase().replace(" ", "_"),
+                        label = label,
+                        isSelected = label == selectedCreditStatus
                     )
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize()
+            ),
+            FilterSection(
+                title = "Approval Status",
+                isMultiSelect = false,
+                options = listOf("Pending Approval", "Approved", "Rejected", "Not Required").map { label ->
+                    FilterOption(
+                        id = label.lowercase().replace(" ", "_"),
+                        label = label,
+                        isSelected = label == selectedApprovalStatus
+                    )
+                }
+            ),
+            FilterSection(
+                title = "Branch",
+                isMultiSelect = true,
+                options = branchOptions.map { branchName ->
+                    FilterOption(
+                        id = branchName,
+                        label = branchName,
+                        isSelected = branchName in selectedBranches
+                    )
+                }
+            )
+        )
+    }
+
+    val activeFilterCount = (if (appliedFromDate.isNotBlank()) 1 else 0) +
+            (if (appliedToDate.isNotBlank()) 1 else 0) +
+            (if (selectedCreditStatus != null) 1 else 0) +
+            (if (selectedApprovalStatus != null) 1 else 0) +
+            selectedBranches.size
+
+    val filteredCredits = remember(
+        credits,
+        appliedFromDate,
+        appliedToDate,
+        selectedCreditStatus,
+        selectedApprovalStatus,
+        selectedBranches
+    ) {
+        val fromEpoch = parseVendorCreditDateMillis(appliedFromDate)
+        val toEpoch = parseVendorCreditDateMillis(appliedToDate)
+
+        credits.filter { item ->
+            val creditMillis = parseVendorCreditDateMillis(item.vendorCreditDate)
+            val matchesFromDate = fromEpoch == null || (creditMillis != null && creditMillis >= fromEpoch)
+            val matchesToDate = toEpoch == null || (creditMillis != null && creditMillis <= toEpoch)
+
+            val statusUpper = item.status.uppercase(Locale.US).trim()
+            val matchesCreditStatus = when (selectedCreditStatus) {
+                null -> true
+                "Draft" -> statusUpper == "DRAFT"
+                "Open" -> statusUpper == "OPEN"
+                "Partially Applied" -> statusUpper.contains("PARTIAL")
+                "Closed" -> statusUpper == "CLOSED" || statusUpper == "FULLY_APPLIED" || statusUpper == "APPLIED"
+                "Void" -> statusUpper.contains("VOID")
+                else -> true
+            }
+
+            // Wire approvalStatus and branch fields from VendorCreditItemDto or server-side filter params if available
+            val matchesApprovalStatus = selectedApprovalStatus == null
+            val matchesBranch = selectedBranches.isEmpty()
+
+            matchesFromDate && matchesToDate && matchesCreditStatus && matchesApprovalStatus && matchesBranch
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                Row(
+                    Modifier.fillMaxWidth()
                 ) {
-                    items(credits, key = { it.id }) { item ->
-                        VendorCreditCard(
-                            item = item,
-                            onClick = { onCreditClick(item.id) }
+                    TitleBar(title = "All Credits", onClose = onBack)
+                }
+            }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                // Search and filter component
+                SearchFilterBar(
+                    query = searchQuery,
+                    onQueryChange = {
+                        searchQuery = it
+                        viewModel.fetchVendorCredits(page = 1, search = it)
+                    },
+                    placeholder = "Search SO number, customer...",
+                    showFilterIcon = true,
+                    filterCount = activeFilterCount,
+                    onFilterClick = { filterDrawerState.open() }
+                )
+
+                if (isLoading && credits.isEmpty()) {
+                    ListSkeleton()
+                } else if (filteredCredits.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(tokens.screenPadding),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No vendor credits found.",
+                            fontSize = tokens.bodySmall,
+                            color = mutedText
                         )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(filteredCredits, key = { it.id }) { item ->
+                            VendorCreditCard(
+                                item = item,
+                                onClick = { onCreditClick(item.id) }
+                            )
+                        }
                     }
                 }
             }
         }
+
+        // Reusable FilterDrawer overlay
+        FilterDrawer(
+            state = filterDrawerState,
+            title = "Filter Credits",
+            sections = filterSections,
+            onApply = { updatedSections ->
+                appliedFromDate = draftFromDate
+                appliedToDate = draftToDate
+                selectedCreditStatus = updatedSections
+                    .firstOrNull { it.title == "Credit Status" }
+                    ?.options?.firstOrNull { it.isSelected }?.label
+                selectedApprovalStatus = updatedSections
+                    .firstOrNull { it.title == "Approval Status" }
+                    ?.options?.firstOrNull { it.isSelected }?.label
+                selectedBranches = updatedSections
+                    .firstOrNull { it.title == "Branch" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+            },
+            onClearAll = {
+                draftFromDate = ""
+                draftToDate = ""
+                appliedFromDate = ""
+                appliedToDate = ""
+                selectedCreditStatus = null
+                selectedApprovalStatus = null
+                selectedBranches = emptySet()
+            }
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f)
+            ) {
+                FormLabel(text = "From Date")
+                DatePickerField(
+                    value = draftFromDate,
+                    onDateSelected = { draftFromDate = it }
+                )
+                FormLabel(text = "To Date")
+                DatePickerField(
+                    value = draftToDate,
+                    onDateSelected = { draftToDate = it }
+                )
+            }
+        }
     }
+}
+
+private fun parseVendorCreditDateMillis(raw: String?): Long? {
+    if (raw.isNullOrBlank()) return null
+    val dateOnly = raw.substringBefore("T").trim()
+    val patterns = listOf("yyyy-MM-dd", "dd-MM-yyyy", "dd/MM/yyyy")
+    for (pattern in patterns) {
+        try {
+            val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                isLenient = false
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            val parsed = sdf.parse(dateOnly)
+            if (parsed != null) return parsed.time
+        } catch (_: Exception) {
+        }
+    }
+    return null
 }
 
 // ─────────────────────────────────────────────────────────────

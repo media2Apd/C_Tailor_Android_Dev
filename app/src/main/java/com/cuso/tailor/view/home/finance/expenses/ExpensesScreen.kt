@@ -61,8 +61,13 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.sectionBorder
 import com.cuso.tailor.ui.theme.title_border
 import com.cuso.tailor.ui.theme.whiteBg
+import com.cuso.tailor.utils.PagingUiState
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.AppErrorState
+import com.cuso.tailor.view.composable.FilterDrawer
+import com.cuso.tailor.view.composable.FilterOption
+import com.cuso.tailor.view.composable.FilterSection
+import com.cuso.tailor.view.composable.rememberFilterDrawerState
 import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.DataCardField
 import com.cuso.tailor.view.composable.DatePickerField
@@ -111,6 +116,11 @@ fun ExpensesScreen(
     var editingExpense by remember { mutableStateOf<ExpenseItem?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedExpenseForView by remember { mutableStateOf<ExpenseItem?>(null) }
+    val filterDrawerState = rememberFilterDrawerState()
+
+    // Selected filter values
+    var selectedPaymentModes by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedLedgerStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val expensesPagingState by financeViewModel.expensesPagingState.collectAsStateWithLifecycle()
     val expenseError by financeViewModel.expenseError.collectAsStateWithLifecycle()
@@ -153,42 +163,105 @@ fun ExpensesScreen(
         return
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Transparent)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TitleBar(title = "All Expense", onClose = onClose)
-        }
-
-        Column(Modifier.fillMaxWidth()) {
-
-            SearchFilterBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                placeholder = "Search Expenses...",
-                accentColor = BluePrimary,
-                borderColor = BorderGray,
-                textSecondaryColor = TextSecondary,
-                onFilterClick = { }
+    val filterSections = remember(selectedPaymentModes, selectedLedgerStatuses) {
+        listOf(
+            FilterSection(
+                title = "Payment Mode",
+                isMultiSelect = true,
+                options = listOf("Cash", "Bank", "Card", "UPI", "Cheque").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedPaymentModes
+                    )
+                }
+            ),
+            FilterSection(
+                title = "Ledger Status",
+                isMultiSelect = true,
+                options = listOf("Draft", "Posted", "Voided").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedLedgerStatuses
+                    )
+                }
             )
-        }
+        )
+    }
 
-        when {
-            expenseError != null && expensesPagingState.items.isEmpty() && !expensesPagingState.isInitialLoading -> {
-                AppErrorState(
-                    title = "Failed to load Expenses",
-                    message = "Something went wrong. Please check your connection and try again.",
-                    onRetry = { financeViewModel.fetchExpenses(search = searchQuery.trim().ifBlank { null }) }
+    val activeFilterCount = selectedPaymentModes.size + selectedLedgerStatuses.size
+
+    val filteredExpenses = remember(
+        expensesPagingState.items,
+        selectedPaymentModes,
+        selectedLedgerStatuses
+    ) {
+        expensesPagingState.items.filter { expense ->
+            val mode = expense.paymentMode.orEmpty()
+            val matchesMode = selectedPaymentModes.isEmpty() ||
+                    selectedPaymentModes.any { selected ->
+                        mode.equals(selected, ignoreCase = true) ||
+                                mode.contains(selected, ignoreCase = true)
+                    }
+
+            val status = expense.status.ifBlank { "Draft" }
+            val matchesStatus = selectedLedgerStatuses.isEmpty() ||
+                    selectedLedgerStatuses.any { selected ->
+                        status.equals(selected, ignoreCase = true) ||
+                                (selected == "Voided" && status.equals("Void", ignoreCase = true))
+                    }
+
+            matchesMode && matchesStatus
+        }
+    }
+
+    val displayPagingState = remember(expensesPagingState, filteredExpenses) {
+        PagingUiState(
+            items = filteredExpenses,
+            isInitialLoading = expensesPagingState.isInitialLoading,
+            isLoadingMore = expensesPagingState.isLoadingMore,
+            canLoadMore = expensesPagingState.canLoadMore
+        )
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Transparent)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TitleBar(title = "All Expense", onClose = onClose)
+            }
+
+            Column(Modifier.fillMaxWidth()) {
+                SearchFilterBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search Expenses...",
+                    filterCount = activeFilterCount,
+                    accentColor = BluePrimary,
+                    borderColor = BorderGray,
+                    textSecondaryColor = TextSecondary,
+                    onFilterClick = { filterDrawerState.open() }
                 )
             }
 
-            !expensesPagingState.isInitialLoading && expensesPagingState.items.isEmpty() -> {
+            when {
+                expenseError != null && displayPagingState.items.isEmpty() && !displayPagingState.isInitialLoading -> {
+                    AppErrorState(
+                        title = "Failed to load Expenses",
+                        message = "Something went wrong. Please check your connection and try again.",
+                        onRetry = { financeViewModel.fetchExpenses(search = searchQuery.trim().ifBlank { null }) }
+                    )
+                }
+
+                !displayPagingState.isInitialLoading && displayPagingState.items.isEmpty() -> {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -256,10 +329,10 @@ fun ExpensesScreen(
                         icon = Icons.Default.Add,
                         onClick = { showAddExpense = true }
                     ),
-                    fabVisible = !expensesPagingState.isInitialLoading
+                    fabVisible = !displayPagingState.isInitialLoading
                 ) {
                     PaginatedDataList(
-                        state = expensesPagingState,
+                        state = displayPagingState,
                         onLoadMore = { financeViewModel.loadMoreExpenses() },
                         modifier = Modifier
                             .fillMaxSize()
@@ -325,15 +398,37 @@ fun ExpensesScreen(
                     }
                 }
             }
+            }
+
+            // Reusable FilterDrawer overlay
+            FilterDrawer(
+                state = filterDrawerState,
+                title = "Filter Expenses",
+                sections = filterSections,
+                onApply = { updatedSections ->
+                    selectedPaymentModes = updatedSections
+                        .firstOrNull { it.title == "Payment Mode" }
+                        ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                        ?: emptySet()
+                    selectedLedgerStatuses = updatedSections
+                        .firstOrNull { it.title == "Ledger Status" }
+                        ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                        ?: emptySet()
+                },
+                onClearAll = {
+                    selectedPaymentModes = emptySet()
+                    selectedLedgerStatuses = emptySet()
+                }
+            )
         }
     }
 }
 
 @Composable
 fun ExpenseDetailScreen(
-    expense: ExpenseItem,
-    accountList: List<ChartOfAccountItem> = emptyList(),
-    onClose: () -> Unit
+expense: ExpenseItem,
+accountList: List<ChartOfAccountItem> = emptyList(),
+onClose: () -> Unit
 ) {
     val tokens = LocalAppTokens.current
     val status = expense.status.ifBlank { "Draft" }

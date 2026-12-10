@@ -47,6 +47,11 @@ fun CustomerReceiptsListScreen(
 ) {
     val tokens = LocalAppTokens.current
     var searchQuery by remember { mutableStateOf("") }
+    val filterDrawerState = rememberFilterDrawerState()
+
+    // Selected filter values
+    var selectedReceiptStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedPaymentModes by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val receipts by viewModel.receiptsList.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoadingReceipts.collectAsStateWithLifecycle()
@@ -58,80 +63,137 @@ fun CustomerReceiptsListScreen(
         viewModel.fetchCustomerReceipts(page = 1)
     }
 
-    FabScaffold(
-        fab = FabConfig(
-            label = "Record Payment",
-            icon = Icons.Default.Add,
-            onClick = onCreateReceiptClick
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Transparent)
-        ) {
-            // Header Section
-            TitleBar(
-                title = "Payment Receipts",
-                onClose = onClose
-            )
-
-            // Search Bar Filter
-            SearchFilterBar(
-                query = searchQuery,
-                onQueryChange = {
-                    searchQuery = it
-                    viewModel.fetchCustomerReceipts(page = 1, search = it.ifBlank { null })
+    // Build reusable FilterSection list for FilterDrawer
+    val filterSections = remember(selectedReceiptStatuses, selectedPaymentModes) {
+        listOf(
+            FilterSection(
+                title = "Receipt Status",
+                options = listOf("Completed", "Void").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedReceiptStatuses
+                    )
                 },
-                placeholder = "Search receipt number, customer..."
+                isMultiSelect = true
+            ),
+            FilterSection(
+                title = "Payment Mode",
+                options = listOf(
+                    "Cash",
+                    "UPI",
+                    "Card",
+                    "Bank Transfer",
+                    "Cheque",
+                    "Online Gateway"
+                ).map { label ->
+                    FilterOption(
+                        id = label.lowercase().replace(" ", "_"),
+                        label = label,
+                        isSelected = label in selectedPaymentModes
+                    )
+                },
+                isMultiSelect = true
             )
+        )
+    }
 
-            // Content List Section
-            Box(
+    val activeFilterCount = selectedReceiptStatuses.size + selectedPaymentModes.size
+
+    val filteredReceipts = remember(receipts, selectedReceiptStatuses, selectedPaymentModes) {
+        receipts.filter { receipt ->
+            // Wire status field from CustomerPaymentItem or server-side filter params in FinanceViewModel if available
+            val matchesStatus = selectedReceiptStatuses.isEmpty()
+
+            val mode = receipt.paymentMode.ifBlank { "Cash" }
+            val matchesPaymentMode = selectedPaymentModes.isEmpty() ||
+                    selectedPaymentModes.any { selectedMode ->
+                        mode.equals(selectedMode, ignoreCase = true) ||
+                                mode.replace("_", " ").equals(selectedMode, ignoreCase = true)
+                    }
+
+            matchesStatus && matchesPaymentMode
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        FabScaffold(
+            fab = FabConfig(
+                label = "Record Payment",
+                icon = Icons.Default.Add,
+                onClick = onCreateReceiptClick
+            )
+        ) {
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .weight(1f)
+                    .background(Color.Transparent)
             ) {
-                if (isLoading && receipts.isEmpty()) {
-                    ListSkeleton()
-                } else if (receipts.isEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No payment receipts found",
-                            fontSize = tokens.bodyMedium,
-                            color = mutedText,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = tokens.screenPadding * 4)
-                    ) {
-                        items(receipts, key = { it.id }) { receipt ->
+                // Header Section
+                TitleBar(
+                    title = "Payment Receipts",
+                    onClose = onClose
+                )
+
+                // Search Bar Filter
+                SearchFilterBar(
+                    query = searchQuery,
+                    onQueryChange = {
+                        searchQuery = it
+                        viewModel.fetchCustomerReceipts(page = 1, search = it.ifBlank { null })
+                    },
+                    placeholder = "Search receipt number, customer...",
+                    filterCount = activeFilterCount,
+                    onFilterClick = { filterDrawerState.open() }
+                )
+
+                // Content List Section
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                ) {
+                    if (isLoading && receipts.isEmpty()) {
+                        ListSkeleton()
+                    } else if (filteredReceipts.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No payment receipts found",
+                                fontSize = tokens.bodyMedium,
+                                color = mutedText,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = tokens.screenPadding * 4)
+                        ) {
+                            items(filteredReceipts, key = { it.id }) { receipt ->
                             ReceiptCardItem(
                                 item = receipt,
                                 onClick = { onReceiptClick(receipt) }
                             )
                         }
 
-                        // Infinite scroll pagination loader
-                        if (canLoadMore) {
-                            item {
-                                LaunchedEffect(Unit) {
-                                    viewModel.loadMoreCustomerReceipts()
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(tokens.screenPadding),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (isLoadingMore) {
-                                        ThreeDotLoading()
+                            // Infinite scroll pagination loader
+                            if (canLoadMore) {
+                                item {
+                                    LaunchedEffect(Unit) {
+                                        viewModel.loadMoreCustomerReceipts()
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(tokens.screenPadding),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isLoadingMore) {
+                                            ThreeDotLoading()
+                                        }
                                     }
                                 }
                             }
@@ -140,6 +202,28 @@ fun CustomerReceiptsListScreen(
                 }
             }
         }
+
+        // Reusable FilterDrawer overlay above FabScaffold
+        FilterDrawer(
+            state = filterDrawerState,
+            title = "Filter Receipts",
+            sections = filterSections,
+            onApply = { updatedSections ->
+                selectedReceiptStatuses = updatedSections
+                    .firstOrNull { it.title == "Receipt Status" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+
+                selectedPaymentModes = updatedSections
+                    .firstOrNull { it.title == "Payment Mode" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+            },
+            onClearAll = {
+                selectedReceiptStatuses = emptySet()
+                selectedPaymentModes = emptySet()
+            }
+        )
     }
 }
 

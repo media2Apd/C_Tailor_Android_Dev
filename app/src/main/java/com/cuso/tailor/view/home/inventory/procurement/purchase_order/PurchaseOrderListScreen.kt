@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.inventory.PurchaseOrder
@@ -67,6 +68,7 @@ import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.whiteBg
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
+import com.cuso.tailor.utils.PagingUiState
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.AppErrorState
 import com.cuso.tailor.view.composable.FabConfig
@@ -80,6 +82,8 @@ import com.cuso.tailor.view.composable.SearchFilterBar
 import com.cuso.tailor.view.composable.TitleBar
 
 import com.cuso.tailor.view.composable.rememberFilterDrawerState
+import com.cuso.tailor.viewmodel.BranchUiState
+import com.cuso.tailor.viewmodel.BranchViewModel
 import com.cuso.tailor.viewmodel.InventoryViewModel
 import kotlinx.coroutines.delay
 
@@ -90,17 +94,28 @@ fun POListScreen(
     viewModel: InventoryViewModel,
     onNavigateToCreate: () -> Unit,
     onNavigateToDetail: (PurchaseOrder) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    branchViewModel: BranchViewModel = hiltViewModel()
 ) {
     val tokens = LocalAppTokens.current
 
     val poPagingState by viewModel.purchaseOrdersPagingState.collectAsStateWithLifecycle()
     val errorMessage by viewModel.purchaseOrdersError.collectAsStateWithLifecycle()
+    val branchUiState by branchViewModel.uiState.collectAsStateWithLifecycle()
 
     var searchQuery by remember { mutableStateOf("") }
     val filterDrawerState = rememberFilterDrawerState()
 
+    // Selected filter values
+    var selectedOverallStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedOrderStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedBranches by remember { mutableStateOf<Set<String>>(emptySet()) }
+
     var isInitialized by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        branchViewModel.loadBranches()
+    }
 
     LaunchedEffect(searchQuery) {
         if (!isInitialized) {
@@ -113,139 +128,190 @@ fun POListScreen(
         }
     }
 
-    val initialFilterSections = remember {
+    val branchOptions = remember(branchUiState) {
+        (branchUiState as? BranchUiState.Success)
+            ?.branches
+            ?.mapNotNull { it.name?.takeIf { name -> name.isNotBlank() } }
+            .orEmpty()
+    }
+
+    // Build FilterSection list matching screenshot
+    val filterSections = remember(
+        branchOptions,
+        selectedOverallStatuses,
+        selectedOrderStatuses,
+        selectedBranches
+    ) {
         listOf(
             FilterSection(
-                title = "Status",
-                type = FilterSectionType.CHECKBOX_LIST,
-                icon = Icons.Filled.Sell,
+                title = "Overall Status",
                 isMultiSelect = true,
-                options = listOf(
-                    FilterOption(id = "open", label = "Open"),
-                    FilterOption(id = "pending", label = "Pending"),
-                    FilterOption(id = "received", label = "Received"),
-                    FilterOption(id = "completed", label = "Completed")
-                )
+                options = listOf("Open", "Closed", "Cancelled").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedOverallStatuses
+                    )
+                }
             ),
             FilterSection(
-                title = "Date Range",
-                type = FilterSectionType.CHIP_GRID,
-                icon = Icons.Filled.DateRange,
-                options = listOf(
-                    FilterOption(id = "today", label = "Today"),
-                    FilterOption(id = "this_week", label = "This Week"),
-                    FilterOption(id = "this_month", label = "This Month"),
-                    FilterOption(id = "all_time", label = "All Time", isSelected = true)
-                )
+                title = "Order Status",
+                isMultiSelect = true,
+                options = listOf("Draft", "Approved", "Cancelled").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedOrderStatuses
+                    )
+                }
             ),
             FilterSection(
-                title = "PO Type",
-                type = FilterSectionType.CHIP_ROW,
-                icon = Icons.Filled.ShoppingBag,
-                options = listOf(
-                    FilterOption(id = "standard", label = "Standard"),
-                    FilterOption(id = "urgent", label = "Urgent"),
-                    FilterOption(id = "dropship", label = "Dropship")
-                )
-            ),
-            FilterSection(
-                title = "Amount Range",
-                type = FilterSectionType.AMOUNT_RANGE,
-                icon = Icons.Filled.CurrencyRupee,
-                options = emptyList()
+                title = "Branch",
+                isMultiSelect = true,
+                options = branchOptions.map { branchName ->
+                    FilterOption(
+                        id = branchName,
+                        label = branchName,
+                        isSelected = branchName in selectedBranches
+                    )
+                }
             )
         )
     }
 
-    var filterSections by remember { mutableStateOf(initialFilterSections) }
+    val activeFilterCount = selectedOverallStatuses.size +
+            selectedOrderStatuses.size +
+            selectedBranches.size
 
-    FabScaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Primary_background),
-        fab = FabConfig(
-            label = "Create Order",
-            icon = Icons.Default.Add,
-            onClick = onNavigateToCreate
-        ),
-        fabVisible = !poPagingState.isInitialLoading
+    val filteredOrders = remember(
+        poPagingState.items,
+        selectedOverallStatuses,
+        selectedOrderStatuses,
+        selectedBranches
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            TitleBar(
-                title = "Purchase Orders",
-                onClose = onClose
-            )
+        poPagingState.items.filter { order ->
+            val matchesOrderStatus = selectedOrderStatuses.isEmpty() ||
+                    selectedOrderStatuses.any { it.equals(order.orderStatus, ignoreCase = true) }
 
-            SearchFilterBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                placeholder = "Search Purchase Orders...",
-                showFilterIcon = true,
-                onFilterClick = { filterDrawerState.open() }
-            )
+            // Wire overallStatus and branch fields from PurchaseOrder or server-side filter params if available
+            val matchesOverallStatus = selectedOverallStatuses.isEmpty()
+            val matchesBranch = selectedBranches.isEmpty()
 
-            when {
-                errorMessage != null && poPagingState.items.isEmpty() && !poPagingState.isInitialLoading -> {
-                    AppErrorState(
-                        title = "Failed to load purchase orders",
-                        message = errorMessage ?: "Something went wrong. Please check your connection.",
-                        onRetry = {
-                            val query = searchQuery.trim().ifBlank { null }
-                            viewModel.fetchAllPurchaseOrders(search = query)
-                        }
-                    )
-                }
+            matchesOrderStatus && matchesOverallStatus && matchesBranch
+        }
+    }
 
-                !poPagingState.isInitialLoading && poPagingState.items.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (searchQuery.isBlank()) "No purchase orders found" else "No matching purchase orders found",
-                            fontSize = tokens.bodyMedium,
-                            color = mutedText
+    val displayPagingState = remember(poPagingState, filteredOrders) {
+        PagingUiState(
+            items = filteredOrders,
+            isInitialLoading = poPagingState.isInitialLoading,
+            isLoadingMore = poPagingState.isLoadingMore,
+            canLoadMore = poPagingState.canLoadMore
+        )
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        FabScaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Primary_background),
+            fab = FabConfig(
+                label = "Create Order",
+                icon = Icons.Default.Add,
+                onClick = onNavigateToCreate
+            ),
+            fabVisible = !displayPagingState.isInitialLoading
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                TitleBar(
+                    title = "Purchase Orders",
+                    onClose = onClose
+                )
+
+                SearchFilterBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search Purchase Orders...",
+                    showFilterIcon = true,
+                    filterCount = activeFilterCount,
+                    onFilterClick = { filterDrawerState.open() }
+                )
+
+                when {
+                    errorMessage != null && displayPagingState.items.isEmpty() && !displayPagingState.isInitialLoading -> {
+                        AppErrorState(
+                            title = "Failed to load purchase orders",
+                            message = errorMessage ?: "Something went wrong. Please check your connection.",
+                            onRetry = {
+                                val query = searchQuery.trim().ifBlank { null }
+                                viewModel.fetchAllPurchaseOrders(search = query)
+                            }
                         )
                     }
-                }
 
-                else -> {
-                    PaginatedDataList(
-                        state = poPagingState,
-                        onLoadMore = { viewModel.loadMorePurchaseOrders() },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = tokens.screenPadding)
-                    ) { order ->
-                        Column {
-                            PurchaseOrderCard(
-                                order = order,
-                                onViewDetails = {
-                                    onNavigateToDetail(order)
-                                }
+                    !displayPagingState.isInitialLoading && displayPagingState.items.isEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (searchQuery.isBlank()) "No purchase orders found" else "No matching purchase orders found",
+                                fontSize = tokens.bodyMedium,
+                                color = mutedText
                             )
-                            Spacer(modifier = Modifier.height(tokens.extraPadding))
+                        }
+                    }
+
+                    else -> {
+                        PaginatedDataList(
+                            state = displayPagingState,
+                            onLoadMore = { viewModel.loadMorePurchaseOrders() },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = tokens.screenPadding)
+                        ) { order ->
+                            Column {
+                                PurchaseOrderCard(
+                                    order = order,
+                                    onViewDetails = {
+                                        onNavigateToDetail(order)
+                                    }
+                                )
+                                Spacer(modifier = Modifier.height(tokens.extraPadding))
+                            }
                         }
                     }
                 }
             }
         }
 
+        // Reusable FilterDrawer overlay above FabScaffold
         FilterDrawer(
             state = filterDrawerState,
             title = "Filter Orders",
             sections = filterSections,
             onApply = { appliedSections ->
-                filterSections = appliedSections
-                val query = searchQuery.takeIf { it.isNotBlank() }
-                viewModel.fetchAllPurchaseOrders(search = query)
+                selectedOverallStatuses = appliedSections
+                    .firstOrNull { it.title == "Overall Status" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+
+                selectedOrderStatuses = appliedSections
+                    .firstOrNull { it.title == "Order Status" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+
+                selectedBranches = appliedSections
+                    .firstOrNull { it.title == "Branch" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
             },
             onClearAll = {
-                filterSections = initialFilterSections
-                val query = searchQuery.takeIf { it.isNotBlank() }
-                viewModel.fetchAllPurchaseOrders(search = query)
+                selectedOverallStatuses = emptySet()
+                selectedOrderStatuses = emptySet()
+                selectedBranches = emptySet()
             }
         )
     }

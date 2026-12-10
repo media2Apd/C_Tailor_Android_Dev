@@ -51,8 +51,15 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 import androidx.core.graphics.toColorInt
+import com.cuso.tailor.utils.PagingUiState
 import com.cuso.tailor.utils.formatCurrency
+import com.cuso.tailor.view.composable.DatePickerField
+import com.cuso.tailor.view.composable.FilterDrawer
+import com.cuso.tailor.view.composable.FilterOption
+import com.cuso.tailor.view.composable.FilterSection
+import com.cuso.tailor.view.composable.FormLabel
 import com.cuso.tailor.view.composable.PaginatedDataList
+import com.cuso.tailor.view.composable.rememberFilterDrawerState
 
 
 // =============================================================================
@@ -68,6 +75,15 @@ fun AllInventoryPaymentScreen(
 ) {
     val tokens = LocalAppTokens.current
     var searchQuery by remember { mutableStateOf("") }
+    val filterDrawerState = rememberFilterDrawerState()
+
+    // Applied and draft filter states
+    var appliedFromDate by remember { mutableStateOf("") }
+    var appliedToDate by remember { mutableStateOf("") }
+    var draftFromDate by remember { mutableStateOf("") }
+    var draftToDate by remember { mutableStateOf("") }
+    var selectedPaymentModes by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val paymentsPagingState by viewModel.paymentsMadePagingState.collectAsStateWithLifecycle()
     val error by viewModel.paymentsMadeError.collectAsStateWithLifecycle()
@@ -76,67 +92,150 @@ fun AllInventoryPaymentScreen(
         viewModel.fetchAllPaymentsMade(page = 1)
     }
 
-    Scaffold(
-        topBar = {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = whiteBg
-            ) {
-                TitleBar(
-                    title = "All Payment",
-                    onClose = onClose
-                )
-            }
-        },
-        containerColor = Primary_background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            SearchFilterBar(
-                query = searchQuery,
-                onQueryChange = {
-                    searchQuery = it
-                    viewModel.onPaymentsMadeSearchQueryChanged(it)
+    LaunchedEffect(filterDrawerState.isOpen) {
+        if (filterDrawerState.isOpen) {
+            draftFromDate = appliedFromDate
+            draftToDate = appliedToDate
+        }
+    }
+
+    // Build FilterSection list for FilterDrawer
+    val filterSections = remember(selectedPaymentModes, selectedStatuses) {
+        listOf(
+            FilterSection(
+                title = "Payment Mode",
+                options = listOf("Bank Transfer", "UPI", "Cash", "Cheque").map { label ->
+                    FilterOption(
+                        id = label.lowercase().replace(" ", "_"),
+                        label = label,
+                        isSelected = label in selectedPaymentModes
+                    )
                 },
-                placeholder = "Search Customers...",
-                onFilterClick = onFilterClick
+                isMultiSelect = true
+            ),
+            FilterSection(
+                title = "Status",
+                options = listOf("Completed", "Void").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedStatuses
+                    )
+                },
+                isMultiSelect = true
             )
+        )
+    }
 
-            HorizontalDivider(color = dividerColor, thickness = 1.dp)
+    val activeFilterCount = (if (appliedFromDate.isNotBlank()) 1 else 0) +
+            (if (appliedToDate.isNotBlank()) 1 else 0) +
+            selectedPaymentModes.size +
+            selectedStatuses.size
 
-            Box(modifier = Modifier.fillMaxSize()) {
-                when {
-                    error != null && paymentsPagingState.items.isEmpty() && !paymentsPagingState.isInitialLoading -> {
-                        AppErrorState(
-                            title = "Failed to load payments",
-                            message = error ?: "-",
-                            onRetry = { viewModel.fetchAllPaymentsMade(page = 1) }
-                        )
+    val filteredPayments = remember(
+        paymentsPagingState.items,
+        appliedFromDate,
+        appliedToDate,
+        selectedPaymentModes,
+        selectedStatuses
+    ) {
+        val fromEpoch = parseFilterDateMillis(appliedFromDate)
+        val toEpoch = parseFilterDateMillis(appliedToDate)
+
+        paymentsPagingState.items.filter { payment ->
+            val paymentMillis = parseFilterDateMillis(payment.paymentDate)
+            val matchesFromDate = fromEpoch == null || (paymentMillis != null && paymentMillis >= fromEpoch)
+            val matchesToDate = toEpoch == null || (paymentMillis != null && paymentMillis <= toEpoch)
+
+            val mode = payment.paymentMode.orEmpty()
+            val matchesMode = selectedPaymentModes.isEmpty() ||
+                    selectedPaymentModes.any { selected ->
+                        mode.equals(selected, ignoreCase = true) ||
+                                mode.replace("_", " ").equals(selected, ignoreCase = true)
                     }
 
-                    !paymentsPagingState.isInitialLoading && paymentsPagingState.items.isEmpty() -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "No payments found",
-                                fontSize = tokens.bodyMedium,
-                                color = close_color
+            val matchesStatus = selectedStatuses.isEmpty() ||
+                    selectedStatuses.any { it.equals(payment.status, ignoreCase = true) }
+
+            matchesFromDate && matchesToDate && matchesMode && matchesStatus
+        }
+    }
+
+    val displayPagingState = remember(paymentsPagingState, filteredPayments) {
+        PagingUiState(
+            items = filteredPayments,
+            isInitialLoading = paymentsPagingState.isInitialLoading,
+            isLoadingMore = paymentsPagingState.isLoadingMore,
+            canLoadMore = paymentsPagingState.canLoadMore
+        )
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = whiteBg
+                ) {
+                    TitleBar(
+                        title = "All Payment",
+                        onClose = onClose
+                    )
+                }
+            },
+            containerColor = Primary_background,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { paddingValues ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
+                SearchFilterBar(
+                    query = searchQuery,
+                    onQueryChange = {
+                        searchQuery = it
+                        viewModel.onPaymentsMadeSearchQueryChanged(it)
+                    },
+                    placeholder = "Search Customers...",
+                    filterCount = activeFilterCount,
+                    onFilterClick = {
+                        filterDrawerState.open()
+                        onFilterClick()
+                    }
+                )
+
+                HorizontalDivider(color = dividerColor, thickness = 1.dp)
+
+                Box(modifier = Modifier.fillMaxSize()) {
+                    when {
+                        error != null && displayPagingState.items.isEmpty() && !displayPagingState.isInitialLoading -> {
+                            AppErrorState(
+                                title = "Failed to load payments",
+                                message = error ?: "-",
+                                onRetry = { viewModel.fetchAllPaymentsMade(page = 1) }
                             )
                         }
-                    }
 
-                    else -> {
-                        PaginatedDataList(
-                            state = paymentsPagingState,
-                            onLoadMore = { viewModel.loadMorePaymentsMade() },
-                            modifier = Modifier.fillMaxSize()
-                        ) { payment ->
+                        !displayPagingState.isInitialLoading && displayPagingState.items.isEmpty() -> {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "No payments found",
+                                    fontSize = tokens.bodyMedium,
+                                    color = close_color
+                                )
+                            }
+                        }
+
+                        else -> {
+                            PaginatedDataList(
+                                state = displayPagingState,
+                                onLoadMore = { viewModel.loadMorePaymentsMade() },
+                                modifier = Modifier.fillMaxSize()
+                            ) { payment ->
                             val isVoid = payment.status.trim().equals("Void", ignoreCase = true)
                             val (statusBg, statusTextColor) = resolvePaymentStatusColors(payment.status)
                             val refCode = payment.referenceNumber?.takeIf { it.isNotBlank() } ?: payment.paymentNumber
@@ -271,13 +370,75 @@ fun AllInventoryPaymentScreen(
                                     }
                                 }
                             )
+                            }
                         }
                     }
                 }
             }
         }
+
+        // Reusable FilterDrawer overlay
+            FilterDrawer(
+                state = filterDrawerState,
+                title = "Filter Payments",
+                sections = filterSections,
+                onApply = { updatedSections ->
+                    appliedFromDate = draftFromDate
+                    appliedToDate = draftToDate
+                    selectedPaymentModes = updatedSections
+                        .firstOrNull { it.title == "Payment Mode" }
+                        ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                        ?: emptySet()
+                    selectedStatuses = updatedSections
+                        .firstOrNull { it.title == "Status" }
+                        ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                        ?: emptySet()
+                },
+                onClearAll = {
+                    draftFromDate = ""
+                    draftToDate = ""
+                    appliedFromDate = ""
+                    appliedToDate = ""
+                    selectedPaymentModes = emptySet()
+                    selectedStatuses = emptySet()
+                }
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f)
+                ) {
+                    FormLabel(text = "From Date")
+                    DatePickerField(
+                        value = draftFromDate,
+                        onDateSelected = { draftFromDate = it }
+                    )
+                    FormLabel(text = "To Date")
+                    DatePickerField(
+                        value = draftToDate,
+                        onDateSelected = { draftToDate = it }
+                    )
+                }
+            }
+        }
     }
-}
+
+    private fun parseFilterDateMillis(raw: String?): Long? {
+        if (raw.isNullOrBlank()) return null
+        val dateOnly = raw.substringBefore("T").trim()
+        val patterns = listOf("yyyy-MM-dd", "dd-MM-yyyy", "dd/MM/yyyy")
+        for (pattern in patterns) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    isLenient = false
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val parsed = sdf.parse(dateOnly)
+                if (parsed != null) return parsed.time
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
 // =============================================================================
 // PAYMENT OVERVIEW DETAIL SCREEN
 // =============================================================================

@@ -51,6 +51,10 @@ import com.cuso.tailor.view.composable.DeleteModel
 import com.cuso.tailor.view.composable.FabConfig
 import com.cuso.tailor.view.composable.FabScaffold
 import com.cuso.tailor.view.composable.FieldValidator
+import com.cuso.tailor.view.composable.FilterDrawer
+import com.cuso.tailor.view.composable.FilterOption
+import com.cuso.tailor.view.composable.FilterSection
+import com.cuso.tailor.view.composable.rememberFilterDrawerState
 import com.cuso.tailor.view.composable.FormDropdown
 import com.cuso.tailor.view.composable.FormLabel
 import com.cuso.tailor.view.composable.FormTextField
@@ -94,6 +98,11 @@ fun ChartOfAccountScreen(
     var searchQuery by remember { mutableStateOf("") }
     var debouncedSearchQuery by remember { mutableStateOf("") }
     var showAddAccount by remember { mutableStateOf(false) }
+    val filterDrawerState = rememberFilterDrawerState()
+
+    // Selected filter values
+    var selectedAccountTypes by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     var screenMode by remember { mutableStateOf(AccountScreenMode.CREATE) }
     var selectedAccount by remember { mutableStateOf<ChartOfAccountItem?>(null) }
@@ -130,14 +139,59 @@ fun ChartOfAccountScreen(
         accounts.groupBy { it.parentAccount?._id }
     }
     fun hasChildren(id: String): Boolean = !childrenOf[id].isNullOrEmpty()
-
     val isSearching = debouncedSearchQuery.isNotBlank()
+    val hasActiveFilters = selectedAccountTypes.isNotEmpty() || selectedStatuses.isNotEmpty()
 
-    val visibleAccounts = remember(accounts, childrenOf, expandedIds, debouncedSearchQuery) {
-        if (isSearching) {
-            accounts.filter {
-                it.accountName.contains(debouncedSearchQuery, ignoreCase = true) ||
-                        it.accountCode.contains(debouncedSearchQuery, ignoreCase = true)
+    val filterSections = remember(selectedAccountTypes, selectedStatuses) {
+        listOf(
+            FilterSection(
+                title = "Account Type",
+                isMultiSelect = true,
+                options = listOf("Asset", "Liability", "Equity", "Income", "Expense").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedAccountTypes
+                    )
+                }
+            ),
+            FilterSection(
+                title = "Status",
+                isMultiSelect = true,
+                options = listOf("Active", "Draft", "Suspended", "Inactive").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedStatuses
+                    )
+                }
+            )
+        )
+    }
+
+    val activeFilterCount = selectedAccountTypes.size + selectedStatuses.size
+
+    val visibleAccounts = remember(
+        accounts,
+        childrenOf,
+        expandedIds,
+        debouncedSearchQuery,
+        selectedAccountTypes,
+        selectedStatuses
+    ) {
+        if (isSearching || hasActiveFilters) {
+            accounts.filter { account ->
+                val matchesSearch = !isSearching ||
+                        account.accountName.contains(debouncedSearchQuery, ignoreCase = true) ||
+                        account.accountCode.contains(debouncedSearchQuery, ignoreCase = true)
+
+                val matchesType = selectedAccountTypes.isEmpty() ||
+                        selectedAccountTypes.any { it.equals(account.accountType, ignoreCase = true) }
+
+                val matchesStatus = selectedStatuses.isEmpty() ||
+                        selectedStatuses.any { it.equals(account.status, ignoreCase = true) }
+
+                matchesSearch && matchesType && matchesStatus
             }
         } else {
             buildVisibleTree(childrenOf[null].orEmpty(), childrenOf, expandedIds)
@@ -224,10 +278,11 @@ fun ChartOfAccountScreen(
                         currentPage = 1 // Reset pagination whenever search query changes
                     },
                     placeholder = "Search account...",
+                    filterCount = activeFilterCount,
                     accentColor = BluePrimary,
                     borderColor = BorderGray,
                     textSecondaryColor = TextSecondary,
-                    onFilterClick = { }
+                    onFilterClick = { filterDrawerState.open() }
                 )
             }
 
@@ -353,6 +408,29 @@ fun ChartOfAccountScreen(
                 }
             }
         }
+
+        // Reusable FilterDrawer overlay above FabScaffold
+        FilterDrawer(
+            state = filterDrawerState,
+            title = "Filter Chart of Accounts",
+            sections = filterSections,
+            onApply = { updatedSections ->
+                selectedAccountTypes = updatedSections
+                    .firstOrNull { it.title == "Account Type" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+                selectedStatuses = updatedSections
+                    .firstOrNull { it.title == "Status" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+                currentPage = 1
+            },
+            onClearAll = {
+                selectedAccountTypes = emptySet()
+                selectedStatuses = emptySet()
+                currentPage = 1
+            }
+        )
     }
 
     accountPendingDelete?.let { account ->

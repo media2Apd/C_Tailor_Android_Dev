@@ -74,24 +74,70 @@ fun FinanceInvoiceScreen(
 ) {
     val tokens = LocalAppTokens.current
     val viewModel: FinanceViewModel = hiltViewModel()
+    val branchViewModel: BranchViewModel = hiltViewModel()
 
     val invoices by viewModel.invoiceList.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoadingInvoices.collectAsStateWithLifecycle()
     val isLoadingMore by viewModel.isLoadingMoreInvoices.collectAsStateWithLifecycle()
     val canLoadMore by viewModel.canLoadMoreInvoices.collectAsStateWithLifecycle()
     val error by viewModel.invoiceError.collectAsStateWithLifecycle()
+    val branchUiState by branchViewModel.uiState.collectAsStateWithLifecycle()
 
     // Delete state observation
     val deleteInvoiceState by viewModel.deleteInvoiceState.collectAsStateWithLifecycle()
     var invoiceToDelete by remember { mutableStateOf<InvoiceItem?>(null) }
 
     var searchQuery by remember { mutableStateOf("") }
+    val filterDrawerState = rememberFilterDrawerState()
+
+    // Selected filter values
+    var selectedStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedBranches by remember { mutableStateOf<Set<String>>(emptySet()) }
+
     val listState = rememberLazyListState()
 
-    // Fetch initial list
+    // Fetch initial invoices and branches
     LaunchedEffect(Unit) {
         viewModel.fetchInvoices()
+        branchViewModel.loadBranches()
     }
+
+    val branchOptions = remember(branchUiState) {
+        (branchUiState as? BranchUiState.Success)
+            ?.branches
+            ?.mapNotNull { it.name?.takeIf { name -> name.isNotBlank() } }
+            .orEmpty()
+    }
+
+    // Build reusable FilterSection list for FilterDrawer
+    val filterSections = remember(branchOptions, selectedStatuses, selectedBranches) {
+        listOf(
+            FilterSection(
+                title = "Invoice Status",
+                options = listOf("Draft", "Sent / Active", "Partially Paid", "Paid", "Void").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedStatuses
+                    )
+                },
+                isMultiSelect = true
+            ),
+            FilterSection(
+                title = "Branch",
+                options = branchOptions.map { branchName ->
+                    FilterOption(
+                        id = branchName,
+                        label = branchName,
+                        isSelected = branchName in selectedBranches
+                    )
+                },
+                isMultiSelect = true
+            )
+        )
+    }
+
+    val activeFilterCount = selectedStatuses.size + selectedBranches.size
 
     // Handle delete API response feedback
     LaunchedEffect(deleteInvoiceState) {
@@ -125,45 +171,69 @@ fun FinanceInvoiceScreen(
             }
     }
 
-    val filteredInvoices = invoices.filter { inv ->
-        searchQuery.isBlank() ||
-                inv.invoiceNumber.contains(searchQuery, ignoreCase = true) ||
-                inv.displayCustomerName.contains(searchQuery, ignoreCase = true)
-    }
+    val filteredInvoices = remember(invoices, searchQuery, selectedStatuses, selectedBranches) {
+        invoices.filter { inv ->
+            val matchesSearch = searchQuery.isBlank() ||
+                    inv.invoiceNumber.contains(searchQuery, ignoreCase = true) ||
+                    inv.displayCustomerName.contains(searchQuery, ignoreCase = true)
 
-    // Draggable FAB for creating invoice
-    FabScaffold(
-        modifier = Modifier.fillMaxSize(),
-        fab = FabConfig(
-            label = "Create Invoice",
-            icon = Icons.Default.Add,
-            onClick = onCreateInvoice
-        ),
-        fabVisible = !isLoading
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Transparent)
-        ) {
-            // ── Top Bar ──
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-            ) {
-                TitleBar(title = "All Invoices", onClose = onClose)
+            val matchesStatus = selectedStatuses.isEmpty() || selectedStatuses.any { statusLabel ->
+                when (statusLabel) {
+                    "Draft" -> inv.status.equals("draft", ignoreCase = true)
+                    "Sent / Active" -> inv.status.equals("sent", ignoreCase = true) ||
+                            inv.status.equals("active", ignoreCase = true)
+                    "Partially Paid" -> inv.status.equals("partially_paid", ignoreCase = true) ||
+                            inv.status.equals("partial", ignoreCase = true) ||
+                            (inv.paidAmount > 0.0 && inv.balanceAmount > 0.0)
+                    "Paid" -> inv.status.equals("paid", ignoreCase = true)
+                    "Void" -> inv.status.equals("void", ignoreCase = true) ||
+                            inv.status.equals("voided", ignoreCase = true)
+                    else -> false
+                }
             }
 
-            // ── Search & Filter Bar ──
-            SearchFilterBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                placeholder = "Search Invoices...",
-                accentColor = BluePrimary,
-                borderColor = BorderGray,
-                textSecondaryColor = TextSecondary,
-                onFilterClick = { }
-            )
+            // Wire branch field from InvoiceItem or server-side filter params in FinanceViewModel if available
+            val matchesBranch = selectedBranches.isEmpty()
+
+            matchesSearch && matchesStatus && matchesBranch
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Draggable FAB for creating invoice
+        FabScaffold(
+            modifier = Modifier.fillMaxSize(),
+            fab = FabConfig(
+                label = "Create Invoice",
+                icon = Icons.Default.Add,
+                onClick = onCreateInvoice
+            ),
+            fabVisible = !isLoading
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Transparent)
+            ) {
+                // ── Top Bar ──
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                ) {
+                    TitleBar(title = "All Invoices", onClose = onClose)
+                }
+
+                // ── Search & Filter Bar ──
+                SearchFilterBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search Invoices...",
+                    filterCount = activeFilterCount,
+                    accentColor = BluePrimary,
+                    borderColor = BorderGray,
+                    textSecondaryColor = TextSecondary,
+                    onFilterClick = { filterDrawerState.open() }
+                )
 
             // ── Screen Body Content ──
             Box(modifier = Modifier.fillMaxSize()) {
@@ -238,15 +308,38 @@ fun FinanceInvoiceScreen(
         }
     }
 
-    // ── Delete Confirmation Dialog ──
-    if (invoiceToDelete != null) {
-        val invoice = invoiceToDelete!!
-        DeleteModel(
-            title = "Delete Invoice",
-            message = "Are you sure you want to delete invoice ${invoice.invoiceNumber}? This action cannot be reversed.",
-            onDismiss = { invoiceToDelete = null },
-            onDelete = {
-                viewModel.deleteInvoice(invoice.id)
+        // ── Delete Confirmation Dialog ──
+        if (invoiceToDelete != null) {
+            val invoice = invoiceToDelete!!
+            DeleteModel(
+                title = "Delete Invoice",
+                message = "Are you sure you want to delete invoice ${invoice.invoiceNumber}? This action cannot be reversed.",
+                onDismiss = { invoiceToDelete = null },
+                onDelete = {
+                    viewModel.deleteInvoice(invoice.id)
+                }
+            )
+        }
+
+        // Reusable FilterDrawer overlay above FabScaffold
+        FilterDrawer(
+            state = filterDrawerState,
+            title = "Filter Invoices",
+            sections = filterSections,
+            onApply = { updatedSections ->
+                selectedStatuses = updatedSections
+                    .firstOrNull { it.title == "Invoice Status" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+
+                selectedBranches = updatedSections
+                    .firstOrNull { it.title == "Branch" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+            },
+            onClearAll = {
+                selectedStatuses = emptySet()
+                selectedBranches = emptySet()
             }
         )
     }

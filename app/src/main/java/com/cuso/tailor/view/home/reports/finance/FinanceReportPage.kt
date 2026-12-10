@@ -20,10 +20,10 @@ fun FinanceReportsScreen(
     onBreadCrumbClick: () -> Unit = {},
     onReportClick: (ReportItem) -> Unit = {}
 ) {
-    // Categories and reports configured exactly matching the web dashboard
+    // Categories and reports configured exactly matching the web dashboard and screenshots
     val categories = remember {
         listOf(
-            // Category 1: GST Reports (8 Reports)
+            // Category 1: GST Reports (7 Reports from Screenshots)
             ReportCategory(
                 id = "gst_reports",
                 title = "GST Reports",
@@ -66,20 +66,58 @@ fun FinanceReportsScreen(
                     ),
                     ReportItem(
                         id = "reports_fin_gst_sales",
-                        title = "GST-wise Sales Report",
-                        description = "Sales transactions grouped by GST tax rates, taxable values, and applicable GST components.",
-                        isFavorite = false
-                    ),
-                    ReportItem(
-                        id = "reports_fin_gst_purchase",
-                        title = "GST-wise Purchase Report",
-                        description = "Purchase transactions grouped by GST tax rates, taxable values, and input tax components.",
+                        title = "GST-wise Register",
+                        description = "Sales & Purchase transactions grouped by GST tax rates, taxable values, and applicable GST components.",
                         isFavorite = false
                     )
                 )
             ),
 
-            // Category 2: Financial Overview & P&L (2 Reports)
+            // Category 2: Branch-wise Financial Reports (6 Reports from Screenshots)
+            ReportCategory(
+                id = "branch_wise_financial_reports",
+                title = "Branch-wise Financial Reports",
+                reports = listOf(
+                    ReportItem(
+                        id = "reports_fin_branch_sales",
+                        title = "Branch-wise Sales & Revenue Report",
+                        description = "Branch-level sales performance, revenue generated, and sales contribution across branches.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_branch_expenses",
+                        title = "Branch-wise Expenses Report",
+                        description = "Detailed breakdown of operating expenses, administrative costs, and other expenditures across branches.",
+                        isFavorite = false
+                    ),
+                    ReportItem(
+                        id = "reports_fin_branch_pnl",
+                        title = "Branch-wise Profit & Loss Report",
+                        description = "Branch-level income, expenses, gross profit, net profit, and overall financial performance.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_branch_outstanding",
+                        title = "Branch-wise Outstanding Payments Report",
+                        description = "Details of pending customer receivables, supplier payables, overdue balances, and outstanding payment status across branches.",
+                        isFavorite = false
+                    ),
+                    ReportItem(
+                        id = "reports_fin_branch_collection",
+                        title = "Branch-wise Collection Summary Report",
+                        description = "Summary of payments collected through cash, bank, and other payment methods, including collection totals across branches.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_performance_comparison",
+                        title = "Monthly & Yearly Financial Performance Comparison",
+                        description = "Comparative analysis of monthly and yearly sales, revenue, expenses, profit, and financial growth across branches.",
+                        isFavorite = false
+                    )
+                )
+            ),
+
+            // Category 3: Financial Overview & P&L (2 Reports)
             ReportCategory(
                 id = "financial_overview_pnl",
                 title = "Financial Overview & P&L",
@@ -99,7 +137,7 @@ fun FinanceReportsScreen(
                 )
             ),
 
-            // Category 3: Receivables & Payables Aging (2 Reports)
+            // Category 4: Receivables & Payables Aging (2 Reports)
             ReportCategory(
                 id = "receivables_payables_aging",
                 title = "Receivables & Payables Aging",
@@ -119,7 +157,7 @@ fun FinanceReportsScreen(
                 )
             ),
 
-            // Category 4: Taxation & GST Compliance (1 Report)
+            // Category 5: Taxation & GST Compliance (1 Report)
             ReportCategory(
                 id = "taxation_gst_compliance",
                 title = "Taxation & GST Compliance",
@@ -133,7 +171,7 @@ fun FinanceReportsScreen(
                 )
             ),
 
-            // Category 5: Payments & Collections (3 Reports)
+            // Category 6: Payments & Collections (3 Reports)
             ReportCategory(
                 id = "payments_collections",
                 title = "Payments & Collections",
@@ -159,7 +197,7 @@ fun FinanceReportsScreen(
                 )
             ),
 
-            // Category 6: Outstanding & Overdue Audits (2 Reports)
+            // Category 7: Outstanding & Overdue Audits (2 Reports)
             ReportCategory(
                 id = "outstanding_overdue_audits",
                 title = "Outstanding & Overdue Audits",

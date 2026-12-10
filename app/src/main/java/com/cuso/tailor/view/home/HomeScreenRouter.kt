@@ -404,6 +404,7 @@ import com.cuso.tailor.view.home.reports.security.reports.AccessActivityReportSc
 import com.cuso.tailor.view.home.reports.security.reports.ApiIntegrationSecurityReportScreen
 import com.cuso.tailor.view.home.reports.security.reports.SecurityIncidentsReportScreen
 import com.cuso.tailor.view.home.reports.finance.reports.*
+//import com.cuso.tailor.view.home.reports.finance.reports.GstSalesPurchaseReportScreen
 import com.cuso.tailor.view.home.reports.inventory.report.InventoryValuationReportScreen
 import com.cuso.tailor.view.home.reports.inventory.report.LowStockReorderReportScreen
 import com.cuso.tailor.view.home.reports.inventory.report.MaterialConsumptionReportScreen
@@ -1247,6 +1248,8 @@ fun HomeScreenRouter(
             "reports_fin_gst_summary", "reports_fin_payment_collection", "reports_fin_advance_payment",
             "reports_fin_payment_mode", "reports_fin_balance_pending", "reports_fin_overdue_payment",
             "reports_fin_cash_flow", "reports_fin_tax_summary", "reports_fin_gst_sales", "reports_fin_gst_purchase",
+            "reports_fin_branch_sales", "reports_fin_branch_expenses", "reports_fin_branch_pnl",
+            "reports_fin_branch_outstanding", "reports_fin_branch_collection", "reports_fin_performance_comparison",
                 // Inventory
             "reports_inv_stock_summary", "reports_inv_low_stock", "reports_inv_stock_movement",
             "reports_inv_material_consumption", "reports_inv_valuation",
@@ -7726,15 +7729,24 @@ private fun ReportsRouter(
                     val id = reportItem.id.lowercase()
                     val title = reportItem.title.lowercase()
                     when {
-                        // Direct match if the report item already contains the target route
+                        // Match React GST & register feature IDs along with existing Android route IDs
+                        id == "gstwiseregister" || id == "reports_fin_gst_sales" || id.contains("register") || title.contains("gst-wise register") || title.contains("register") -> onSafeNavigate("reports_fin_gst_sales", PermissionAction.VIEW)
                         id.startsWith("reports_fin_") -> onSafeNavigate(reportItem.id, PermissionAction.VIEW)
-                        id == "fin_gstr1_sales" || id.contains("gstr1") || id.contains("gstr-1") || title.contains("gstr-1") -> onSafeNavigate("reports_fin_gstr1", PermissionAction.VIEW)
-                        id == "fin_gstr3b_summary" || id.contains("gstr3b") || id.contains("gstr-3b") || title.contains("gstr-3b") -> onSafeNavigate("reports_fin_gstr3b", PermissionAction.VIEW)
-                        id == "fin_input_gst" || id.contains("input") || title.contains("input gst") -> onSafeNavigate("reports_fin_input_gst", PermissionAction.VIEW)
-                        id == "fin_output_gst" || id.contains("output") || title.contains("output gst") -> onSafeNavigate("reports_fin_output_gst", PermissionAction.VIEW)
-                        id == "fin_gst_breakup" || id.contains("breakup") || title.contains("breakup") -> onSafeNavigate("reports_fin_gst_breakup", PermissionAction.VIEW)
-                        id == "fin_gst_tax_summary" || id.contains("summary") || title.contains("tax summary") -> onSafeNavigate("reports_fin_gst_summary", PermissionAction.VIEW)
-                        id == "revenueexpensesummary" || id.contains("revenue") || title.contains("revenue") || title.contains("p&l") -> onSafeNavigate("reports_fin_revenue_expense", PermissionAction.VIEW)
+                        id == "gstr1sales" || id == "fin_gstr1_sales" || id.contains("gstr1") || id.contains("gstr-1") || title.contains("gstr-1") -> onSafeNavigate("reports_fin_gstr1", PermissionAction.VIEW)
+                        id == "gstr3bsummary" || id == "fin_gstr3b_summary" || id.contains("gstr3b") || id.contains("gstr-3b") || title.contains("gstr-3b") -> onSafeNavigate("reports_fin_gstr3b", PermissionAction.VIEW)
+                        id == "inputgst" || id == "fin_input_gst" || id.contains("input") || title.contains("input gst") -> onSafeNavigate("reports_fin_input_gst", PermissionAction.VIEW)
+                        id == "outputgst" || id == "fin_output_gst" || id.contains("output") || title.contains("output gst") -> onSafeNavigate("reports_fin_output_gst", PermissionAction.VIEW)
+                        id == "gsttaxbreakup" || id == "fin_gst_breakup" || id.contains("breakup") || title.contains("breakup") -> onSafeNavigate("reports_fin_gst_breakup", PermissionAction.VIEW)
+                        id == "gsttaxsummary" || id == "gstsummary" || id == "fin_gst_tax_summary" || id.contains("summary") || title.contains("tax summary") -> onSafeNavigate("reports_fin_gst_summary", PermissionAction.VIEW)
+                        // Match React branch financial feature IDs
+                        id == "branchsalesrevenue" || id.contains("branch_sales") || title.contains("sales & revenue") || title.contains("sales and revenue") -> onSafeNavigate("reports_fin_branch_sales", PermissionAction.VIEW)
+                        id == "branchexpenses" || id.contains("branch_expenses") || title.contains("branch-wise expenses") -> onSafeNavigate("reports_fin_branch_expenses", PermissionAction.VIEW)
+                        id == "branchprofitloss" || id.contains("branch_pnl") || title.contains("profit & loss") || title.contains("profit and loss") -> onSafeNavigate("reports_fin_branch_pnl", PermissionAction.VIEW)
+                        id == "branchoutstandingpayments" || id.contains("branch_outstanding") || title.contains("outstanding payments") -> onSafeNavigate("reports_fin_branch_outstanding", PermissionAction.VIEW)
+                        id == "branchcollectionsummaryreport" || id.contains("branch_collection") || title.contains("collection summary") -> onSafeNavigate("reports_fin_branch_collection", PermissionAction.VIEW)
+                        id == "branchfinancialcomparison" || id.contains("performance_comparison") || title.contains("performance comparison") -> onSafeNavigate("reports_fin_performance_comparison", PermissionAction.VIEW)
+                        // Match React core finance feature IDs
+                        id == "revenueexpensesummary" || id.contains("revenue") || title.contains("revenue") -> onSafeNavigate("reports_fin_revenue_expense", PermissionAction.VIEW)
                         id == "receivablesaging" || id.contains("receivable") || title.contains("receivable") -> onSafeNavigate("reports_fin_receivables_aging", PermissionAction.VIEW)
                         id == "payablesaging" || id.contains("payable") || title.contains("payable") -> onSafeNavigate("reports_fin_payables_aging", PermissionAction.VIEW)
                         id == "advancepayments" || id.contains("advance") || title.contains("advance") -> onSafeNavigate("reports_fin_advance_payment", PermissionAction.VIEW)
@@ -7748,19 +7760,27 @@ private fun ReportsRouter(
             )
         }
 
-        // Finance Reports Hub
-        "reports_fin_gstr1" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { Gstr1SalesReportScreen(onClose = onGoBack) }
-        "reports_fin_gstr3b" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { Gstr3bSummaryReportScreen(onClose = onGoBack) }
-        "reports_fin_input_gst" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { InputGstReportScreen(onClose = onGoBack) }
-        "reports_fin_output_gst" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { OutputGstReportScreen(onClose = onGoBack) }
-        "reports_fin_gst_breakup" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { GstTaxBreakupReportScreen(onClose = onGoBack) }
-        "reports_fin_gst_summary" -> ReportsGuard("gstSummary", PermissionAction.VIEW) { GstSummaryReportScreen(onClose = onGoBack) }
+        // Finance Reports Hub (feature keys aligned with React ReportRoutes)
+        "reports_fin_gstr1" -> ReportsGuard("gstr1Sales", PermissionAction.VIEW) { Gstr1SalesReportScreen(onClose = onGoBack) }
+        "reports_fin_gstr3b" -> ReportsGuard("gstr3bSummary", PermissionAction.VIEW) { Gstr3bSummaryReportScreen(onClose = onGoBack) }
+        "reports_fin_input_gst" -> ReportsGuard("inputGst", PermissionAction.VIEW) { InputGstReportScreen(onClose = onGoBack) }
+        "reports_fin_output_gst" -> ReportsGuard("outputGst", PermissionAction.VIEW) { OutputGstReportScreen(onClose = onGoBack) }
+        "reports_fin_gst_breakup" -> ReportsGuard("gstTaxBreakup", PermissionAction.VIEW) { GstTaxBreakupReportScreen(onClose = onGoBack) }
+        "reports_fin_gst_summary" -> ReportsGuard("gstTaxSummary", PermissionAction.VIEW) { GstSummaryReportScreen(onClose = onGoBack) }
+        // Unguarded in React routes; commented feature key in React is "gstWiseRegister"
+        "reports_fin_gst_sales" -> GstWiseRegisterScreen(onClose = onGoBack)
+        "reports_fin_branch_sales" -> ReportsGuard("branchSalesRevenue", PermissionAction.VIEW) { BranchPerformanceReportScreen(onClose = onGoBack) }
+//        "reports_fin_branch_expenses" -> ReportsGuard("branchExpenses", PermissionAction.VIEW) { BranchExpensesReportScreen(onClose = onGoBack) }
+        "reports_fin_branch_pnl" -> ReportsGuard("branchProfitLoss", PermissionAction.VIEW) { BranchPnlSummaryReportScreen(onClose = onGoBack) }
+        "reports_fin_branch_outstanding" -> ReportsGuard("branchOutstandingPayments", PermissionAction.VIEW) { BranchOutstandingPaymentsReportScreen(onClose = onGoBack) }
+        "reports_fin_branch_collection" -> ReportsGuard("BranchCollectionSummaryReport", PermissionAction.VIEW) { BranchCollectionSummaryReportScreen(onClose = onGoBack) }
+        "reports_fin_performance_comparison" -> ReportsGuard("branchFinancialComparison", PermissionAction.VIEW) { PerformanceComparisonReportScreen(onClose = onGoBack) }
         "reports_fin_revenue_expense" -> ReportsGuard("revenueExpenseSummary", PermissionAction.VIEW) { RevenueExpenseSummaryReportScreen(onClose = onGoBack) }
         "reports_fin_receivables_aging" -> ReportsGuard("receivablesAging", PermissionAction.VIEW) { ReceivablesAgingReportScreen(onClose = onGoBack) }
         "reports_fin_payables_aging" -> ReportsGuard("payablesAging", PermissionAction.VIEW) { PayablesAgingReportScreen(onClose = onGoBack) }
-        "reports_fin_payment_collection" -> ReportsGuard("paymentCollections", PermissionAction.VIEW) { PaymentCollectionReportScreen(onClose = onGoBack) }
         "reports_fin_advance_payment" -> ReportsGuard("advancePayments", PermissionAction.VIEW) { AdvancePaymentReportScreen(onClose = onGoBack) }
         "reports_fin_payment_mode" -> ReportsGuard("paymentModes", PermissionAction.VIEW) { PaymentModeReportScreen(onClose = onGoBack) }
+        "reports_fin_payment_collection" -> ReportsGuard("paymentCollections", PermissionAction.VIEW) { PaymentCollectionReportScreen(onClose = onGoBack) }
         "reports_fin_balance_pending" -> ReportsGuard("balancePending", PermissionAction.VIEW) { BalancePendingReportScreen(onClose = onGoBack) }
         "reports_fin_overdue_payment" -> ReportsGuard("overduePayments", PermissionAction.VIEW) { OverduePaymentReportScreen(onClose = onGoBack) }
         "reports_inventory" -> ReportCategoryGuard(ReportPermissions.INVENTORY_REPORT_KEYS) {

@@ -3,6 +3,7 @@
 package com.cuso.tailor.view.home.finance.funds.cashbooks
 
 
+import android.annotation.SuppressLint
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,6 +34,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.finance.OpenCashShiftRequest
 import com.cuso.tailor.ui.theme.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cuso.tailor.utils.PagingUiState
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.viewmodel.BranchUiState
@@ -53,11 +56,76 @@ fun CashBookListScreen(
 ) {
     val tokens = LocalAppTokens.current
     val cashShiftsPagingState by viewModel.cashShiftsPagingState.collectAsState()
+    val branchUiState by branchViewModel.uiState.collectAsStateWithLifecycle()
+
     var searchQuery by remember { mutableStateOf("") }
     var showOpenShiftDialog by remember { mutableStateOf(false) }
+    val filterDrawerState = rememberFilterDrawerState()
+
+    // Selected filter values
+    var selectedShiftStatus by remember { mutableStateOf<String?>(null) }
+    var selectedBranches by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(Unit) {
         viewModel.fetchCashShifts()
+        branchViewModel.loadBranches()
+    }
+
+    val branchOptions = remember(branchUiState) {
+        (branchUiState as? BranchUiState.Success)
+            ?.branches
+            ?.mapNotNull { it.name?.takeIf { name -> name.isNotBlank() } }
+            .orEmpty()
+    }
+
+    val filterSections = remember(branchOptions, selectedShiftStatus, selectedBranches) {
+        listOf(
+            FilterSection(
+                title = "Shift Status",
+                isMultiSelect = false,
+                options = listOf("Open", "Closed", "Audited").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label == selectedShiftStatus
+                    )
+                }
+            ),
+            FilterSection(
+                title = "Branch",
+                isMultiSelect = true,
+                options = branchOptions.map { branchName ->
+                    FilterOption(
+                        id = branchName,
+                        label = branchName,
+                        isSelected = branchName in selectedBranches
+                    )
+                }
+            )
+        )
+    }
+
+    val activeFilterCount = (if (selectedShiftStatus != null) 1 else 0) + selectedBranches.size
+
+    val filteredShifts = remember(cashShiftsPagingState.items, selectedShiftStatus, selectedBranches) {
+        cashShiftsPagingState.items.filter { item ->
+            val matchesStatus = selectedShiftStatus == null ||
+                    item.status.equals(selectedShiftStatus, ignoreCase = true)
+
+            // Wire branch field from CashShift item or server-side filter params in FinanceViewModel if available
+            val matchesBranch = selectedBranches.isEmpty()
+
+            matchesStatus && matchesBranch
+        }
+    }
+
+    val displayPagingState = remember(cashShiftsPagingState, filteredShifts) {
+        PagingUiState(
+            items = filteredShifts,
+            isInitialLoading = cashShiftsPagingState.isInitialLoading,
+            isLoadingMore = cashShiftsPagingState.isLoadingMore,
+            canLoadMore = cashShiftsPagingState.canLoadMore
+        )
     }
 
     if (showOpenShiftDialog) {
@@ -72,91 +140,49 @@ fun CashBookListScreen(
         )
     }
 
-    FabScaffold(
-        modifier = Modifier.fillMaxSize(),
-        fab = FabConfig(
-            label = "Open New Shift",
-            icon = Icons.Default.Add,
-            onClick = { showOpenShiftDialog = true }
-        )
-    ) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    TitleBar(title = "Cash Books", onClose = onBack)
+    Box(modifier = Modifier.fillMaxSize()) {
+        FabScaffold(
+            modifier = Modifier.fillMaxSize(),
+            fab = FabConfig(
+                label = "Open New Shift",
+                icon = Icons.Default.Add,
+                onClick = { showOpenShiftDialog = true }
+            )
+        ) {
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        TitleBar(title = "Cash Books", onClose = onBack)
+                    }
                 }
-            }
-        ) { padding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            ) {
-                // Search and Filter Bar
-                Row(
+            ) { padding ->
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                        .fillMaxSize()
+                        .padding(padding)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(tokens.fieldHeight)
-                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
-                            .background(whiteBg)
-                            .border(1.dp, grey_border, RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
-                            .padding(horizontal = tokens.cardPadding * 0.6f),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Outlined.Search,
-                                contentDescription = null,
-                                tint = mutedText,
-                                modifier = Modifier.size(tokens.iconSize)
-                            )
-                            Spacer(Modifier.width(tokens.extraPadding * 0.8f))
-                            FormTextField(
-                                value = searchQuery,
-                                onValueChange = {
-                                    searchQuery = it
-                                    viewModel.fetchCashShifts(it)
-                                },
-                                placeholder = "Search shift number, cashier...",
-                                containerColor = Color.Transparent,
-                                borderColor = Color.Transparent,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
+                    // Reusable Search and Filter Bar with badge
+                    SearchFilterBar(
+                        query = searchQuery,
+                        onQueryChange = {
+                            searchQuery = it
+                            viewModel.fetchCashShifts(it)
+                        },
+                        placeholder = "Search shift number, cashier...",
+                        filterCount = activeFilterCount,
+                        accentColor = Primary,
+                        borderColor = grey_border,
+                        textSecondaryColor = mutedText,
+                        onFilterClick = { filterDrawerState.open() }
+                    )
 
-                    Box(
-                        modifier = Modifier
-                            .size(tokens.fieldHeight)
-                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
-                            .background(whiteBg)
-                            .border(1.dp, grey_border, RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
-                            .clickable { },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.FilterList,
-                            contentDescription = "Filter",
-                            tint = TitleColor,
-                            modifier = Modifier.size(tokens.iconSize)
-                        )
-                    }
-                }
-
-                PaginatedDataList(
-                    state = cashShiftsPagingState,
-                    onLoadMore = { viewModel.loadMoreCashShifts() },
-                    modifier = Modifier.fillMaxSize()
-                ) { item ->
+                    PaginatedDataList(
+                        state = displayPagingState,
+                        onLoadMore = { viewModel.loadMoreCashShifts() },
+                        modifier = Modifier.fillMaxSize()
+                    ) { item ->
                     val cashierName = item.cashierId?.fullName ?: "Cashier"
                     val formattedDate = formatIsoDate(item.openingTime)
                     val isClosed = item.status.equals("Closed", ignoreCase = true)
@@ -255,19 +281,41 @@ fun CashBookListScreen(
                 }
             }
         }
+
+            // Reusable FilterDrawer overlay above FabScaffold
+            FilterDrawer(
+                state = filterDrawerState,
+                title = "Filter Shifts",
+                sections = filterSections,
+                onApply = { updatedSections ->
+                    selectedShiftStatus = updatedSections
+                        .firstOrNull { it.title == "Shift Status" }
+                        ?.options?.firstOrNull { it.isSelected }?.label
+                    selectedBranches = updatedSections
+                        .firstOrNull { it.title == "Branch" }
+                        ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                        ?: emptySet()
+                },
+                onClearAll = {
+                    selectedShiftStatus = null
+                    selectedBranches = emptySet()
+                }
+            )
+        }
     }
 }
 
+@SuppressLint("SuspiciousIndentation")
 private fun formatIsoDate(iso: String?): String {
     if (iso.isNullOrBlank()) return "—"
-    return try {
-        val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
-        val formatter = SimpleDateFormat("dd MMM, yyyy", Locale.US)
-        parser.parse(iso)?.let { formatter.format(it) } ?: iso.take(10)
-    } catch (_: Exception) {
-        iso.take(10)
+        return try {
+            val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+            val formatter = SimpleDateFormat("dd MMM, yyyy", Locale.US)
+            parser.parse(iso)?.let { formatter.format(it) } ?: iso.take(10)
+        } catch (_: Exception) {
+            iso.take(10)
+        }
     }
-}
 
 @Composable
 fun OpenCashDrawerShiftDialog(

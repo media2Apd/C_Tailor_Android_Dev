@@ -876,33 +876,6 @@ fun <T> ReportInfinitelyPaginatedScaffold(
                                 fontWeight = FontWeight.SemiBold,
                                 color = title_color
                             )
-
-                            if (filteredItems.isNotEmpty()) {
-                                Surface(
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = primary_light,
-                                    border = BorderStroke(1.dp, Primary.copy(alpha = 0.2f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.SwapHoriz,
-                                            contentDescription = null,
-                                            tint = Primary,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Text(
-                                            text = "Scroll horizontally ⇄",
-                                            fontSize = tokens.label,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Primary
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
 

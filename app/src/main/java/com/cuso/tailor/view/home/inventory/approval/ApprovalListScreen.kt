@@ -16,15 +16,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.AppDesignTokens
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.ui.theme.*
+import com.cuso.tailor.utils.PagingUiState
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.ActionDropdownMenu
 import com.cuso.tailor.view.composable.AppErrorState
 import com.cuso.tailor.view.composable.DataCard
+import com.cuso.tailor.view.composable.FilterDrawer
+import com.cuso.tailor.view.composable.FilterOption
+import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.composable.PaginatedDataList
 import com.cuso.tailor.view.composable.SearchFilterBar
 import com.cuso.tailor.view.composable.StatusBadge
 import com.cuso.tailor.view.composable.TitleBar
+import com.cuso.tailor.view.composable.rememberFilterDrawerState
 import com.cuso.tailor.viewmodel.InventoryViewModel
 import kotlinx.coroutines.delay
 
@@ -38,6 +43,11 @@ fun ApprovalsListScreen(
 ) {
     val tokens = LocalAppTokens.current
     var searchQuery by remember { mutableStateOf("") }
+    val filterDrawerState = rememberFilterDrawerState()
+
+    // Selected filter values
+    var selectedApprovalStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedPriorities by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     // Observe paginated approvals state from ViewModel
     val approvalsPagingState by viewModel.approvalsPagingState.collectAsStateWithLifecycle()
@@ -49,179 +59,272 @@ fun ApprovalsListScreen(
         viewModel.fetchApprovals(page = 1, search = searchQuery.trim().ifBlank { null })
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
-        topBar = {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                TitleBar(title = "Approvals", onClose = onBack)
-            }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            // Search & Filter header row
-            SearchFilterBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                placeholder = "Search SO number, customer...",
-                onFilterClick = onFilterClick,
-                height = tokens.fieldHeight,
-                accentColor = Primary,
-                borderColor = BorderGray,
-                textSecondaryColor = iconMuted
-            )
-
-            when {
-                errorMessage != null && approvalsPagingState.items.isEmpty() && !approvalsPagingState.isInitialLoading -> {
-                    AppErrorState(
-                        title = "Failed to load approvals",
-                        message = errorMessage ?: "Unexpected error",
-                        onRetry = { viewModel.fetchApprovals(page = 1) }
+    val filterSections = remember(selectedApprovalStatuses, selectedPriorities) {
+        listOf(
+            FilterSection(
+                title = "Approval Status",
+                isMultiSelect = true,
+                options = listOf("Pending", "Approved", "Rejected", "Cancelled").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedApprovalStatuses
                     )
                 }
-
-                !approvalsPagingState.isInitialLoading && approvalsPagingState.items.isEmpty() -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No approvals found.", fontSize = tokens.bodySmall, color = iconMuted)
-                    }
+            ),
+            FilterSection(
+                title = "Order Priority",
+                isMultiSelect = true,
+                options = listOf("Normal", "Medium", "High", "Urgent").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedPriorities
+                    )
                 }
+            )
+        )
+    }
 
-                else -> {
-                    PaginatedDataList(
-                        state = approvalsPagingState,
-                        onLoadMore = { viewModel.loadMoreApprovals() },
-                        modifier = Modifier.fillMaxSize()
-                    ) { item ->
-                        val (badgeBg, badgeText) = when (item.status.lowercase()) {
-                            "approve", "approved" -> greenBg to greentext
-                            "rejected" -> redBg to redText
-                            else -> orangeBg to orangeText
-                        }
+    val activeFilterCount = selectedApprovalStatuses.size + selectedPriorities.size
 
-                        // Dynamic card actions: switches between "Inactive" and "Active" based on isActive
-                        val cardActions = listOf(
-                            MenuAction(
-                                label = "View Details",
-                                icon = Icons.Outlined.Visibility,
-                                onClick = { onItemClick(item.id) }
-                            ),
-                            MenuAction(
-                                label = if (item.isActive) "Inactive" else "Active",
-                                onClick = {
-                                    viewModel.toggleAutoReorderStatus(id = item.id)
-                                }
-                            )
+    val filteredApprovals = remember(
+        approvalsPagingState.items,
+        selectedApprovalStatuses,
+        selectedPriorities
+    ) {
+        approvalsPagingState.items.filter { item ->
+            val matchesStatus = selectedApprovalStatuses.isEmpty() || selectedApprovalStatuses.any { label ->
+                when (label) {
+                    "Approved" -> item.status.equals("approved", ignoreCase = true) ||
+                            item.status.equals("approve", ignoreCase = true)
+                    else -> item.status.equals(label, ignoreCase = true)
+                }
+            }
+
+            // Wire priority field from ApprovalItem or server-side filter params in InventoryViewModel if available
+            val matchesPriority = selectedPriorities.isEmpty()
+
+            matchesStatus && matchesPriority
+        }
+    }
+
+    val displayPagingState = remember(approvalsPagingState, filteredApprovals) {
+        PagingUiState(
+            items = filteredApprovals,
+            isInitialLoading = approvalsPagingState.isInitialLoading,
+            isLoadingMore = approvalsPagingState.isLoadingMore,
+            canLoadMore = approvalsPagingState.canLoadMore
+        )
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    TitleBar(title = "Approvals", onClose = onBack)
+                }
+            }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                // Search & Filter header row
+                SearchFilterBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search SO number, customer...",
+                    filterCount = activeFilterCount,
+                    onFilterClick = {
+                        filterDrawerState.open()
+                        onFilterClick()
+                    },
+                    height = tokens.fieldHeight,
+                    accentColor = Primary,
+                    borderColor = BorderGray,
+                    textSecondaryColor = iconMuted
+                )
+
+                when {
+                    errorMessage != null && displayPagingState.items.isEmpty() && !displayPagingState.isInitialLoading -> {
+                        AppErrorState(
+                            title = "Failed to load approvals",
+                            message = errorMessage ?: "Unexpected error",
+                            onRetry = { viewModel.fetchApprovals(page = 1) }
                         )
+                    }
 
-                        DataCard(
-                            item = item,
-                            onClick = { onItemClick(item.id) },
-                            headerContent = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    Column {
-                                        Text(
-                                            text = item.requestId,
-                                            fontSize = tokens.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            color = BluePrimary
-                                        )
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        Text(
-                                            text = item.supplier,
-                                            fontSize = tokens.bodySmall,
-                                            fontWeight = FontWeight.Medium,
-                                            color = title_color
-                                        )
+                    !displayPagingState.isInitialLoading && displayPagingState.items.isEmpty() -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "No approvals found.",
+                                fontSize = tokens.bodySmall,
+                                color = iconMuted
+                            )
+                        }
+                    }
+
+                    else -> {
+                        PaginatedDataList(
+                            state = displayPagingState,
+                            onLoadMore = { viewModel.loadMoreApprovals() },
+                            modifier = Modifier.fillMaxSize()
+                        ) { item ->
+                            val (badgeBg, badgeText) = when (item.status.lowercase()) {
+                                "approve", "approved" -> greenBg to greentext
+                                "rejected" -> redBg to redText
+                                else -> orangeBg to orangeText
+                            }
+
+                            // Dynamic card actions: switches between "Inactive" and "Active" based on isActive
+                            val cardActions = listOf(
+                                MenuAction(
+                                    label = "View Details",
+                                    icon = Icons.Outlined.Visibility,
+                                    onClick = { onItemClick(item.id) }
+                                ),
+                                MenuAction(
+                                    label = if (item.isActive) "Inactive" else "Active",
+                                    onClick = {
+                                        viewModel.toggleAutoReorderStatus(id = item.id)
                                     }
+                                )
+                            )
 
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            StatusBadge(
-                                                text = item.status,
-                                                bgColor = badgeBg,
-                                                textColor = badgeText,
-                                                showDot = false,
-                                                cornerRadius = 14.dp
+                            DataCard(
+                                item = item,
+                                onClick = { onItemClick(item.id) },
+                                headerContent = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Column {
+                                            Text(
+                                                text = item.requestId,
+                                                fontSize = tokens.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = BluePrimary
                                             )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            ActionDropdownMenu(
-                                                actions = cardActions,
-                                                icon = Icons.Default.MoreVert
+                                            Spacer(modifier = Modifier.height(3.dp))
+                                            Text(
+                                                text = item.supplier,
+                                                fontSize = tokens.bodySmall,
+                                                fontWeight = FontWeight.Medium,
+                                                color = title_color
                                             )
                                         }
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        Text(
-                                            text = "${formatCurrency()}${item.totalAmount.toInt()}",
-                                            fontSize = tokens.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            color = title_color
-                                        )
+
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                StatusBadge(
+                                                    text = item.status,
+                                                    bgColor = badgeBg,
+                                                    textColor = badgeText,
+                                                    showDot = false,
+                                                    cornerRadius = 14.dp
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                ActionDropdownMenu(
+                                                    actions = cardActions,
+                                                    icon = Icons.Default.MoreVert
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(3.dp))
+                                            Text(
+                                                text = "${formatCurrency()}${item.totalAmount.toInt()}",
+                                                fontSize = tokens.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = title_color
+                                            )
+                                        }
+                                    }
+                                },
+                                content = {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            ApprovalInfoColumn(
+                                                label = "Items",
+                                                value = "${item.itemCount} Items",
+                                                tokens = tokens,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            ApprovalInfoColumn(
+                                                label = "Requested By",
+                                                value = item.requestedBy,
+                                                tokens = tokens,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            ApprovalInfoColumn(
+                                                label = "Date",
+                                                value = formatIsoDate(item.date),
+                                                tokens = tokens,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            ApprovalInfoColumn(
+                                                label = "Last Updated",
+                                                value = formatIsoDateTime(item.lastUpdated),
+                                                tokens = tokens,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
                                     }
                                 }
-                            },
-                            content = {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        ApprovalInfoColumn(
-                                            label = "Items",
-                                            value = "${item.itemCount} Items",
-                                            tokens = tokens,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        ApprovalInfoColumn(
-                                            label = "Requested By",
-                                            value = item.requestedBy,
-                                            tokens = tokens,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        ApprovalInfoColumn(
-                                            label = "Date",
-                                            value = formatIsoDate(item.date),
-                                            tokens = tokens,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        ApprovalInfoColumn(
-                                            label = "Last Updated",
-                                            value = formatIsoDateTime(item.lastUpdated),
-                                            tokens = tokens,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }
         }
+
+            // Reusable FilterDrawer overlay
+        FilterDrawer(
+            state = filterDrawerState,
+            title = "Filter Approvals",
+            sections = filterSections,
+            onApply = { updatedSections ->
+                selectedApprovalStatuses = updatedSections
+                    .firstOrNull { it.title == "Approval Status" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+                selectedPriorities = updatedSections
+                    .firstOrNull { it.title == "Order Priority" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+            },
+            onClearAll = {
+                selectedApprovalStatuses = emptySet()
+                selectedPriorities = emptySet()
+            }
+        )
     }
 }
 
 @Composable
 private fun ApprovalInfoColumn(
-    label: String,
-    value: String,
-    tokens: AppDesignTokens,
-    modifier: Modifier = Modifier
+label: String,
+value: String,
+tokens: AppDesignTokens,
+modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
         Text(

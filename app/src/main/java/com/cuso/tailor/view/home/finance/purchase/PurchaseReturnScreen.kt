@@ -28,7 +28,11 @@ import com.cuso.tailor.view.composable.FabScaffold
 import com.cuso.tailor.view.composable.ListSkeleton
 import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.composable.SearchFilterBar
+import com.cuso.tailor.view.composable.FilterDrawer
+import com.cuso.tailor.view.composable.FilterOption
+import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.TitleBar
+import com.cuso.tailor.view.composable.rememberFilterDrawerState
 import com.cuso.tailor.viewmodel.FinanceViewModel
 
 import com.cuso.tailor.view.composable.DeleteModel
@@ -48,12 +52,90 @@ fun FinanceReturnScreen(
     val returns by viewModel.purchaseReturns.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
+    val filterDrawerState = rememberFilterDrawerState()
+
+    // Selected filter values
+    var selectedStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedReceiveStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedRefundStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     // Holds the item selected for deletion
     var itemToDelete by remember { mutableStateOf<PurchaseReturnDto?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.fetchPurchaseReturns()
+    }
+
+    val filterSections = remember(
+        selectedStatuses,
+        selectedReceiveStatuses,
+        selectedRefundStatuses
+    ) {
+        listOf(
+            FilterSection(
+                title = "Status",
+                isMultiSelect = true,
+                options = listOf("Draft", "Approved", "Rejected", "Cancelled").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedStatuses
+                    )
+                }
+            ),
+            FilterSection(
+                title = "Receive Status",
+                isMultiSelect = true,
+                options = listOf("Not Sent", "In Transit", "Received").map { label ->
+                    FilterOption(
+                        id = label.lowercase().replace(" ", "_"),
+                        label = label,
+                        isSelected = label in selectedReceiveStatuses
+                    )
+                }
+            ),
+            FilterSection(
+                title = "Refund Status",
+                isMultiSelect = true,
+                options = listOf("Not Refunded", "In Transit", "Refunded").map { label ->
+                    FilterOption(
+                        id = label.lowercase().replace(" ", "_"),
+                        label = label,
+                        isSelected = label in selectedRefundStatuses
+                    )
+                }
+            )
+        )
+    }
+
+    val activeFilterCount = selectedStatuses.size +
+            selectedReceiveStatuses.size +
+            selectedRefundStatuses.size
+
+    val filteredReturns = remember(
+        returns,
+        selectedStatuses,
+        selectedReceiveStatuses,
+        selectedRefundStatuses
+    ) {
+        returns.filter { item ->
+            val matchesStatus = selectedStatuses.isEmpty() ||
+                    selectedStatuses.any { it.equals(item.status, ignoreCase = true) }
+
+            val matchesReceiveStatus = selectedReceiveStatuses.isEmpty() ||
+                    selectedReceiveStatuses.any { selected ->
+                        item.receiveStatus.equals(selected, ignoreCase = true) ||
+                                item.receiveStatus.replace("_", " ").equals(selected, ignoreCase = true)
+                    }
+
+            val matchesRefundStatus = selectedRefundStatuses.isEmpty() ||
+                    selectedRefundStatuses.any { selected ->
+                        item.refundStatus.equals(selected, ignoreCase = true) ||
+                                item.refundStatus.replace("_", " ").equals(selected, ignoreCase = true)
+                    }
+
+            matchesStatus && matchesReceiveStatus && matchesRefundStatus
+        }
     }
 
     // Delete Confirmation Dialog
@@ -78,73 +160,104 @@ fun FinanceReturnScreen(
         )
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            Row(
-                Modifier.fillMaxWidth()
-            ) {
-                TitleBar(title = "All Returns", onClose = onBack)
-            }
-        },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { innerPadding ->
-        FabScaffold(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            fab = FabConfig(
-                label = "Create Return",
-                icon = Icons.Default.Add,
-                onClick = onCreateReturnClick
-            )
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Search and filter component
-                SearchFilterBar(
-                    query = searchQuery,
-                    onQueryChange = {
-                        searchQuery = it
-                        viewModel.fetchPurchaseReturns(search = searchQuery)
-                    },
-                    placeholder = "Search SO number, customer...",
-                    showFilterIcon = true,
-                    onFilterClick = { /* Handle Filter drawer */ }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                Row(
+                    Modifier.fillMaxWidth()
+                ) {
+                    TitleBar(title = "All Returns", onClose = onBack)
+                }
+            },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { innerPadding ->
+            FabScaffold(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                fab = FabConfig(
+                    label = "Create Return",
+                    icon = Icons.Default.Add,
+                    onClick = onCreateReturnClick
                 )
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    // Search and filter component
+                    SearchFilterBar(
+                        query = searchQuery,
+                        onQueryChange = {
+                            searchQuery = it
+                            viewModel.fetchPurchaseReturns(search = searchQuery)
+                        },
+                        placeholder = "Search SO number...",
+                        showFilterIcon = true,
+                        filterCount = activeFilterCount,
+                        onFilterClick = { filterDrawerState.open() }
+                    )
 
-                if (isLoading && returns.isEmpty()) {
-                    ListSkeleton()
-                } else if (returns.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(tokens.screenPadding),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No returns found.",
-                            fontSize = tokens.bodySmall,
-                            color = mutedText
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 72.dp)
-                    ) {
-                        items(returns, key = { it.id }) { item ->
-                            PurchaseReturnCard(
-                                item = item,
-                                onClick = { onReturnClick(item.id) },
-                                onDelete = { itemToDelete = item }
+                    if (isLoading && returns.isEmpty()) {
+                        ListSkeleton()
+                    } else if (filteredReturns.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(tokens.screenPadding),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No returns found.",
+                                fontSize = tokens.bodySmall,
+                                color = mutedText
                             )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 72.dp)
+                        ) {
+                            items(filteredReturns, key = { it.id }) { item ->
+                                PurchaseReturnCard(
+                                    item = item,
+                                    onClick = { onReturnClick(item.id) },
+                                    onDelete = { itemToDelete = item }
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+
+        // Reusable FilterDrawer overlay above FabScaffold
+        FilterDrawer(
+            state = filterDrawerState,
+            title = "Filter Returns",
+            sections = filterSections,
+            onApply = { updatedSections ->
+                selectedStatuses = updatedSections
+                    .firstOrNull { it.title == "Status" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+
+                selectedReceiveStatuses = updatedSections
+                    .firstOrNull { it.title == "Receive Status" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+
+                selectedRefundStatuses = updatedSections
+                    .firstOrNull { it.title == "Refund Status" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+            },
+            onClearAll = {
+                selectedStatuses = emptySet()
+                selectedReceiveStatuses = emptySet()
+                selectedRefundStatuses = emptySet()
+            }
+        )
     }
 }
 

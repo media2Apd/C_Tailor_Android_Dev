@@ -118,6 +118,7 @@ fun FeatureGuard(
         !isPlanSubscribed -> {
             if (onUpgradeRequired != null) {
                 LaunchedEffect(module, feature, upgradeKey) {
+                    onGoBack()
                     onUpgradeRequired(permissionViewModel.getPaywallConfigForModule(upgradeKey))
                 }
             } else {

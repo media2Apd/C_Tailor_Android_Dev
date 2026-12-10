@@ -13,18 +13,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.finance.BankStatementLineDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.utils.PagingUiState
 import com.cuso.tailor.utils.formatCurrency
+import com.cuso.tailor.viewmodel.BranchUiState
+import com.cuso.tailor.viewmodel.BranchViewModel
 import com.cuso.tailor.viewmodel.FinanceViewModel
 
 @SuppressLint("DefaultLocale")
 @Composable
 fun BankStatementListScreen(
     viewModel: FinanceViewModel = hiltViewModel(),
+    branchViewModel: BranchViewModel = hiltViewModel(),
     onBack: () -> Unit = {},
     onNavigateToImport: () -> Unit = {},
     onNavigateToDetail: (String) -> Unit = {}
@@ -33,16 +37,63 @@ fun BankStatementListScreen(
 
     val statementsPagingState by viewModel.bankStatementsPagingState.collectAsState()
     val bankStatementError by viewModel.bankStatementError.collectAsState()
+    val branchUiState by branchViewModel.uiState.collectAsStateWithLifecycle()
 
     var searchQuery by remember { mutableStateOf("") }
+    val filterDrawerState = rememberFilterDrawerState()
 
-    // 1. Fetch statements immediately on screen launch
+    // Selected filter values
+    var selectedStatementStatus by remember { mutableStateOf<String?>(null) }
+    var selectedBranches by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    // 1. Fetch statements and branches immediately on screen launch
     LaunchedEffect(Unit) {
         viewModel.fetchBankStatements(page = 1, limit = 10)
+        branchViewModel.loadBranches()
     }
 
-    // 2. Flatten transaction lines while preserving PagingUiState flags
-    val flattenedPagingState = remember(statementsPagingState) {
+    val branchOptions = remember(branchUiState) {
+        (branchUiState as? BranchUiState.Success)
+            ?.branches
+            ?.mapNotNull { it.name?.takeIf { name -> name.isNotBlank() } }
+            .orEmpty()
+    }
+
+    val filterSections = remember(branchOptions, selectedStatementStatus, selectedBranches) {
+        listOf(
+            FilterSection(
+                title = "Statement Status",
+                isMultiSelect = false,
+                options = listOf("Uploaded", "Partially Reconciled", "Reconciled").map { label ->
+                    FilterOption(
+                        id = label.lowercase().replace(" ", "_"),
+                        label = label,
+                        isSelected = label == selectedStatementStatus
+                    )
+                }
+            ),
+            FilterSection(
+                title = "Branch",
+                isMultiSelect = true,
+                options = branchOptions.map { branchName ->
+                    FilterOption(
+                        id = branchName,
+                        label = branchName,
+                        isSelected = branchName in selectedBranches
+                    )
+                }
+            )
+        )
+    }
+
+    val activeFilterCount = (if (selectedStatementStatus != null) 1 else 0) + selectedBranches.size
+
+    // 2. Flatten transaction lines and apply active filters while preserving PagingUiState flags
+    val flattenedPagingState = remember(
+        statementsPagingState,
+        selectedStatementStatus,
+        selectedBranches
+    ) {
         val flattened = statementsPagingState.items.flatMap { statement ->
             statement.lines.map { line ->
                 FlattenedBankTxItem(
@@ -53,6 +104,21 @@ fun BankStatementListScreen(
                     line = line
                 )
             }
+        }.filter { item ->
+            val recon = item.line.reconciliationStatus.lowercase()
+            val matchesStatus = when (selectedStatementStatus) {
+                null -> true
+                "Uploaded" -> recon == "uploaded" ||
+                        (recon != "reconciled" && !recon.contains("partial"))
+                "Partially Reconciled" -> recon == "partially_reconciled" || recon == "partial"
+                "Reconciled" -> recon == "reconciled"
+                else -> true
+            }
+
+            // Wire branch field from BankStatementDto or server-side filter params in FinanceViewModel if available
+            val matchesBranch = selectedBranches.isEmpty()
+
+            matchesStatus && matchesBranch
         }
         PagingUiState(
             items = flattened,
@@ -62,33 +128,35 @@ fun BankStatementListScreen(
         )
     }
 
-    FabScaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Primary_background),
-        fab = FabConfig(
-            label = "Import Transaction",
-            icon = Icons.Default.FileDownload,
-            onClick = onNavigateToImport
-        )
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            TitleBar(
-                title = "Bank Statements",
-                onClose = onBack
+    Box(modifier = Modifier.fillMaxSize()) {
+        FabScaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Primary_background),
+            fab = FabConfig(
+                label = "Import Transaction",
+                icon = Icons.Default.FileDownload,
+                onClick = onNavigateToImport
             )
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                TitleBar(
+                    title = "Bank Statements",
+                    onClose = onBack
+                )
 
-            // Search Bar
-            SearchFilterBar(
-                query = searchQuery,
-                onQueryChange = {
-                    searchQuery = it
-                    viewModel.fetchBankStatements(page = 1, search = it.trim().ifBlank { null })
-                },
-                placeholder = "Search SO number, customer...",
-                showFilterIcon = true,
-                onFilterClick = { }
-            )
+                // Search Bar with Filter Badge
+                SearchFilterBar(
+                    query = searchQuery,
+                    onQueryChange = {
+                        searchQuery = it
+                        viewModel.fetchBankStatements(page = 1, search = it.trim().ifBlank { null })
+                    },
+                    placeholder = "Search SO number, customer...",
+                    showFilterIcon = true,
+                    filterCount = activeFilterCount,
+                    onFilterClick = { filterDrawerState.open() }
+                )
 
             when {
                 bankStatementError != null && flattenedPagingState.items.isEmpty() && !flattenedPagingState.isInitialLoading -> {
@@ -203,7 +271,28 @@ fun BankStatementListScreen(
                     }
                 }
             }
+            }
         }
+
+        // Reusable FilterDrawer overlay above FabScaffold
+        FilterDrawer(
+            state = filterDrawerState,
+            title = "Filter",
+            sections = filterSections,
+            onApply = { updatedSections ->
+                selectedStatementStatus = updatedSections
+                    .firstOrNull { it.title == "Statement Status" }
+                    ?.options?.firstOrNull { it.isSelected }?.label
+                selectedBranches = updatedSections
+                    .firstOrNull { it.title == "Branch" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+            },
+            onClearAll = {
+                selectedStatementStatus = null
+                selectedBranches = emptySet()
+            }
+        )
     }
 }
 

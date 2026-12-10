@@ -243,8 +243,19 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
 
     fun goBack() {
         val now = System.currentTimeMillis()
-        if (now - lastBackPressTime < 300) return // ignore duplicate back within 300ms
+        val isClosingPaywall = screenStack.lastOrNull() == "module_upgrade_paywall"
+        if (!isClosingPaywall && now - lastBackPressTime < 300) return // ignore duplicate back within 300ms
         lastBackPressTime = now
+        if (isClosingPaywall) {
+            paywallModuleConfig = null
+            if (screenStack.size > 1) {
+                screenStack.removeAt(screenStack.lastIndex)
+            } else {
+                screenStack.clear()
+                screenStack.add("home")
+            }
+            return
+        }
         if (screenStack.size > 1) screenStack.removeAt(screenStack.lastIndex)
     }
 
@@ -451,107 +462,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-//    val implementedRoutes = remember {
-//        setOf(
-//            // ── Home & Settings ──
-//            "home",
-//            "settings",
-//            "profile-settings",
-//            "home_organization_profile",
-//            "home_branch_management",
-//            "home_department_teams",
-//            "home_designation",
-////            "home_role_management",
-////            "home_warehouse_management",
-////            "home_opening_balance",
-//
-//            // ── Sales ──
-//            "sales_lead",
-//            "create_lead",
-//            "view_lead",
-//            "edit_lead",
-//            "sales_customers",
-//            "create_customer",
-//            "view_customer",
-//            "edit_customer",
-//            "view_customer_recent",
-//            "sales_measurements",
-//            "sales_sales_orders",
-//            "create_order",
-//            "order_overview",
-//            "create_order_review",
-//            "sales_orders",
-//            "order_management_overview",
-//            "sales_pricing_overview",
-//            "create_garment_pricing",
-//            "garment_pricing_list",
-//            "sales_pricing_quotation",
-//            "create_quotation",
-////            "sales_payment_and_billing",
-////            "payment_detail",
-//            "sales_settings",
-//            "sales_garment_type",
-//
-//            // ── Finance ──
-//            "finance_sales_invoices",
-//            "finance_invoice_detail",
-////            "finance_purchase_invoices",
-////            "finance_purchase_invoice_detail",
-//            "finance_customers",
-////            "finance_suppliers",
-////            "finance_supplier_detail",
-//            "finance_expenses",
-//            "finance_chart_of_accounts",
-//            "finance_journal_screen",
-//            "finance_trial_balance",
-//            "finance_ledger",
-////            "finance_payments_received",
-////            "payment_detail_screen",
-////            "finance_payments_mode",
-////            "payment_mode_detail",
-//
-//            // ── Inventory ──
-//            "inventory_items",
-//            "inventory_create_item",
-//            "inventory_item_detail",
-////            "inventory_low_stock_alerts",
-////            "inventory_create_purchase_order",
-////            "inventory_item_groups",
-////            "inventory_create_item_group",
-//
-//            // ── HR ──
-//            "hr_all_employees",
-//            "hr_employee_onboarding",
-////            "hr_attendance",
-////            "hr_attendance_detail",
-//
-//            // ── Logistics ──
-////            "logistics_delivery",
-////            "delivery_detail",
-////            "logistics_order_tracking",
-////            "tracking_overview",
-//
-//            // ── Services ──
-////            "services_customer_feedback",
-////            "feedback_detail",
-////            "services_alteration_management",
-////            "create_alteration",
-////            "services_service_request",
-////            "create_request",
-////            "review_services",
-//
-//            // ── Reports ──
-////            "reports_sales",
-////            "reports_inventory",
-////            "reports_inventory_stock_summary",
-////            "reports_inventory_low_stock",
-////            "reports_inventory_warehouse_report",
-////            "reports_inventory_purchase_report",
-////            "reports_inventory_dead_stock",
-////            "reports_finance",
-////            "reports_finance_profit_and_loss_report"
-//        )
-//    }
     val implementedRoutes = remember {
         setOf(
             // ── Home & Settings ──
@@ -1081,6 +991,13 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "reports_fin_payment_mode",
             "reports_fin_balance_pending",
             "reports_fin_overdue_payment",
+            "reports_fin_gst_sales",
+            "reports_fin_branch_sales",
+            "reports_fin_branch_expenses",
+            "reports_fin_branch_pnl",
+            "reports_fin_branch_outstanding",
+            "reports_fin_branch_collection",
+            "reports_fin_performance_comparison",
 
             // ── Inventory report sub-screens ──
             "reports_inv_stock_summary",
@@ -1135,7 +1052,7 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                 showAccessRestrictedDialog = true
                 return
             }
-        } else if (mapping != null) {
+        }else if (mapping != null) {
             val (module, feature) = mapping
             val requiredAction = overrideAction ?: permissionViewModel.getRouteAction(navKey)
 
@@ -1263,35 +1180,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
 
     val isAccountSetupPending by AccountSetupRedirectManager.isSetupPending.collectAsStateWithLifecycle()
 
-    // Commented out extra initial startup APIs so only HomeDashboardScreen data loads on launch
-    // LaunchedEffect(isAccountSetupPending) {
-    //     if (!isAccountSetupPending) {
-    //         permissionViewModel.fetchPlanLimitsAndModules(forceRefreshModules = false)
-    //     }
-    // }
-
-    // LaunchedEffect(token, userEntity, isAccountSetupPending) {
-    //     // Trigger post-login APIs only after a complete authenticated user session is persisted
-    //     if (token.isNotEmpty() && userEntity != null && !isAccountSetupPending) {
-    //         profileViewModel.loadOrganization(token)
-    //         topbarEventViewModel.fetchNotifications()
-    //         topbarEventViewModel.fetchBusinessAgenda()
-    //
-    //         // Connect real-time Socket using BuildConfig.BASE_URL (trimmed to avoid double slashes)
-    //         topbarEventViewModel.startRealtimeSync(
-    //             baseUrl = BuildConfig.BASE_URL.trimEnd('/'),
-    //             accessToken = token,
-    //             memberId = userEntity?.memberId.orEmpty(),
-    //             organizationId = userEntity?.organizationId.orEmpty()
-    //         )
-    //
-    //         // Fetch Firebase device token and register it with backend for background/offline push notifications
-    //         FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmToken ->
-    //             topbarEventViewModel.syncFcmTokenToServer(fcmToken)
-    //         }
-    //     }
-    // }
-
     LaunchedEffect(editOverviewState) {
         if (editOrderId == null) return@LaunchedEffect
         when (val s = editOverviewState) {
@@ -1301,7 +1189,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                 editOrderId = null
             }
             is OrderOverviewState.Error -> {
-//                Toast.makeText(context, "Failed to load order for editing", Toast.LENGTH_SHORT).show()
                 editOrderId = null
             }
             else -> Unit
@@ -1369,6 +1256,7 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
         onSetSalesSettingsMode = { isSalesSettingsMode = it },
         onClearStateForScreen = { scr ->
             when (scr) {
+                "module_upgrade_paywall" -> paywallModuleConfig = null
                 "hr_create_leave_policy" -> selectedLeavePolicyIdForEdit = null
                 "hr_view_leave_policy" -> selectedLeavePolicyIdForView = null
                 "hr_add_edit_piece_rate" -> selectedPieceRateIdForEdit = null
@@ -1497,24 +1385,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
         onDismiss = { showExitDialog = false }
     )
 
-//    // Free Trial status popover dialog
-//    val activeTrial = trialInfo
-//    if (showTrialDialog && activeTrial != null && activeTrial.isTrial) {
-//        TrialStatusDialog(
-//            trial = activeTrial,
-//            onDismiss = { showTrialDialog = false },
-//            onComparePlans = {
-//                showTrialDialog = false
-//                val targetPortal = portalName.ifBlank { "" }
-//                val pricingUrl = "http://tailor.cuso.in/$targetPortal/home/settings/pricing"
-//                val browserIntent = Intent(Intent.ACTION_VIEW, pricingUrl.toUri()).apply {
-//                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-//                }
-//                context.startActivity(browserIntent)
-//            }
-//        )
-//    }
-
     // Persist subscription lock state locally so reopening the app enforces access immediately
     val trialPrefs = remember(context) {
         context.getSharedPreferences("cuso_trial_cache", Context.MODE_PRIVATE)
@@ -1563,16 +1433,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             permissionViewModel.fetchPlanLimitsAndModules(forceRefreshModules = true)
         }
     }
-
-//    // Periodic silent check in case subscription status changes on the backend while app is open
-//    LaunchedEffect(token, isAccountSetupPending) {
-//        if (token.isNotEmpty() && !isAccountSetupPending) {
-//            while (true) {
-//                delay(30_000L)
-//                permissionViewModel.fetchPlanLimitsAndModules(forceRefreshModules = false)
-//            }
-//        }
-//    }
 
     // Keep local cache synced with the latest subscription status from API
     LaunchedEffect(planLimits, currentUserId, hasEndDateElapsed) {
@@ -1630,20 +1490,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             !isPlanActive
         }
     }
-
-//    // Refresh subscription status whenever app returns to foreground (e.g. after browser payment)
-//    val lifecycleOwner = LocalLifecycleOwner.current
-//    DisposableEffect(lifecycleOwner, token, isAccountSetupPending) {
-//        val observer = LifecycleEventObserver { _, event ->
-//            if (event == Lifecycle.Event.ON_RESUME && token.isNotEmpty() && !isAccountSetupPending) {
-//                permissionViewModel.fetchPlanLimitsAndModules(forceRefreshModules = false)
-//            }
-//        }
-//        lifecycleOwner.lifecycle.addObserver(observer)
-//        onDispose {
-//            lifecycleOwner.lifecycle.removeObserver(observer)
-//        }
-//    }
 
     if (shouldShowSubscriptionGuard) {
         val sub = planLimits?.subscription
@@ -3027,23 +2873,6 @@ private data class RecentCustomer(
 private val CustomerAvatarPalette = listOf(
     Color(0xFFF59E0B), Color(0xFF3B82F6), Color(0xFFEC4899), Color(0xFF10B981), Color(0xFF6366F1)
 )
-
-//private fun mapOperationsToCustomers(ops: List<OperationItem>): List<RecentCustomer> {
-//    return ops.distinctBy { it.customer }.take(5).mapIndexed { index, op ->
-//        val nameParts = op.customer.trim().split(" ").filter { it.isNotBlank() }
-//        val initials = nameParts.take(2).joinToString("") { it.first().uppercase() }.ifBlank { "?" }
-//        val prettyName = nameParts.joinToString(" ") { word ->
-//            word.lowercase().replaceFirstChar { it.uppercase() }
-//        }
-//        RecentCustomer(
-//            id = op.customerId.orEmpty(),
-//            name = prettyName.ifBlank { op.customer },
-//            role = op.type,
-//            initials = initials,
-//            avatarColor = CustomerAvatarPalette[index % CustomerAvatarPalette.size]
-//        )
-//    }
-//}
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable

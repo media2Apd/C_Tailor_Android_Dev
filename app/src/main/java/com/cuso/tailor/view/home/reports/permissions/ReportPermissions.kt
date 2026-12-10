@@ -44,7 +44,28 @@ object ReportPermissions {
         "advancePayments",
         "paymentModes",
         "balancePending",
-        "overduePayments"
+        "overduePayments",
+        "reports_fin_gstr1",
+        "reports_fin_gstr3b",
+        "reports_fin_input_gst",
+        "reports_fin_output_gst",
+        "reports_fin_gst_breakup",
+        "reports_fin_gst_summary",
+        "reports_fin_revenue_expense",
+        "reports_fin_receivables_aging",
+        "reports_fin_payables_aging",
+        "reports_fin_advance_payment",
+        "reports_fin_payment_mode",
+        "reports_fin_payment_collection",
+        "reports_fin_balance_pending",
+        "reports_fin_overdue_payment",
+        "gstWiseRegister",
+        "branchSalesRevenue",
+        "branchExpenses",
+        "branchProfitLoss",
+        "branchOutstandingPayments",
+        "BranchCollectionSummaryReport",
+        "branchFinancialComparison"
     )
 
     val INVENTORY_REPORT_KEYS = listOf(

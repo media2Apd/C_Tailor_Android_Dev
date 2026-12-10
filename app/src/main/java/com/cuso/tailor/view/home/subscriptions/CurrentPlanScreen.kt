@@ -40,6 +40,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -91,7 +94,13 @@ import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
-
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 @Composable
 fun CurrentPlanScreen(
     permissionViewModel: PermissionViewModel = hiltViewModel(),
@@ -102,7 +111,34 @@ fun CurrentPlanScreen(
 ) {
     val tokens = LocalAppTokens.current
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var portalName by remember { mutableStateOf("") }
+    var isNavigating by remember { mutableStateOf(false) }
+
+    val customTabsIntent = remember {
+        CustomTabsIntent.Builder()
+            .setShowTitle(true)
+            .build()
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isNavigating = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(isNavigating) {
+        if (isNavigating) {
+            delay(3000)
+            isNavigating = false
+        }
+    }
 
     val planLimits by permissionViewModel.planLimits.collectAsStateWithLifecycle()
     val includedModules by permissionViewModel.includedPlanModules.collectAsStateWithLifecycle()
@@ -112,8 +148,8 @@ fun CurrentPlanScreen(
     LaunchedEffect(Unit) {
         permissionViewModel.fetchPlanLimitsAndModules(forceRefreshModules = true)
 
-        // Load portalName dynamically from Room settings table
-        withContext(Dispatchers.IO) {
+        // Load portalName on IO dispatcher and assign Compose state on Main thread
+        val loadedPortal = withContext(Dispatchers.IO) {
             try {
                 val db = EntryPointAccessors.fromApplication(
                     context.applicationContext,
@@ -123,27 +159,30 @@ fun CurrentPlanScreen(
                 cursor.use {
                     if (it.moveToFirst()) {
                         val colIndex = it.getColumnIndex("portalName")
-                        if (colIndex != -1) {
-                            portalName = it.getString(colIndex).orEmpty()
-                        }
+                        if (colIndex != -1) it.getString(colIndex).orEmpty() else ""
+                    } else {
+                        ""
                     }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
+                ""
             }
         }
+        portalName = loadedPortal
     }
 
-    val targetPortal = portalName.trim()
-    val pricingUrl = if (targetPortal.isNotEmpty()) {
-        "http://tailor.cuso.in/$targetPortal/home/settings/pricing"
+    val targetPortal = portalName.trim().trim('/')
+    val encodedPortal = if (targetPortal.isNotEmpty()) Uri.encode(targetPortal) else ""
+    val pricingUrl = if (encodedPortal.isNotEmpty()) {
+        "https://tailor.cuso.in/$encodedPortal/home/settings/pricing"
     } else {
-        "http://tailor.cuso.in/home/settings/pricing"
+        "https://tailor.cuso.in/home/settings/pricing"
     }
-    val billingUrl = if (targetPortal.isNotEmpty()) {
-        "http://tailor.cuso.in/$targetPortal/home/settings/billing"
+    val billingUrl = if (encodedPortal.isNotEmpty()) {
+        "https://tailor.cuso.in/$encodedPortal/home/settings/billing"
     } else {
-        "http://tailor.cuso.in/home/settings/billing"
+        "https://tailor.cuso.in/home/settings/billing"
     }
 
     Column(
@@ -210,16 +249,31 @@ fun CurrentPlanScreen(
                     data = planLimits!!,
                     includedModules = includedModules,
                     onManagePayment = {
-                        openExternalPortalUrl(context, pricingUrl)
-                        onManagePayment()
+                        if (!isNavigating) {
+                            isNavigating = true
+                            openExternalPortalUrl(context, pricingUrl, customTabsIntent) {
+                                isNavigating = false
+                            }
+                            onManagePayment()
+                        }
                     },
                     onCancelSubscription = {
-                        openExternalPortalUrl(context, billingUrl)
-                        onCancelSubscription()
+                        if (!isNavigating) {
+                            isNavigating = true
+                            openExternalPortalUrl(context, billingUrl, customTabsIntent) {
+                                isNavigating = false
+                            }
+                            onCancelSubscription()
+                        }
                     },
                     onUpgradePlan = {
-                        openExternalPortalUrl(context, pricingUrl)
-                        onUpgradePlan()
+                        if (!isNavigating) {
+                            isNavigating = true
+                            openExternalPortalUrl(context, pricingUrl, customTabsIntent) {
+                                isNavigating = false
+                            }
+                            onUpgradePlan()
+                        }
                     }
                 )
             }
@@ -1110,12 +1164,50 @@ private fun TrialFeatureHighlightRow(text: String) {
  */
 fun formatTrialEndDate(isoString: String?): String = formatPlanDate(isoString)
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 /**
- * Opens the external web portal pricing or billing URL in the default browser.
+ * Opens the web portal pricing or billing URL in an in-app Chrome Custom Tab,
+ * falling back to the default browser if Custom Tabs are unavailable.
  */
-private fun openExternalPortalUrl(context: Context, url: String) {
-    val browserIntent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+private fun openExternalPortalUrl(
+    context: Context,
+    url: String,
+    customTabsIntent: CustomTabsIntent,
+    onFailure: () -> Unit = {}
+) {
+    val uri = url.toUri()
+    val activity = context.findActivity()
+    try {
+        if (activity != null) {
+            customTabsIntent.launchUrl(activity, uri)
+        } else {
+            val newTaskIntent = CustomTabsIntent.Builder()
+                .setShowTitle(true)
+                .build().apply {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            newTaskIntent.launchUrl(context, uri)
+        }
+    } catch (_: Exception) {
+        try {
+            val fallbackIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+                if (activity == null) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            (activity ?: context).startActivity(fallbackIntent)
+        } catch (_: Exception) {
+            onFailure()
+            Toast.makeText(
+                context.applicationContext,
+                "No browser app found to open this page",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
-    context.startActivity(browserIntent)
 }

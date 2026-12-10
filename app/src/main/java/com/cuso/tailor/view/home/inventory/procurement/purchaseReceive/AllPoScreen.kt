@@ -2,6 +2,7 @@ package com.cuso.tailor.view.home.inventory.procurement.purchaseReceive
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,10 +56,20 @@ import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.composable.PaginatedDataList
 import com.cuso.tailor.view.composable.SearchFilterBar
 import com.cuso.tailor.view.composable.StatusBadge
+import com.cuso.tailor.utils.PagingUiState
+import com.cuso.tailor.view.composable.DatePickerField
+import com.cuso.tailor.view.composable.FilterDrawer
+import com.cuso.tailor.view.composable.FilterOption
+import com.cuso.tailor.view.composable.FilterSection
+import com.cuso.tailor.view.composable.FormLabel
 import com.cuso.tailor.view.composable.TitleBar
+import com.cuso.tailor.view.composable.rememberFilterDrawerState
 import com.cuso.tailor.view.home.paywall.PermissionAction
 import com.cuso.tailor.viewmodel.InventoryViewModel
 import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun AllOrdersScreen(
@@ -70,6 +81,15 @@ fun AllOrdersScreen(
 ) {
     val tokens = LocalAppTokens.current
     var searchQuery by remember { mutableStateOf("") }
+    val filterDrawerState = rememberFilterDrawerState()
+
+    // Applied and draft filter states
+    var appliedFromDate by remember { mutableStateOf("") }
+    var appliedToDate by remember { mutableStateOf("") }
+    var draftFromDate by remember { mutableStateOf("") }
+    var draftToDate by remember { mutableStateOf("") }
+    var selectedStatuses by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedBilled by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val receivesPagingState by viewModel.receivesPagingState.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
@@ -83,6 +103,88 @@ fun AllOrdersScreen(
             delay(400)
             viewModel.fetchAllReceives(search = searchQuery.trim().ifBlank { null })
         }
+    }
+
+    LaunchedEffect(filterDrawerState.isOpen) {
+        if (filterDrawerState.isOpen) {
+            draftFromDate = appliedFromDate
+            draftToDate = appliedToDate
+        }
+    }
+
+    val filterSections = remember(selectedStatuses, selectedBilled) {
+        listOf(
+            FilterSection(
+                title = "Status",
+                isMultiSelect = true,
+                options = listOf("Completed", "Cancelled").map { label ->
+                    FilterOption(
+                        id = label.lowercase(),
+                        label = label,
+                        isSelected = label in selectedStatuses
+                    )
+                }
+            ),
+            FilterSection(
+                title = "Billed",
+                isMultiSelect = true,
+                options = listOf("Fully Billed", "Partially Billed", "Not Billed").map { label ->
+                    FilterOption(
+                        id = label.lowercase().replace(" ", "_"),
+                        label = label,
+                        isSelected = label in selectedBilled
+                    )
+                }
+            )
+        )
+    }
+
+    val activeFilterCount = (if (appliedFromDate.isNotBlank()) 1 else 0) +
+            (if (appliedToDate.isNotBlank()) 1 else 0) +
+            selectedStatuses.size +
+            selectedBilled.size
+
+    val filteredReceives = remember(
+        receivesPagingState.items,
+        appliedFromDate,
+        appliedToDate,
+        selectedStatuses,
+        selectedBilled
+    ) {
+        val fromEpoch = parseReceiveDateMillis(appliedFromDate)
+        val toEpoch = parseReceiveDateMillis(appliedToDate)
+
+        receivesPagingState.items.filter { receive ->
+            val receiveMillis = parseReceiveDateMillis(receive.receiveDate)
+            val matchesFromDate = fromEpoch == null || (receiveMillis != null && receiveMillis >= fromEpoch)
+            val matchesToDate = toEpoch == null || (receiveMillis != null && receiveMillis <= toEpoch)
+
+            val matchesStatus = selectedStatuses.isEmpty() ||
+                    selectedStatuses.any { it.equals(receive.status, ignoreCase = true) }
+
+            val matchesBilled = selectedBilled.isEmpty() || selectedBilled.any { label ->
+                when (label) {
+                    "Fully Billed" -> receive.billingStatus.equals("Fully Billed", ignoreCase = true) ||
+                            receive.billingStatus.equals("Billed", ignoreCase = true)
+                    "Partially Billed" -> receive.billingStatus.equals("Partially Billed", ignoreCase = true) ||
+                            receive.billingStatus.equals("Partial", ignoreCase = true)
+                    "Not Billed" -> receive.billingStatus.equals("Not Billed", ignoreCase = true) ||
+                            receive.billingStatus.equals("Unbilled", ignoreCase = true)
+                    else -> false
+                }
+            }
+
+            matchesFromDate && matchesToDate && matchesStatus && matchesBilled
+        }
+    }
+
+    val displayPagingState = remember(receivesPagingState, filteredReceives) {
+        PagingUiState(
+            items = filteredReceives,
+            isInitialLoading = receivesPagingState.isInitialLoading,
+            isLoadingMore = receivesPagingState.isLoadingMore,
+            canLoadMore = receivesPagingState.canLoadMore
+        )
     }
 
     Box(
@@ -110,14 +212,18 @@ fun AllOrdersScreen(
                     onQueryChange = { searchQuery = it },
                     placeholder = "Search Customers or PO...",
                     showFilterIcon = true,
-                    onFilterClick = onFilterClick,
+                    filterCount = activeFilterCount,
+                    onFilterClick = {
+                        filterDrawerState.open()
+                        onFilterClick()
+                    },
                     height = tokens.fieldHeight
                 )
 
                 HorizontalDivider(color = grey_border.copy(alpha = 0.5f), thickness = 2.dp)
 
                 when {
-                    errorMessage != null && receivesPagingState.items.isEmpty() && !receivesPagingState.isInitialLoading -> {
+                    errorMessage != null && displayPagingState.items.isEmpty() && !displayPagingState.isInitialLoading -> {
                         AppErrorState(
                             title = "Failed to load orders",
                             message = errorMessage ?: "Something went wrong. Please check your connection.",
@@ -125,7 +231,7 @@ fun AllOrdersScreen(
                         )
                     }
 
-                    !receivesPagingState.isInitialLoading && receivesPagingState.items.isEmpty() -> {
+                    !displayPagingState.isInitialLoading && displayPagingState.items.isEmpty() -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text("No purchase receives found.", color = mutedText, fontSize = tokens.bodyMedium)
                         }
@@ -133,7 +239,7 @@ fun AllOrdersScreen(
 
                     else -> {
                         PaginatedDataList(
-                            state = receivesPagingState,
+                            state = displayPagingState,
                             onLoadMore = { viewModel.loadMoreReceives() },
                             modifier = Modifier.fillMaxSize()
                         ) { receiveItem ->
@@ -148,7 +254,68 @@ fun AllOrdersScreen(
                 }
             }
         }
+
+        // Reusable FilterDrawer overlay above FabScaffold
+        FilterDrawer(
+            state = filterDrawerState,
+            title = "Filter Receives",
+            sections = filterSections,
+            onApply = { updatedSections ->
+                appliedFromDate = draftFromDate
+                appliedToDate = draftToDate
+                selectedStatuses = updatedSections
+                    .firstOrNull { it.title == "Status" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+                selectedBilled = updatedSections
+                    .firstOrNull { it.title == "Billed" }
+                    ?.options?.filter { it.isSelected }?.map { it.label }?.toSet()
+                    ?: emptySet()
+            },
+            onClearAll = {
+                draftFromDate = ""
+                draftToDate = ""
+                appliedFromDate = ""
+                appliedToDate = ""
+                selectedStatuses = emptySet()
+                selectedBilled = emptySet()
+            }
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f)
+            ) {
+                FormLabel(text = "From Date")
+                DatePickerField(
+                    value = draftFromDate,
+                    onDateSelected = { draftFromDate = it }
+                )
+                FormLabel(text = "To Date")
+                DatePickerField(
+                    value = draftToDate,
+                    onDateSelected = { draftToDate = it }
+                )
+            }
+        }
     }
+}
+
+private fun parseReceiveDateMillis(raw: String?): Long? {
+    if (raw.isNullOrBlank()) return null
+    val dateOnly = raw.substringBefore("T").trim()
+    val patterns = listOf("yyyy-MM-dd", "dd-MM-yyyy", "dd/MM/yyyy")
+    for (pattern in patterns) {
+        try {
+            val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                isLenient = false
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            val parsed = sdf.parse(dateOnly)
+            if (parsed != null) return parsed.time
+        } catch (_: Exception) {
+        }
+    }
+    return null
 }
 
 @Composable

@@ -37,6 +37,7 @@ import com.cuso.tailor.model.finance.GstSalesPurchaseItemDto
 import com.cuso.tailor.model.finance.GstSalesPurchaseRateComparisonDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.exportAnyDataToCsvDownloads
+import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.utils.shareAnyDataAsCsv
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.home.DonutChartCard
@@ -71,7 +72,7 @@ fun GstWiseRegisterScreen(
         listOf(
             ReportMetricSpec(
                 label = if (registerType == "sales") "TOTAL SALES VALUE" else "TOTAL PURCHASE VALUE",
-                value = "₹${kpis?.totalValue ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalValue ?: 0.0}",
                 subtitle = "Gross transaction volume",
                 icon = Icons.Default.AttachMoney,
                 iconBgColor = greenBg,
@@ -79,7 +80,7 @@ fun GstWiseRegisterScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL TAXABLE VALUE",
-                value = "₹${kpis?.totalTaxable ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalTaxable ?: 0.0}",
                 subtitle = "Base amount without tax",
                 icon = Icons.Default.Receipt,
                 iconBgColor = primary_light,
@@ -87,7 +88,7 @@ fun GstWiseRegisterScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL GST AMOUNT",
-                value = "₹${kpis?.totalGst ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalGst ?: 0.0}",
                 subtitle = "Total tax pool",
                 icon = Icons.Default.AccountBalance,
                 iconBgColor = yellowBg,
@@ -112,9 +113,9 @@ fun GstWiseRegisterScreen(
             if (registerType == "sales") "Customer Name" to 160.dp else "Supplier Name" to 160.dp,
             "Product / Item Name" to 180.dp,
             "Qty" to 100.dp,
-            "Taxable Value (₹)" to 150.dp,
-            "GST Amount (₹)" to 140.dp,
-            "Total Amount (₹)" to 150.dp
+            "Taxable Value (${formatCurrency()})" to 150.dp,
+            "GST Amount (${formatCurrency()})" to 140.dp,
+            "Total Amount (${formatCurrency()})" to 150.dp
         )
     }
 
@@ -229,7 +230,7 @@ fun GstWiseRegisterScreen(
                                 val legends = distributionList.map {
                                     LegendItemData(
                                         label = it.label,
-                                        count = "₹${"%.2f".format(it.amount)} (${it.percentage.toInt()}%)",
+                                        count = "${formatCurrency()}${"%.2f".format(it.amount)} (${it.percentage.toInt()}%)",
                                         color = try {
                                             Color(it.color.toColorInt())
                                         } catch (_: Exception) {
@@ -241,7 +242,7 @@ fun GstWiseRegisterScreen(
                                 DonutChartCard(
                                     title = "GST Rate Distribution",
                                     subtitle = "Visual tax breakdown grouped by rate slabs",
-                                    centerValue = "₹${kpis?.totalGst?.toInt() ?: 0}",
+                                    centerValue = "${formatCurrency()}${kpis?.totalGst?.toInt() ?: 0}",
                                     centerLabel = "TOTAL",
                                     segments = segments,
                                     legends = legends
@@ -326,13 +327,13 @@ fun GstWiseRegisterScreen(
                                                 Text("${row.quantity}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 150.dp) {
-                                                Text("₹${row.taxableValue}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.taxableValue}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 140.dp) {
-                                                Text("₹${row.totalTax}", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = greentext)
+                                                Text("${formatCurrency()}${row.totalTax}", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = greentext)
                                             }
                                             ReportTableCell(width = 150.dp) {
-                                                Text("₹${row.grandTotal}", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                                Text("${formatCurrency()}${row.grandTotal}", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                                             }
                                         }
                                     }

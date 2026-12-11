@@ -44,6 +44,7 @@ import com.cuso.tailor.ui.theme.purpleText
 import com.cuso.tailor.ui.theme.title_color
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
+import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.FabScaffold
 import com.cuso.tailor.view.composable.ListSkeleton
 import com.cuso.tailor.view.composable.TitleBar
@@ -73,7 +74,7 @@ fun Gstr3bSummaryReportScreen(
         listOf(
             ReportMetricSpec(
                 label = "TOTAL OUTPUT TAX",
-                value = "₹${kpis?.totalOutputTax ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalOutputTax ?: 0.0}",
                 subtitle = "Sales liability",
                 icon = Icons.Default.AttachMoney,
                 iconBgColor = greenBg,
@@ -81,7 +82,7 @@ fun Gstr3bSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "ELIGIBLE INPUT TAX CREDIT",
-                value = "₹${kpis?.eligibleItc ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.eligibleItc ?: 0.0}",
                 subtitle = "Purchase ITC available",
                 icon = Icons.Default.Verified,
                 iconBgColor = primary_light,
@@ -89,7 +90,7 @@ fun Gstr3bSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "NET GST LIABILITY",
-                value = "₹${kpis?.netGstLiability ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.netGstLiability ?: 0.0}",
                 subtitle = "Output minus Eligible ITC",
                 icon = Icons.Default.AccountBalance,
                 iconBgColor = yellowBg,
@@ -97,7 +98,7 @@ fun Gstr3bSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "TAX PAID",
-                value = "₹${kpis?.taxPaid ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.taxPaid ?: 0.0}",
                 subtitle = "Cash challan remitted",
                 icon = Icons.Default.CheckCircle,
                 iconBgColor = purpleBg,
@@ -160,16 +161,16 @@ fun Gstr3bSummaryReportScreen(
                                             Text(row.particulars, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
                                         }
                                         ReportTableCell(width = 140.dp) {
-                                            Text(row.taxableValue?.let { "₹$it" } ?: "—", fontSize = 13.sp, color = TextSecondary)
+                                            Text(row.taxableValue?.let { "${formatCurrency()}$it" } ?: "—", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 120.dp) {
-                                            Text("₹${row.igst}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.igst}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 120.dp) {
-                                            Text("₹${row.cgst}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.cgst}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 120.dp) {
-                                            Text("₹${row.sgst}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.sgst}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                     }
                                 }

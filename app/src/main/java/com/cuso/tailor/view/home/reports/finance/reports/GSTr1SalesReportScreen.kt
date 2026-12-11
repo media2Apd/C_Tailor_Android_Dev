@@ -34,6 +34,7 @@ import com.cuso.tailor.ui.theme.purpleText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.PagingUiState
+import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.FilterOption
 import com.cuso.tailor.view.composable.FilterSection
 import com.cuso.tailor.view.composable.FilterSectionType
@@ -65,7 +66,7 @@ fun Gstr1SalesReportScreen(
         listOf(
             ReportMetricSpec(
                 label = "TOTAL SALES (GROSS)",
-                value = "₹${gstr1Summary?.totalInvoiceValue ?: 0.0}",
+                value = "${formatCurrency()}${gstr1Summary?.totalInvoiceValue ?: 0.0}",
                 subtitle = "${gstr1Summary?.totalInvoices ?: 0} Invoices Generated",
                 icon = Icons.Default.AttachMoney,
                 iconBgColor = greenBg,
@@ -73,7 +74,7 @@ fun Gstr1SalesReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL TAXABLE VALUE",
-                value = "₹${gstr1Summary?.totalTaxableValue ?: 0.0}",
+                value = "${formatCurrency()}${gstr1Summary?.totalTaxableValue ?: 0.0}",
                 subtitle = "Base revenue without tax",
                 icon = Icons.AutoMirrored.Filled.TrendingUp,
                 iconBgColor = primary_light,
@@ -81,7 +82,7 @@ fun Gstr1SalesReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL OUTPUT GST",
-                value = "₹${gstr1Summary?.totalTaxAmount ?: 0.0}",
+                value = "${formatCurrency()}${gstr1Summary?.totalTaxAmount ?: 0.0}",
                 subtitle = "CGST + SGST + IGST liability",
                 icon = Icons.Default.Receipt,
                 iconBgColor = yellowBg,
@@ -183,27 +184,27 @@ fun Gstr1SalesReportScreen(
                 }
 
                 ReportTableCell(width = 130.dp) {
-                    Text("₹${item.taxableValue}", fontSize = 13.sp, color = TextSecondary)
+                    Text("${formatCurrency()}${item.taxableValue}", fontSize = 13.sp, color = TextSecondary)
                 }
 
                 ReportTableCell(width = 110.dp) {
-                    Text("₹${item.cgstAmount}", fontSize = 13.sp, color = TextSecondary)
+                    Text("${formatCurrency()}${item.cgstAmount}", fontSize = 13.sp, color = TextSecondary)
                 }
 
                 ReportTableCell(width = 110.dp) {
-                    Text("₹${item.sgstAmount}", fontSize = 13.sp, color = TextSecondary)
+                    Text("${formatCurrency()}${item.sgstAmount}", fontSize = 13.sp, color = TextSecondary)
                 }
 
                 ReportTableCell(width = 110.dp) {
-                    Text("₹${item.igstAmount}", fontSize = 13.sp, color = TextSecondary)
+                    Text("${formatCurrency()}${item.igstAmount}", fontSize = 13.sp, color = TextSecondary)
                 }
 
                 ReportTableCell(width = 120.dp) {
-                    Text("₹${item.totalTax}", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                    Text("${formatCurrency()}${item.totalTax}", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
                 }
 
                 ReportTableCell(width = 130.dp) {
-                    Text("₹${item.invoiceValue}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Primary)
+                    Text("${formatCurrency()}${item.invoiceValue}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Primary)
                 }
 
                 ReportTableActionCell(

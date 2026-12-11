@@ -24,6 +24,7 @@ import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.finance.BranchOutstandingRowDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.exportAnyDataToCsvDownloads
+import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.utils.shareAnyDataAsCsv
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.home.reports.*
@@ -54,7 +55,7 @@ fun BranchOutstandingPaymentsReportScreen(
         listOf(
             ReportMetricSpec(
                 label = "TOTAL OUTSTANDING",
-                value = "₹${kpis?.totalOutstanding ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalOutstanding ?: 0.0}",
                 subtitle = "Total unsettled receivables",
                 icon = Icons.Default.MoneyOff,
                 iconBgColor = redBg,
@@ -63,7 +64,7 @@ fun BranchOutstandingPaymentsReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL OVERDUE",
-                value = "₹${kpis?.totalOutstanding ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalOutstanding ?: 0.0}",
                 subtitle = "Past payment due date",
                 icon = Icons.Default.HourglassEmpty,
                 iconBgColor = yellowBg,
@@ -72,7 +73,7 @@ fun BranchOutstandingPaymentsReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL COLLECTED",
-                value = "₹${kpis?.totalCollection ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalCollection ?: 0.0}",
                 subtitle = "Realized invoice receipts",
                 icon = Icons.Default.Paid,
                 iconBgColor = greenBg,
@@ -96,9 +97,9 @@ fun BranchOutstandingPaymentsReportScreen(
             "Invoice Number" to 160.dp,
             "Invoice Date" to 130.dp,
             "Due Date" to 130.dp,
-            "Invoice Amount (₹)" to 150.dp,
-            "Paid Amount (₹)" to 140.dp,
-            "Outstanding Amount (₹)" to 160.dp,
+            "Invoice Amount (${formatCurrency()})" to 150.dp,
+            "Paid Amount (${formatCurrency()})" to 140.dp,
+            "Outstanding Amount (${formatCurrency()})" to 160.dp,
             "Payment Status" to 130.dp,
             "Action" to 130.dp
         )
@@ -226,13 +227,13 @@ fun BranchOutstandingPaymentsReportScreen(
                                                 Text(row.dueDate, fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 150.dp) {
-                                                Text("₹${row.invoiceAmount}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.invoiceAmount}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 140.dp) {
-                                                Text("₹${row.paidAmount}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.paidAmount}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 160.dp) {
-                                                Text("₹${row.outstandingAmount}", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = redText)
+                                                Text("${formatCurrency()}${row.outstandingAmount}", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = redText)
                                             }
                                             ReportTableCell(width = 130.dp) {
                                                 ReportTablePillBadge(text = row.paymentStatus, bgColor = redBg, textColor = redText)

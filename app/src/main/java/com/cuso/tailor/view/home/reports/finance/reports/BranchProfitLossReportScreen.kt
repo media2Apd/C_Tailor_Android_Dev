@@ -24,6 +24,7 @@ import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.finance.BranchPnlRowDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.exportAnyDataToCsvDownloads
+import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.utils.shareAnyDataAsCsv
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.home.reports.*
@@ -54,7 +55,7 @@ fun BranchPnlSummaryReportScreen(
         listOf(
             ReportMetricSpec(
                 label = "TOTAL REVENUE",
-                value = "₹${kpis?.totalRevenue ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalRevenue ?: 0.0}",
                 subtitle = "Net realized revenue",
                 icon = Icons.Default.AttachMoney,
                 iconBgColor = primary_light,
@@ -62,7 +63,7 @@ fun BranchPnlSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL EXPENSES",
-                value = "₹${kpis?.totalExpenses ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalExpenses ?: 0.0}",
                 subtitle = "Total operational spend",
                 icon = Icons.Default.AccountBalanceWallet,
                 iconBgColor = redBg,
@@ -70,7 +71,7 @@ fun BranchPnlSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "GROSS PROFIT",
-                value = "₹${kpis?.totalRevenue ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalRevenue ?: 0.0}",
                 subtitle = "Revenue minus Cost of Sales",
                 icon = Icons.Default.MonetizationOn,
                 iconBgColor = greenBg,
@@ -78,7 +79,7 @@ fun BranchPnlSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "NET PROFIT / LOSS",
-                value = "-₹${kpis?.netProfit ?: 0.0}",
+                value = "-${formatCurrency()}${kpis?.netProfit ?: 0.0}",
                 subtitle = "Bottom line profit margin",
                 icon = Icons.AutoMirrored.Filled.TrendingDown,
                 iconBgColor = redBg,
@@ -91,12 +92,12 @@ fun BranchPnlSummaryReportScreen(
     val tableColumns = remember {
         listOf(
             "Branch Name" to 220.dp,
-            "Total Revenue (₹)" to 150.dp,
-            "Cost of Sales (₹)" to 140.dp,
-            "Gross Profit (₹)" to 140.dp,
-            "Operating Expenses (₹)" to 160.dp,
-            "Other Income (₹)" to 140.dp,
-            "Net Profit / Loss (₹)" to 160.dp,
+            "Total Revenue (${formatCurrency()})" to 150.dp,
+            "Cost of Sales (${formatCurrency()})" to 140.dp,
+            "Gross Profit (${formatCurrency()})" to 140.dp,
+            "Operating Expenses (${formatCurrency()})" to 160.dp,
+            "Other Income (${formatCurrency()})" to 140.dp,
+            "Net Profit / Loss (${formatCurrency()})" to 160.dp,
             "Action" to 130.dp
         )
     }
@@ -205,7 +206,7 @@ fun BranchPnlSummaryReportScreen(
                                         val isPositive = row.netProfitLoss >= 0
                                         val pnlBadgeBg = if (isPositive) greenBg else redBg
                                         val pnlBadgeText = if (isPositive) greentext else redText
-                                        val formattedValue = if (isPositive) "+₹${row.netProfitLoss}" else "-₹${Math.abs(row.netProfitLoss)}"
+                                        val formattedValue = if (isPositive) "+${formatCurrency()}${row.netProfitLoss}" else "-${formatCurrency()}${Math.abs(row.netProfitLoss)}"
 
                                         ReportTableRow {
                                             ReportTableCell(width = 220.dp) {
@@ -217,19 +218,19 @@ fun BranchPnlSummaryReportScreen(
                                                 }
                                             }
                                             ReportTableCell(width = 150.dp) {
-                                                Text("₹${row.totalRevenue}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.totalRevenue}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 140.dp) {
-                                                Text("₹${row.costOfSales}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.costOfSales}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 140.dp) {
-                                                Text("₹${row.grossProfit}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.grossProfit}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 160.dp) {
-                                                Text("₹${row.operatingExpenses}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.operatingExpenses}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 140.dp) {
-                                                Text("₹${row.otherIncome}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.otherIncome}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 160.dp) {
                                                 ReportTablePillBadge(text = formattedValue, bgColor = pnlBadgeBg, textColor = pnlBadgeText)

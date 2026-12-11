@@ -30,6 +30,7 @@ import com.cuso.tailor.view.home.LegendItemData
 import com.cuso.tailor.view.home.reports.*
 import com.cuso.tailor.viewmodel.FinanceViewModel
 import androidx.core.graphics.toColorInt
+import com.cuso.tailor.utils.formatCurrency
 
 @Composable
 fun GstTaxBreakupReportScreen(
@@ -53,7 +54,7 @@ fun GstTaxBreakupReportScreen(
         listOf(
             ReportMetricSpec(
                 label = "TOTAL CGST",
-                value = "₹${kpis?.totalCgst ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalCgst ?: 0.0}",
                 subtitle = "Central tax component",
                 icon = Icons.Default.AttachMoney,
                 iconBgColor = greenBg,
@@ -61,7 +62,7 @@ fun GstTaxBreakupReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL SGST",
-                value = "₹${kpis?.totalSgst ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalSgst ?: 0.0}",
                 subtitle = "State tax component",
                 icon = Icons.AutoMirrored.Filled.TrendingUp,
                 iconBgColor = primary_light,
@@ -69,7 +70,7 @@ fun GstTaxBreakupReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL IGST",
-                value = "₹${kpis?.totalIgst ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalIgst ?: 0.0}",
                 subtitle = "Integrated interstate tax",
                 icon = Icons.Default.Receipt,
                 iconBgColor = yellowBg,
@@ -77,7 +78,7 @@ fun GstTaxBreakupReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL GST",
-                value = "₹${kpis?.totalGst ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalGst ?: 0.0}",
                 subtitle = "Overall tax pool",
                 icon = Icons.Default.AccountBalance,
                 iconBgColor = purpleBg,
@@ -142,7 +143,7 @@ fun GstTaxBreakupReportScreen(
                         val legends = distributionList.map {
                             LegendItemData(
                                 label = it.label,
-                                count = "₹${it.amount.toInt()}",
+                                count = "${formatCurrency()}${it.amount.toInt()}",
                                 color = try {
                                     Color(it.color.toColorInt())
                                 } catch (_: Exception) {
@@ -157,7 +158,7 @@ fun GstTaxBreakupReportScreen(
                             DonutChartCard(
                                 title = "GST Distribution",
                                 subtitle = "Visual breakdown of tax distribution",
-                                centerValue = "₹${kpis?.totalGst?.toInt() ?: 0}",
+                                centerValue = "${formatCurrency()}${kpis?.totalGst?.toInt() ?: 0}",
                                 centerLabel = "TOTAL GST",
                                 segments = segments,
                                 legends = legends
@@ -190,10 +191,10 @@ fun GstTaxBreakupReportScreen(
                                             Text(row.gstType, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
                                         }
                                         ReportTableCell(width = 150.dp) {
-                                            Text("₹${row.taxableValue}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.taxableValue}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 140.dp) {
-                                            Text("₹${row.gstAmount}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = greentext)
+                                            Text("${formatCurrency()}${row.gstAmount}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = greentext)
                                         }
                                         ReportTableCell(width = 130.dp) {
                                             Text(row.transactionCount.toString(), fontSize = 13.sp, color = TextSecondary)
@@ -238,16 +239,16 @@ fun GstTaxBreakupReportScreen(
                                             Text(row.taxType, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
                                         }
                                         ReportTableCell(width = 140.dp) {
-                                            Text("₹${row.totalLiability}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.totalLiability}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 130.dp) {
-                                            Text("₹${row.itcUtilized}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.itcUtilized}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 130.dp) {
-                                            Text("₹${row.cashPayable}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.cashPayable}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 120.dp) {
-                                            Text("₹${row.taxPaid}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.taxPaid}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 120.dp) {
                                             ReportTablePillBadge(text = badgeText, bgColor = badgeBg, textColor = badgeTextCol)

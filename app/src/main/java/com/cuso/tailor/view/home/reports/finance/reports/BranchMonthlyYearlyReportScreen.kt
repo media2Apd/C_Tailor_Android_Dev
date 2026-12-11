@@ -27,6 +27,7 @@ import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.finance.PerformanceComparisonRowDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.exportAnyDataToCsvDownloads
+import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.utils.shareAnyDataAsCsv
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.home.reports.*
@@ -58,7 +59,7 @@ fun PerformanceComparisonReportScreen(
         listOf(
             ReportMetricSpec(
                 label = "TOTAL SALES",
-                value = "₹${kpis?.totalSales ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalSales ?: 0.0}",
                 subtitle = "Gross sales volume",
                 icon = Icons.Default.AttachMoney,
                 iconBgColor = greenBg,
@@ -66,7 +67,7 @@ fun PerformanceComparisonReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL REVENUE",
-                value = "₹${kpis?.totalRevenue ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalRevenue ?: 0.0}",
                 subtitle = "Net realized revenue",
                 icon = Icons.AutoMirrored.Filled.TrendingUp,
                 iconBgColor = primary_light,
@@ -74,7 +75,7 @@ fun PerformanceComparisonReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL EXPENSES",
-                value = "₹${kpis?.totalExpenses ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalExpenses ?: 0.0}",
                 subtitle = "Operating overhead",
                 icon = Icons.Default.MoneyOff,
                 iconBgColor = redBg,
@@ -82,7 +83,7 @@ fun PerformanceComparisonReportScreen(
             ),
             ReportMetricSpec(
                 label = "NET PROFIT / LOSS",
-                value = "-₹${kpis?.netProfit ?: 0.0}",
+                value = "-${formatCurrency()}${kpis?.netProfit ?: 0.0}",
                 subtitle = "Bottom line profit",
                 icon = Icons.AutoMirrored.Filled.TrendingDown,
                 iconBgColor = redBg,
@@ -105,11 +106,11 @@ fun PerformanceComparisonReportScreen(
         listOf(
             "Branch Name" to 220.dp,
             "Period" to 130.dp,
-            "Total Sales (₹)" to 140.dp,
-            "Total Revenue (₹)" to 140.dp,
-            "Total Expenses (₹)" to 140.dp,
-            "Net Profit / Loss (₹)" to 160.dp,
-            "Previous Period Revenue (₹)" to 180.dp,
+            "Total Sales (${formatCurrency()})" to 140.dp,
+            "Total Revenue (${formatCurrency()})" to 140.dp,
+            "Total Expenses (${formatCurrency()})" to 140.dp,
+            "Net Profit / Loss (${formatCurrency()})" to 160.dp,
+            "Previous Period Revenue (${formatCurrency()})" to 180.dp,
             "Growth %" to 120.dp,
             "Action" to 140.dp
         )
@@ -246,7 +247,7 @@ fun PerformanceComparisonReportScreen(
                                     filteredRows.forEach { row ->
                                         val isPositive = row.netProfitLoss >= 0
                                         val pnlColor = if (isPositive) greentext else redText
-                                        val pnlPrefix = if (isPositive) "+₹" else "-₹"
+                                        val pnlPrefix = if (isPositive) "+${formatCurrency()}" else "-${formatCurrency()}"
 
                                         ReportTableRow {
                                             ReportTableCell(width = 220.dp) {
@@ -261,13 +262,13 @@ fun PerformanceComparisonReportScreen(
                                                 Text(row.period, fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 140.dp) {
-                                                Text("₹${row.totalSales}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.totalSales}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 140.dp) {
-                                                Text("₹${row.totalRevenue}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.totalRevenue}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 140.dp) {
-                                                Text("₹${row.totalExpenses}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.totalExpenses}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 160.dp) {
                                                 Text(
@@ -278,7 +279,7 @@ fun PerformanceComparisonReportScreen(
                                                 )
                                             }
                                             ReportTableCell(width = 180.dp) {
-                                                Text("₹${row.previousPeriodRevenue}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.previousPeriodRevenue}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 120.dp) {
                                                 ReportTablePillBadge(text = row.growthPercentage, bgColor = greenBg, textColor = greentext)

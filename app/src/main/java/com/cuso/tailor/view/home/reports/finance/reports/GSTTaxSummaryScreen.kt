@@ -30,6 +30,7 @@ import com.cuso.tailor.view.home.DonutSegment
 import com.cuso.tailor.view.home.reports.*
 import com.cuso.tailor.viewmodel.FinanceViewModel
 import androidx.core.graphics.toColorInt
+import com.cuso.tailor.utils.formatCurrency
 
 @Composable
 fun GstTaxSummaryReportScreen(
@@ -51,7 +52,7 @@ fun GstTaxSummaryReportScreen(
         listOf(
             ReportMetricSpec(
                 label = "TOTAL SALES GST",
-                value = "₹${kpis?.totalSalesGst ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalSalesGst ?: 0.0}",
                 subtitle = "Outward tax liability",
                 icon = Icons.Default.AttachMoney,
                 iconBgColor = greenBg,
@@ -59,7 +60,7 @@ fun GstTaxSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL PURCHASE GST",
-                value = "₹${kpis?.totalPurchaseGst ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalPurchaseGst ?: 0.0}",
                 subtitle = "Inward tax paid",
                 icon = Icons.AutoMirrored.Filled.TrendingUp,
                 iconBgColor = primary_light,
@@ -67,7 +68,7 @@ fun GstTaxSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "ELIGIBLE ITC",
-                value = "₹${kpis?.eligibleItc ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.eligibleItc ?: 0.0}",
                 subtitle = "Input tax credit available",
                 icon = Icons.Default.Receipt,
                 iconBgColor = yellowBg,
@@ -75,7 +76,7 @@ fun GstTaxSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "NET GST LIABILITY",
-                value = "₹${kpis?.netGstLiability ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.netGstLiability ?: 0.0}",
                 subtitle = "Final payable tax",
                 icon = Icons.Default.AccountBalance,
                 iconBgColor = purpleBg,
@@ -137,7 +138,7 @@ fun GstTaxSummaryReportScreen(
                         val legends = distributionList.map {
                             LegendItemData(
                                 label = it.label,
-                                count = "₹${it.amount.toInt()}",
+                                count = "${formatCurrency()}${it.amount.toInt()}",
                                 color = try {
                                     Color(it.color.toColorInt())
                                 } catch (_: Exception) {
@@ -150,7 +151,7 @@ fun GstTaxSummaryReportScreen(
                             DonutChartCard(
                                 title = "GST Distribution",
                                 subtitle = "Visual breakdown of tax distribution",
-                                centerValue = "₹${summaryData?.rateWiseTotals?.salesGstAmount?.toInt() ?: 0}",
+                                centerValue = "${formatCurrency()}${summaryData?.rateWiseTotals?.salesGstAmount?.toInt() ?: 0}",
                                 centerLabel = "TOTAL GST",
                                 segments = segments,
                                 legends = legends
@@ -183,19 +184,19 @@ fun GstTaxSummaryReportScreen(
                                             Text(row.gstRate, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
                                         }
                                         ReportTableCell(width = 160.dp) {
-                                            Text("₹${row.salesTaxableValue}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.salesTaxableValue}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 150.dp) {
-                                            Text("₹${row.salesGstAmount}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.salesGstAmount}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 170.dp) {
-                                            Text("₹${row.purchaseTaxableValue}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.purchaseTaxableValue}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 160.dp) {
-                                            Text("₹${row.purchaseGstAmount}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.purchaseGstAmount}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 150.dp) {
-                                            Text("₹${row.netGstDifference}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (row.netGstDifference >= 0) greentext else redText)
+                                            Text("${formatCurrency()}${row.netGstDifference}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (row.netGstDifference >= 0) greentext else redText)
                                         }
                                     }
                                 }
@@ -229,19 +230,19 @@ fun GstTaxSummaryReportScreen(
                                             Text(row.particulars, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
                                         }
                                         ReportTableCell(width = 140.dp) {
-                                            Text(row.taxableValue?.let { "₹$it" } ?: "—", fontSize = 13.sp, color = TextSecondary)
+                                            Text(row.taxableValue?.let { "${formatCurrency()}$it" } ?: "—", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 110.dp) {
-                                            Text("₹${row.igst}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.igst}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 110.dp) {
-                                            Text("₹${row.cgst}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.cgst}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 110.dp) {
-                                            Text("₹${row.sgst}", fontSize = 13.sp, color = TextSecondary)
+                                            Text("${formatCurrency()}${row.sgst}", fontSize = 13.sp, color = TextSecondary)
                                         }
                                         ReportTableCell(width = 130.dp) {
-                                            Text("₹${row.totalGst}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Primary)
+                                            Text("${formatCurrency()}${row.totalGst}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Primary)
                                         }
                                     }
                                 }

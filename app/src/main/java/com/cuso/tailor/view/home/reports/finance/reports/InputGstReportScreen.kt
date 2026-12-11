@@ -33,6 +33,7 @@ import com.cuso.tailor.ui.theme.purpleText
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.PagingUiState
+import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.MenuAction
 import com.cuso.tailor.view.home.reports.ReportInfinitelyPaginatedScaffold
 import com.cuso.tailor.view.home.reports.ReportMetricSpec
@@ -61,7 +62,7 @@ fun InputGstReportScreen(
         listOf(
             ReportMetricSpec(
                 label = "TOTAL PURCHASES (GROSS)",
-                value = "₹${summary?.totalPurchaseValue ?: 0.0}",
+                value = "${formatCurrency()}${summary?.totalPurchaseValue ?: 0.0}",
                 subtitle = "${summary?.totalBills ?: 0} Purchase Bills Incurred",
                 icon = Icons.AutoMirrored.Filled.ReceiptLong,
                 iconBgColor = greenBg,
@@ -69,7 +70,7 @@ fun InputGstReportScreen(
             ),
             ReportMetricSpec(
                 label = "TAXABLE PURCHASES",
-                value = "₹${summary?.totalTaxableValue ?: 0.0}",
+                value = "${formatCurrency()}${summary?.totalTaxableValue ?: 0.0}",
                 subtitle = "Raw materials & expenses base",
                 icon = Icons.AutoMirrored.Filled.TrendingUp,
                 iconBgColor = primary_light,
@@ -77,7 +78,7 @@ fun InputGstReportScreen(
             ),
             ReportMetricSpec(
                 label = "NET ELIGIBLE ITC",
-                value = "₹${summary?.netEligibleItc ?: 0.0}",
+                value = "${formatCurrency()}${summary?.netEligibleItc ?: 0.0}",
                 subtitle = "GSTR-3B Table 4 Tax Credit",
                 icon = Icons.Default.Verified,
                 iconBgColor = yellowBg,
@@ -85,8 +86,8 @@ fun InputGstReportScreen(
             ),
             ReportMetricSpec(
                 label = "ITC TAX SPLIT",
-                value = "C: ₹${summary?.totalCgst ?: 0} | S: ₹${summary?.totalSgst ?: 0} | I: ₹${summary?.totalIgst ?: 0}",
-                subtitle = "Reversals: ₹${summary?.vendorCreditTaxReversal ?: 0}",
+                value = "C: ${formatCurrency()}${summary?.totalCgst ?: 0} | S: ${formatCurrency()}${summary?.totalSgst ?: 0} | I: ${formatCurrency()}${summary?.totalIgst ?: 0}",
+                subtitle = "Reversals: ${formatCurrency()}${summary?.vendorCreditTaxReversal ?: 0}",
                 icon = Icons.Default.AccountBalance,
                 iconBgColor = purpleBg,
                 iconTint = purpleText
@@ -164,27 +165,27 @@ fun InputGstReportScreen(
                 }
 
                 ReportTableCell(width = 130.dp) {
-                    Text("₹${item.taxableValue}", fontSize = 13.sp, color = TextSecondary)
+                    Text("${formatCurrency()}${item.taxableValue}", fontSize = 13.sp, color = TextSecondary)
                 }
 
                 ReportTableCell(width = 110.dp) {
-                    Text("₹${item.cgstAmount}", fontSize = 13.sp, color = TextSecondary)
+                    Text("${formatCurrency()}${item.cgstAmount}", fontSize = 13.sp, color = TextSecondary)
                 }
 
                 ReportTableCell(width = 110.dp) {
-                    Text("₹${item.sgstAmount}", fontSize = 13.sp, color = TextSecondary)
+                    Text("${formatCurrency()}${item.sgstAmount}", fontSize = 13.sp, color = TextSecondary)
                 }
 
                 ReportTableCell(width = 110.dp) {
-                    Text("₹${item.igstAmount}", fontSize = 13.sp, color = TextSecondary)
+                    Text("${formatCurrency()}${item.igstAmount}", fontSize = 13.sp, color = TextSecondary)
                 }
 
                 ReportTableCell(width = 120.dp) {
-                    Text("₹${item.totalTax}", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                    Text("${formatCurrency()}${item.totalTax}", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
                 }
 
                 ReportTableCell(width = 130.dp) {
-                    Text("₹${item.billValue}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Primary)
+                    Text("${formatCurrency()}${item.billValue}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Primary)
                 }
 
                 ReportTableActionCell(

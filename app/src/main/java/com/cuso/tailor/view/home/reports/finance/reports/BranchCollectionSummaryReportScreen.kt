@@ -25,6 +25,7 @@ import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.finance.PaymentReceiptRowDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.exportAnyDataToCsvDownloads
+import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.utils.shareAnyDataAsCsv
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.home.reports.*
@@ -55,7 +56,7 @@ fun BranchCollectionSummaryReportScreen(
         listOf(
             ReportMetricSpec(
                 label = "TOTAL COLLECTION",
-                value = "₹${kpis?.totalCollection ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalCollection ?: 0.0}",
                 subtitle = "Total receipts (incl. advances)",
                 icon = Icons.Default.Payments,
                 iconBgColor = greenBg,
@@ -63,7 +64,7 @@ fun BranchCollectionSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "CASH COLLECTION",
-                value = "₹${kpis?.totalCollection ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalCollection ?: 0.0}",
                 subtitle = "Cash drawer receipts",
                 icon = Icons.Default.Payments,
                 iconBgColor = primary_light,
@@ -71,7 +72,7 @@ fun BranchCollectionSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "BANK COLLECTION",
-                value = "₹0.0",
+                value = "${formatCurrency()}0.0",
                 subtitle = "Direct bank deposits",
                 icon = Icons.Default.AccountBalance,
                 iconBgColor = light_grey,
@@ -79,7 +80,7 @@ fun BranchCollectionSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "UPI / CARD COLLECTION",
-                value = "₹0.0",
+                value = "${formatCurrency()}0.0",
                 subtitle = "Digital / POS terminal",
                 icon = Icons.Default.CreditCard,
                 iconBgColor = light_grey,
@@ -87,7 +88,7 @@ fun BranchCollectionSummaryReportScreen(
             ),
             ReportMetricSpec(
                 label = "PENDING COLLECTION",
-                value = "₹${kpis?.pendingCollection ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.pendingCollection ?: 0.0}",
                 subtitle = "Open invoice balance",
                 icon = Icons.Default.HourglassBottom,
                 iconBgColor = redBg,
@@ -107,7 +108,7 @@ fun BranchCollectionSummaryReportScreen(
             "Ref / Txn ID" to 140.dp,
             "Payment Type" to 150.dp,
             "Linked To" to 150.dp,
-            "Amount Collected (₹)" to 160.dp,
+            "Amount Collected (${formatCurrency()})" to 160.dp,
             "Action" to 130.dp
         )
     }
@@ -203,11 +204,11 @@ fun BranchCollectionSummaryReportScreen(
                                 Spacer(Modifier.height(4.dp))
 
                                 val paymentModes = listOf(
-                                    Triple("Cash", "₹800 (100%)", 1.0f),
-                                    Triple("Bank Transfer", "₹0 (0%)", 0.0f),
-                                    Triple("UPI", "₹0 (0%)", 0.0f),
-                                    Triple("Card", "₹0 (0%)", 0.0f),
-                                    Triple("Other Digital Payments", "₹0 (0%)", 0.0f)
+                                    Triple("Cash", "${formatCurrency()}800 (100%)", 1.0f),
+                                    Triple("Bank Transfer", "${formatCurrency()}0 (0%)", 0.0f),
+                                    Triple("UPI", "${formatCurrency()}0 (0%)", 0.0f),
+                                    Triple("Card", "${formatCurrency()}0 (0%)", 0.0f),
+                                    Triple("Other Digital Payments", "${formatCurrency()}0 (0%)", 0.0f)
                                 )
 
                                 paymentModes.forEach { (mode, valueText, fraction) ->
@@ -302,7 +303,7 @@ fun BranchCollectionSummaryReportScreen(
                                                 Text(row.linkedTo, fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 160.dp) {
-                                                Text("₹${row.amountCollected}", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = greentext)
+                                                Text("${formatCurrency()}${row.amountCollected}", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = greentext)
                                             }
                                             ReportTableCell(width = 130.dp) {
                                                 Text(

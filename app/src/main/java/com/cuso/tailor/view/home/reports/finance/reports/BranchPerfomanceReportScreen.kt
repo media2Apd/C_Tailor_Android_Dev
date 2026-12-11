@@ -42,6 +42,8 @@ import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.home.reports.*
 import com.cuso.tailor.viewmodel.FinanceViewModel
 import com.cuso.tailor.model.finance.BranchComparisonChartDto
+import com.cuso.tailor.utils.formatCurrency
+
 @Composable
 fun BranchPerformanceReportScreen(
     onClose: () -> Unit,
@@ -75,7 +77,7 @@ fun BranchPerformanceReportScreen(
         listOf(
             ReportMetricSpec(
                 label = "TOTAL SALES",
-                value = "₹${kpis?.totalSales ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalSales ?: 0.0}",
                 subtitle = "Gross sales volume",
                 icon = Icons.Default.AttachMoney,
                 iconBgColor = greenBg,
@@ -83,7 +85,7 @@ fun BranchPerformanceReportScreen(
             ),
             ReportMetricSpec(
                 label = "TOTAL REVENUE",
-                value = "₹${kpis?.totalRevenue ?: 0.0}",
+                value = "${formatCurrency()}${kpis?.totalRevenue ?: 0.0}",
                 subtitle = "Net revenue realized",
                 icon = Icons.AutoMirrored.Filled.TrendingUp,
                 iconBgColor = primary_light,
@@ -113,11 +115,11 @@ fun BranchPerformanceReportScreen(
         listOf(
             "Branch Name" to 220.dp,
             "Total Invoices" to 140.dp,
-            "Gross Sales (₹)" to 150.dp,
-            "Discount (₹)" to 130.dp,
-            "Taxable Value (₹)" to 150.dp,
-            "GST Amount (₹)" to 140.dp,
-            "Net Revenue (₹)" to 150.dp,
+            "Gross Sales (${formatCurrency()})" to 150.dp,
+            "Discount (${formatCurrency()})" to 130.dp,
+            "Taxable Value (${formatCurrency()})" to 150.dp,
+            "GST Amount (${formatCurrency()})" to 140.dp,
+            "Net Revenue (${formatCurrency()})" to 150.dp,
             "Action" to 120.dp
         )
     }
@@ -256,19 +258,19 @@ fun BranchPerformanceReportScreen(
                                                 Text(row.totalInvoices.toString(), fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 150.dp) {
-                                                Text("₹${row.grossSales}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.grossSales}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 130.dp) {
-                                                Text("₹${row.discount}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.discount}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 150.dp) {
-                                                Text("₹${row.taxableValue}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.taxableValue}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 140.dp) {
-                                                Text("₹${row.gstAmount}", fontSize = tokens.bodySmall, color = TextSecondary)
+                                                Text("${formatCurrency()}${row.gstAmount}", fontSize = tokens.bodySmall, color = TextSecondary)
                                             }
                                             ReportTableCell(width = 150.dp) {
-                                                Text("₹${row.netRevenue}", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                                Text("${formatCurrency()}${row.netRevenue}", fontSize = tokens.bodySmall, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                                             }
                                             ReportTableCell(width = 120.dp) {
                                                 Text(
@@ -545,7 +547,7 @@ private fun BranchSalesRevenueComparisonCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Gross: ₹${item.grossSales}  •  Net: ₹${item.netRevenue}",
+                            text = "Gross: ${formatCurrency()}${item.grossSales}  •  Net: ${formatCurrency()}${item.netRevenue}",
                             fontSize = tokens.caption,
                             fontWeight = FontWeight.Medium,
                             color = Primary

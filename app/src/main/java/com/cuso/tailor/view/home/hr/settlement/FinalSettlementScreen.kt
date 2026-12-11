@@ -25,6 +25,7 @@ import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.hr.*
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.utils.DynamicIslandManager
+import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.home.hr.exit_request.formatExitDate
 import com.cuso.tailor.view.home.hr.exit_request.resolveExitStatusColors
@@ -908,7 +909,7 @@ private fun formatSettlementAmount(amount: Double, currency: String = "INR"): St
         "USD" -> "$"
         "EUR" -> "€"
         "GBP" -> "£"
-        else -> "₹"
+        else -> formatCurrency()
     }
     return "$symbol${String.format(Locale.US, "%,.2f", amount)}"
 }

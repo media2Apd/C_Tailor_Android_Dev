@@ -998,6 +998,21 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "reports_fin_branch_outstanding",
             "reports_fin_branch_collection",
             "reports_fin_performance_comparison",
+            // Bank & Cash report sub-screens
+            "reports_fin_bank_cash_book",
+            "reports_fin_bank_wise_transactions",
+            "reports_fin_cash_collection",
+            "reports_fin_bank_reconciliation",
+            "reports_fin_daily_cash_balance",
+            "reports_fin_bank_balance_summary",
+            "reports_fin_digital_collections",
+            // Additional finance report sub-screens
+            "reports_fin_additional_sales_collection",
+            "reports_fin_additional_purchase_expenses",
+            "reports_fin_additional_accounts_receivable",
+            "reports_fin_additional_accounts_payable",
+            "reports_fin_additional_payment_management",
+            "reports_fin_additional_petty_cash",
 
             // ── Inventory report sub-screens ──
             "reports_inv_stock_summary",

@@ -857,8 +857,12 @@ data class ReportKpisDto(
     val revenueGrowth: String? = null,
     val totalExpenses: Double? = null,
     val netProfit: Double? = null,
+    val averageGrowth: String? = null,
     val totalOutstanding: Double? = null,
     val totalCollection: Double? = null,
+    val cashCollection: Double? = null,
+    val bankCollection: Double? = null,
+    val upiCardCollection: Double? = null,
     val pendingCollection: Double? = null,
     val totalInvoices: Int? = null,
     val invoicesGrowth: String? = null,
@@ -940,20 +944,56 @@ data class OutstandingPaymentResponse(
     val data: List<Any>,
     val pagination: PaginationInfo
 )
-data class CollectionSummaryResponse(
-    val success: Boolean,
-    val message: String,
-    val kpis: ReportKpisDto,
-    val data: List<Any>,
-    val pagination: PaginationInfo
+@Serializable
+data class BranchCollectionComparisonDto(
+    val branch: String = "",
+    val collected: Double = 0.0,
+    val pending: Double = 0.0
 )
+
+data class CollectionSummaryResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: ReportKpisDto? = null,
+    val paymentModeBreakdown: List<PaymentModeStatItem> = emptyList(),
+    val comparisonChart: List<BranchCollectionComparisonDto> = emptyList(),
+    val data: List<PaymentReceiptRowDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+@Serializable
+data class PerformanceRevenueTrendItemDto(
+    val slab: String = "",
+    val revenue: Double = 0.0
+)
+
+@Serializable
+data class PerformanceExpensesItemDto(
+    val slab: String = "",
+    val expenses: Double = 0.0
+)
+
+@Serializable
+data class PerformanceProfitTrendItemDto(
+    val slab: String = "",
+    val netProfit: Double = 0.0
+)
+
+@Serializable
+data class PerformanceComparisonChartsDto(
+    val monthlyRevenueTrend: List<PerformanceRevenueTrendItemDto> = emptyList(),
+    val branchRevenueComparison: List<PerformanceRevenueTrendItemDto> = emptyList(),
+    val monthlyExpensesComparison: List<PerformanceExpensesItemDto> = emptyList(),
+    val profitTrend: List<PerformanceProfitTrendItemDto> = emptyList()
+)
+
 data class PerformanceComparisonResponse(
-    val success: Boolean,
-    val message: String,
-    val kpis: ReportKpisDto,
-    val charts: Any,
-    val data: List<Any>,
-    val pagination: PaginationInfo
+    val success: Boolean = false,
+    val message: String = "",
+    val viewMode: String = "monthly",
+    val kpis: ReportKpisDto? = null,
+    val charts: PerformanceComparisonChartsDto? = null,
+    val data: List<PerformanceComparisonRowDto> = emptyList(),
+    val pagination: PaginationInfo? = null
 )
 
 
@@ -1019,13 +1059,645 @@ data class PaymentModeStatItem(
 
 @Serializable
 data class PerformanceComparisonRowDto(
+    val _id: String = "",
     val branchName: String = "",
     val branchCode: String = "",
     val period: String = "",
     val totalSales: Double = 0.0,
     val totalRevenue: Double = 0.0,
     val totalExpenses: Double = 0.0,
+    val netProfit: Double? = null,
     val netProfitLoss: Double = 0.0,
     val previousPeriodRevenue: Double = 0.0,
     val growthPercentage: String = "+0%"
+)
+
+// =============================================================================
+// 1. BANK BOOK & CASH BOOK REPORT
+// =============================================================================
+
+@Serializable
+data class BankCashBookKpisDto(
+    val openingBalance: Double = 0.0,
+    val openingGrowth: String = "0.0%",
+    val totalReceipts: Double = 0.0,
+    val receiptsGrowth: String = "0.0%",
+    val totalPayments: Double = 0.0,
+    val paymentsGrowth: String = "0.0%",
+    val closingBalance: Double = 0.0,
+    val closingGrowth: String = "0.0%"
+)
+
+@Serializable
+data class BankCashBookItemDto(
+    val _id: String = "",
+    val rawDate: String = "",
+    val date: String = "",
+    val voucherNumber: String = "",
+    val bankName: String = "",
+    val transactionDescription: String = "",
+    val type: String = "",
+    val depositAmt: Double = 0.0,
+    val withdrawalAmt: Double = 0.0,
+    val referenceNumber: String = "",
+    val depositAmtFormatted: Double? = null,
+    val withdrawalAmtFormatted: Double? = null,
+    val runningBalance: Double = 0.0
+)
+
+data class BankCashBookResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: BankCashBookKpisDto? = null,
+    val data: List<BankCashBookItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// 2. BANK-WISE TRANSACTION REPORT
+// =============================================================================
+
+@Serializable
+data class BankWiseTransactionKpisDto(
+    val totalBankBalance: Double = 0.0,
+    val balanceGrowth: String = "0.0%",
+    val totalDeposits: Double = 0.0,
+    val depositsGrowth: String = "0.0%",
+    val totalWithdrawals: Double = 0.0,
+    val withdrawalsGrowth: String = "0.0%",
+    val totalTransactions: Int = 0,
+    val transactionsGrowth: String = "0.0%"
+)
+
+@Serializable
+data class BankWiseAccountCardDto(
+    val _id: String = "",
+    val bankName: String = "",
+    val accountDisplayName: String = "",
+    val accountNumberMasked: String = "",
+    val currentBalance: Double = 0.0
+)
+
+@Serializable
+data class BankWiseTransactionItemDto(
+    val _id: String = "",
+    val bankAccountId: String = "",
+    val rawDate: String = "",
+    val transactionDate: String = "",
+    val bankName: String = "",
+    val accountDisplayName: String = "",
+    val accountNumMasked: String = "",
+    val transactionId: String = "",
+    val voucherNum: String = "",
+    val description: String = "",
+    val transactionType: String = "",
+    val depositAmt: Double = 0.0,
+    val withdrawalAmt: Double = 0.0,
+    val runningBalance: Double = 0.0,
+    val status: String = ""
+)
+
+data class BankWiseTransactionResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: BankWiseTransactionKpisDto? = null,
+    val bankCards: List<BankWiseAccountCardDto> = emptyList(),
+    val data: List<BankWiseTransactionItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// 3. CASH COLLECTION REPORT
+// =============================================================================
+
+@Serializable
+data class CashCollectionKpisDto(
+    val totalCashCollection: Double = 0.0,
+    val cashGrowth: String = "0.0%",
+    val totalTransactions: Int = 0,
+    val transactionsGrowth: String = "0.0%",
+    val totalCustomers: Int = 0,
+    val customersGrowth: String = "0.0%",
+    val pendingCashDeposits: Double = 0.0,
+    val pendingGrowth: String = "0.0%"
+)
+
+@Serializable
+data class CashCollectionItemDto(
+    val _id: String = "",
+    val collectionDate: String = "",
+    val rawDate: String = "",
+    val receiptNum: String = "",
+    val branchName: String = "",
+    val customerName: String = "",
+    val invoiceNumber: String = "",
+    val collectedBy: String = "",
+    val invoiceAmount: Double = 0.0,
+    val previousPaidAmt: Double = 0.0,
+    val cashReceived: Double = 0.0,
+    val balanceAmt: Double = 0.0,
+    val status: String = "",
+    val customerMobile: String = "",
+    val notes: String = ""
+)
+
+data class CashCollectionReportResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: CashCollectionKpisDto? = null,
+    val data: List<CashCollectionItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// 4. BANK RECONCILIATION STATEMENT
+// =============================================================================
+
+@Serializable
+data class ReconciliationSelectedBankDto(
+    val _id: String = "",
+    val name: String = "",
+    val bankName: String = ""
+)
+
+@Serializable
+data class BankReconciliationKpisDto(
+    val systemBankBalance: Double = 0.0,
+    val systemBalanceGrowth: String = "0.0%",
+    val statementBalance: Double = 0.0,
+    val statementBalanceGrowth: String = "0.0%",
+    val matchedTransactions: Int = 0,
+    val matchedGrowth: String = "0.0%",
+    val unmatchedTransactions: Int = 0,
+    val unmatchedGrowth: String = "0.0%",
+    val differenceAmount: Double = 0.0,
+    val differenceGrowth: String = "0.0%"
+)
+
+@Serializable
+data class ReconciliationStatementInfoDto(
+    val fileName: String = "",
+    val importDate: String = "",
+    val bankName: String = "",
+    val accountDisplayName: String = "",
+    val status: String = ""
+)
+
+@Serializable
+data class BankReconciliationItemDto(
+    val _id: String = "",
+    val transactionDate: String = "",
+    val description: String = "",
+    val systemVoucherNum: String = "",
+    val bankRefUtr: String = "",
+    val systemAmt: Double = 0.0,
+    val bankStatementAmt: Double = 0.0,
+    val difference: Double = 0.0,
+    val status: String = ""
+)
+
+data class BankReconciliationReportResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val selectedBankAccount: ReconciliationSelectedBankDto? = null,
+    val kpis: BankReconciliationKpisDto? = null,
+    val statementInfo: ReconciliationStatementInfoDto? = null,
+    val data: List<BankReconciliationItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// 5. DAILY CASH BALANCE REPORT
+// =============================================================================
+
+@Serializable
+data class DailyCashBalanceKpisDto(
+    val openingCashBalance: Double = 0.0,
+    val openingGrowth: String = "0.0%",
+    val totalCashReceived: Double = 0.0,
+    val receivedGrowth: String = "0.0%",
+    val totalCashPaid: Double = 0.0,
+    val paidGrowth: String = "0.0%",
+    val bankDeposit: Double = 0.0,
+    val bankDepositGrowth: String = "0.0%",
+    val closingCashBalance: Double = 0.0,
+    val closingGrowth: String = "0.0%"
+)
+
+@Serializable
+data class DailyCashSummaryItemDto(
+    val _id: String = "",
+    val date: String = "",
+    val branchName: String = "",
+    val openingBalance: Double = 0.0,
+    val cashCollection: Double = 0.0,
+    val otherCashReceipts: Double = 0.0,
+    val cashExpenses: Double = 0.0,
+    val cashPayments: Double = 0.0,
+    val bankDeposit: Double = 0.0,
+    val closingBalance: Double = 0.0
+)
+
+@Serializable
+data class DailyCashTransactionItemDto(
+    val _id: String = "",
+    val rawDate: String = "",
+    val date: String = "",
+    val voucherNumber: String = "",
+    val description: String = "",
+    val transactionType: String = "",
+    val cashIn: Double = 0.0,
+    val cashOut: Double = 0.0,
+    val branchName: String = "",
+    val enteredBy: String = "",
+    val runningBalance: Double = 0.0
+)
+
+data class DailyCashBalanceReportResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: DailyCashBalanceKpisDto? = null,
+    val dailySummary: List<DailyCashSummaryItemDto> = emptyList(),
+    val data: List<DailyCashTransactionItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// 6. BANK BALANCE SUMMARY REPORT
+// =============================================================================
+
+@Serializable
+data class BankBalanceSummaryKpisDto(
+    val totalBankBalance: Double = 0.0,
+    val balanceGrowth: String = "0.0%",
+    val totalBankAccounts: Int = 0,
+    val accountsGrowth: String = "0.0%",
+    val totalDeposits: Double = 0.0,
+    val depositsGrowth: String = "0.0%",
+    val totalWithdrawals: Double = 0.0,
+    val withdrawalsGrowth: String = "0.0%"
+)
+
+@Serializable
+data class BankBalanceAccountCardDto(
+    val _id: String = "",
+    val bankName: String = "",
+    val accountType: String = "",
+    val subtitle: String = "",
+    val maskedAccount: String = "",
+    val availableBalance: Double = 0.0
+)
+
+@Serializable
+data class BankBalanceAccountRowDto(
+    val _id: String = "",
+    val bankName: String = "",
+    val accountName: String = "",
+    val accountNum: String = "",
+    val branchName: String = "",
+    val branchCode: String = "",
+    val accountType: String = "",
+    val rawAccountType: String = "",
+    val openingBalance: Double = 0.0,
+    val totalDeposits: Double = 0.0,
+    val totalWithdrawals: Double = 0.0,
+    val closingBalance: Double = 0.0,
+    val status: String = "",
+    val currency: String = "INR",
+    val routingValue: String = "",
+    val routingType: String = "",
+    val bankBranchName: String = ""
+)
+
+data class BankBalanceSummaryReportResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: BankBalanceSummaryKpisDto? = null,
+    val bankCards: List<BankBalanceAccountCardDto> = emptyList(),
+    val data: List<BankBalanceAccountRowDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// 7. DIGITAL PAYMENT COLLECTION REPORT
+// =============================================================================
+
+@Serializable
+data class DigitalCollectionKpisDto(
+    val totalDigitalCollection: Double = 0.0,
+    val totalGrowth: String = "0.0%",
+    val upiCollection: Double = 0.0,
+    val upiGrowth: String = "0.0%",
+    val debitCardCollection: Double = 0.0,
+    val dcGrowth: String = "0.0%",
+    val creditCardCollection: Double = 0.0,
+    val ccGrowth: String = "0.0%",
+    val otherDigitalCollection: Double = 0.0,
+    val otherGrowth: String = "0.0%",
+    val successfulTransactions: Int = 0,
+    val successGrowth: String = "0.0%",
+    val failedTransactions: Int = 0,
+    val failedGrowth: String = "0.0%"
+)
+
+@Serializable
+data class DigitalPaymentModeSummaryDto(
+    val mode: String = "",
+    val txCount: Int = 0,
+    val gross: Double = 0.0,
+    val charges: Double = 0.0,
+    val net: Double = 0.0
+)
+
+@Serializable
+data class DigitalPaymentTransactionItemDto(
+    val _id: String = "",
+    val date: String = "",
+    val branchName: String = "",
+    val customerName: String = "",
+    val invoiceNumber: String = "",
+    val paymentMode: String = "",
+    val paymentProvider: String = "",
+    val transactionId: String = "",
+    val grossAmount: Double = 0.0,
+    val charges: Double = 0.0,
+    val netSettlement: Double = 0.0,
+    val paymentStatus: String = ""
+)
+
+data class DigitalCollectionReportResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: DigitalCollectionKpisDto? = null,
+    val paymentModeSummary: List<DigitalPaymentModeSummaryDto> = emptyList(),
+    val data: List<DigitalPaymentTransactionItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+
+// =============================================================================
+// 1. SALES & COLLECTION REPORT
+// =============================================================================
+
+@Serializable
+data class AdditionalSalesCollectionKpisDto(
+    val totalSales: Double = 0.0,
+    val salesGrowth: String = "0.0%",
+    val totalCollection: Double = 0.0,
+    val collectionGrowth: String = "0.0%",
+    val pendingCollection: Double = 0.0,
+    val pendingGrowth: String = "0.0%",
+    val collectionPercentage: Double = 0.0,
+    val percentageGrowth: String = "0.0%"
+)
+
+@Serializable
+data class AdditionalSalesCollectionItemDto(
+    val _id: String = "",
+    val date: String = "",
+    val rawDate: String = "",
+    val invoiceNumber: String = "",
+    val customerName: String = "",
+    val branchName: String = "",
+    val totalSalesAmt: Double = 0.0,
+    val collectedAmt: Double = 0.0,
+    val pendingAmt: Double = 0.0,
+    val paymentMode: String = "",
+    val status: String = ""
+)
+
+data class AdditionalSalesCollectionResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: AdditionalSalesCollectionKpisDto? = null,
+    val data: List<AdditionalSalesCollectionItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// 2. PURCHASE & EXPENSES REPORT
+// =============================================================================
+
+@Serializable
+data class AdditionalPurchaseExpensesKpisDto(
+    val totalPurchaseAmount: Double = 0.0,
+    val purchaseGrowth: String = "0.0%",
+    val totalExpenses: Double = 0.0,
+    val expensesGrowth: String = "0.0%",
+    val paidAmount: Double = 0.0,
+    val paidGrowth: String = "0.0%",
+    val pendingAmount: Double = 0.0,
+    val pendingGrowth: String = "0.0%"
+)
+
+@Serializable
+data class AdditionalPurchaseExpenseItemDto(
+    val _id: String = "",
+    val billVoucherNum: String = "",
+    val type: String = "",
+    val date: String = "",
+    val supplierPayeeName: String = "",
+    val branchName: String = "",
+    val billAmount: Double = 0.0,
+    val taxAmount: Double = 0.0,
+    val totalAmount: Double = 0.0,
+    val paidAmount: Double = 0.0,
+    val pendingAmount: Double = 0.0,
+    val paymentStatus: String = ""
+)
+
+data class AdditionalPurchaseExpensesResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: AdditionalPurchaseExpensesKpisDto? = null,
+    val data: List<AdditionalPurchaseExpenseItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// 3. ACCOUNTS RECEIVABLE REPORT
+// =============================================================================
+
+@Serializable
+data class AdditionalAgingBucketDto(
+    val amount: Double = 0.0,
+    val count: Int = 0,
+    val growth: String = "0.0%"
+)
+
+@Serializable
+data class AdditionalArBucketsDto(
+    val days0To30: AdditionalAgingBucketDto = AdditionalAgingBucketDto(),
+    val days31To60: AdditionalAgingBucketDto = AdditionalAgingBucketDto(),
+    val days61To90: AdditionalAgingBucketDto = AdditionalAgingBucketDto(),
+    val daysAbove90: AdditionalAgingBucketDto = AdditionalAgingBucketDto()
+)
+
+@Serializable
+data class AdditionalAccountsReceivableKpisDto(
+    val totalReceivable: Double = 0.0,
+    val receivableGrowth: String = "0.0%",
+    val totalOutstanding: Double = 0.0,
+    val outstandingGrowth: String = "0.0%",
+    val overdueAmount: Double = 0.0,
+    val overdueGrowth: String = "0.0%",
+    val customersWithPending: Int = 0,
+    val customersGrowth: String = "0.0%",
+    val buckets: AdditionalArBucketsDto = AdditionalArBucketsDto()
+)
+
+@Serializable
+data class AdditionalAccountsReceivableItemDto(
+    val _id: String = "",
+    val customerName: String = "",
+    val invoiceNumber: String = "",
+    val invoiceDate: String = "",
+    val dueDate: String = "",
+    val branchName: String = "",
+    val invoiceAmt: Double = 0.0,
+    val paidAmt: Double = 0.0,
+    val outstandingAmt: Double = 0.0,
+    val overdueDays: Int = 0,
+    val ageingCategory: String = "",
+    val paymentStatus: String = ""
+)
+
+data class AdditionalAccountsReceivableResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: AdditionalAccountsReceivableKpisDto? = null,
+    val data: List<AdditionalAccountsReceivableItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// 4. ACCOUNTS PAYABLE REPORT
+// =============================================================================
+
+@Serializable
+data class AdditionalApBucketsDto(
+    val notDue: AdditionalAgingBucketDto = AdditionalAgingBucketDto(),
+    val days0To30: AdditionalAgingBucketDto = AdditionalAgingBucketDto(),
+    val days31To60: AdditionalAgingBucketDto = AdditionalAgingBucketDto(),
+    val days61To90: AdditionalAgingBucketDto = AdditionalAgingBucketDto(),
+    val daysAbove90: AdditionalAgingBucketDto = AdditionalAgingBucketDto()
+)
+
+@Serializable
+data class AdditionalAccountsPayableKpisDto(
+    val totalPayable: Double = 0.0,
+    val payableGrowth: String = "0.0%",
+    val totalPaid: Double = 0.0,
+    val paidGrowth: String = "0.0%",
+    val overdueAmount: Double = 0.0,
+    val overdueGrowth: String = "0.0%",
+    val overduePayments: Int = 0,
+    val overdueCountGrowth: String = "0.0%",
+    val buckets: AdditionalApBucketsDto = AdditionalApBucketsDto()
+)
+
+@Serializable
+data class AdditionalAccountsPayableItemDto(
+    val _id: String = "",
+    val supplierName: String = "",
+    val billNumber: String = "",
+    val billDate: String = "",
+    val dueDate: String = "",
+    val branchName: String = "",
+    val billAmt: Double = 0.0,
+    val paidAmt: Double = 0.0,
+    val outstandingAmt: Double = 0.0,
+    val overdueDays: Int = 0,
+    val status: String = ""
+)
+
+data class AdditionalAccountsPayableResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: AdditionalAccountsPayableKpisDto? = null,
+    val data: List<AdditionalAccountsPayableItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// 5. PAYMENT MANAGEMENT REPORT
+// =============================================================================
+
+@Serializable
+data class AdditionalPaymentManagementKpisDto(
+    val totalPayments: Double = 0.0,
+    val paymentsGrowth: String = "0.0%",
+    val cashTransactions: Double = 0.0,
+    val cashGrowth: String = "0.0%",
+    val digitalPayments: Double = 0.0,
+    val digitalGrowth: String = "0.0%",
+    val bankTransfers: Double = 0.0,
+    val bankGrowth: String = "0.0%",
+    val failedPending: Int = 0,
+    val failedGrowth: String = "0.0%"
+)
+
+@Serializable
+data class AdditionalPaymentManagementItemDto(
+    val _id: String = "",
+    val date: String = "",
+    val rawDate: String = "",
+    val transactionId: String = "",
+    val referenceNumber: String = "",
+    val partyName: String = "",
+    val partyType: String = "",
+    val branchName: String = "",
+    val transactionType: String = "",
+    val paymentMode: String = "",
+    val rawPaymentMode: String = "",
+    val amount: Double = 0.0,
+    val bankUpiDetails: String = "",
+    val transactionStatus: String = ""
+)
+
+data class AdditionalPaymentManagementResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: AdditionalPaymentManagementKpisDto? = null,
+    val data: List<AdditionalPaymentManagementItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// 6. PETTY CASH MANAGEMENT REPORT
+// =============================================================================
+
+@Serializable
+data class AdditionalPettyCashKpisDto(
+    val openingCashBalance: Double = 0.0,
+    val openingGrowth: String = "0.0%",
+    val totalCashReceived: Double = 0.0,
+    val receivedGrowth: String = "0.0%",
+    val totalCashExpenses: Double = 0.0,
+    val expensesGrowth: String = "0.0%",
+    val closingCashBalance: Double = 0.0,
+    val closingGrowth: String = "0.0%"
+)
+
+@Serializable
+data class AdditionalPettyCashItemDto(
+    val _id: String = "",
+    val date: String = "",
+    val entryId: String = "",
+    val branchName: String = "",
+    val cashierName: String = "",
+    val transactionType: String = "",
+    val expenseCategory: String = "",
+    val description: String = "",
+    val cashReceived: Double = 0.0,
+    val cashPaid: Double = 0.0,
+    val closingBalance: Double = 0.0
+)
+
+data class AdditionalPettyCashResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: AdditionalPettyCashKpisDto? = null,
+    val data: List<AdditionalPettyCashItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
 )

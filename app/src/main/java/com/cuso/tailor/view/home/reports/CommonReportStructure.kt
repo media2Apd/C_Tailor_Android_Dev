@@ -128,8 +128,7 @@ fun ReportActionPillButton(
             .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
             .clickable { onClick() },
         shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
-        color = whiteBg,
-        border = BorderStroke(borderThickness, sectionBorder)
+        color = whiteBg
     ) {
         Row(
             modifier = Modifier.padding(horizontal = tokens.extraPadding * 1.2f),
@@ -204,8 +203,7 @@ fun ReportMetricCard(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(cornerRadius),
-        color = whiteBg,
-        border = BorderStroke(borderThickness, sectionBorder)
+        color = whiteBg
     ) {
         Column(
             modifier = Modifier
@@ -686,12 +684,8 @@ fun ReportActionButtonsRow(
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .background(whiteBg)
-                .padding(
-                    start = tokens.screenPadding,
-                    end = tokens.screenPadding,
-                    bottom = tokens.extraPadding
-                ),
+                .background(Color.Transparent)
+                .padding(tokens.extraPadding),
             horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
         ) {
             if (showShare) {
@@ -722,6 +716,35 @@ fun ReportActionButtonsRow(
     }
 }
 
+/**
+ * Reusable empty-state surface displayed beneath report table headers when no rows match.
+ */
+@Composable
+fun ReportEmptyState(
+    message: String = "No data available",
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAppTokens.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = whiteBg
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = tokens.screenPadding * 2f),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = message,
+                fontSize = tokens.bodySmall,
+                fontWeight = FontWeight.Normal,
+                color = mutedText
+            )
+        }
+    }
+}
+
 @Composable
 fun <T> ReportInfinitelyPaginatedScaffold(
     title: String,
@@ -744,7 +767,8 @@ fun <T> ReportInfinitelyPaginatedScaffold(
     onPrintClick: (() -> Unit)? = null,
     autoExportCsv: Boolean = true,
     onClose: () -> Unit,
-    emptyMessage: String = "No records found.",
+    emptyMessage: String = "No data available",
+    tableColumns: List<Pair<String, Dp>> = emptyList(),
     itemContent: @Composable (T) -> Unit
 ) {
     val tokens = LocalAppTokens.current
@@ -879,22 +903,32 @@ fun <T> ReportInfinitelyPaginatedScaffold(
                     }
 
                     if (filteredItems.isEmpty()) {
-                        item(key = "empty_state") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = tokens.screenPadding * 2f),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = emptyMessage,
-                                    fontSize = tokens.bodySmall,
-                                    fontWeight = FontWeight.Normal,
-                                    color = mutedText
-                                )
+                        if (tableColumns.isNotEmpty()) {
+                            item(key = "empty_table_header") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(horizontalTableScrollState)
+                                ) {
+                                    ReportTableHeader(columns = tableColumns)
+                                }
                             }
                         }
+                        item(key = "empty_state") {
+                            ReportEmptyState(message = emptyMessage)
+                        }
                     } else {
+                        if (tableColumns.isNotEmpty()) {
+                            item(key = "table_header") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(horizontalTableScrollState)
+                                ) {
+                                    ReportTableHeader(columns = tableColumns)
+                                }
+                            }
+                        }
                         itemsIndexed(
                             items = filteredItems,
                             key = { index, record ->

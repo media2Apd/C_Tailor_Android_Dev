@@ -64,8 +64,21 @@ object ReportPermissions {
         "branchExpenses",
         "branchProfitLoss",
         "branchOutstandingPayments",
-        "BranchCollectionSummaryReport",
-        "branchFinancialComparison"
+        "branchCollectionSummary",
+        "branchFinancialComparison",
+        "bankCashBook",
+        "bankWiseTransactions",
+        "cashCollection",
+        "bankReconciliation",
+        "dailyCashBalance",
+        "bankBalanceSummary",
+        "digitalPaymentCollections",
+        "salesCollection",
+        "purchaseExpenses",
+        "accountsReceivable",
+        "accountsPayable",
+        "paymentManagement",
+        "pettyCash"
     )
 
     val INVENTORY_REPORT_KEYS = listOf(

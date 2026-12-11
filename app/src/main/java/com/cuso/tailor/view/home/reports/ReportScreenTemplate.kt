@@ -99,9 +99,9 @@ fun ReportsScreenTemplate(
         )
     }
 
-    // Single expanded accordion ID (auto-closes others)
-    var expandedCategoryId by remember(categories) {
-        mutableStateOf(categories.firstOrNull()?.id)
+    // Single expanded accordion ID: starts collapsed so only the user-selected category opens
+    var expandedCategoryId by remember {
+        mutableStateOf<String?>(null)
     }
 
     // Filter categories and sub-reports based on search query
@@ -122,10 +122,12 @@ fun ReportsScreenTemplate(
         }
     }
 
-    // Auto-open first matching category when searching
+    // Auto-open only the first matching category while searching, and collapse when search is cleared
     LaunchedEffect(searchQuery) {
-        if (searchQuery.isNotBlank()) {
-            expandedCategoryId = displayedCategories.firstOrNull()?.id
+        expandedCategoryId = if (searchQuery.isNotBlank()) {
+            displayedCategories.firstOrNull()?.id
+        } else {
+            null
         }
     }
 

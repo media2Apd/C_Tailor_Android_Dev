@@ -117,7 +117,101 @@ fun FinanceReportsScreen(
                 )
             ),
 
-            // Category 3: Financial Overview & P&L (2 Reports)
+            // Category 3: Bank & Cash Reports (7 Reports)
+            ReportCategory(
+                id = "bank_cash_reports",
+                title = "Bank & Cash Reports",
+                reports = listOf(
+                    ReportItem(
+                        id = "reports_fin_bank_cash_book",
+                        title = "Bank Book & Cash Book",
+                        description = "Consolidated record of all bank and cash transactions, including receipts, payments, deposits, withdrawals, transfers, and running balances.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_bank_wise_transactions",
+                        title = "Bank-wise Transaction Report",
+                        description = "Detailed bank account-wise transaction history, including deposits, withdrawals, transfers, and transaction balances.",
+                        isFavorite = false
+                    ),
+                    ReportItem(
+                        id = "reports_fin_cash_collection",
+                        title = "Cash Collection Report",
+                        description = "Summary of cash collections from sales, customer payments, invoices, and other receipts with date-wise and user-wise collection details.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_bank_reconciliation",
+                        title = "Bank Reconciliation Statement",
+                        description = "Comparison of bank book balances with bank statement balances, including matched, unmatched, pending, and unreconciled transactions.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_daily_cash_balance",
+                        title = "Daily Cash Balance Report",
+                        description = "Day-wise cash position showing opening balance, total cash receipts, cash payments, and closing cash balance.",
+                        isFavorite = false
+                    ),
+                    ReportItem(
+                        id = "reports_fin_bank_balance_summary",
+                        title = "Bank Balance Summary Report",
+                        description = "Consolidated summary of all bank accounts showing opening balances, total credits, total debits, and closing balances.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_digital_collections",
+                        title = "UPI, Card & Other Digital Payment Collection Reports",
+                        description = "Payment collection summary through UPI, debit cards, credit cards, payment gateways, net banking, and other digital payment methods.",
+                        isFavorite = false
+                    )
+                )
+            ),
+
+            // Category 4: Additional Finance Reports and Functionalities (6 Reports)
+            ReportCategory(
+                id = "additional_finance_reports",
+                title = "Additional Finance Reports and Functionalities",
+                reports = listOf(
+                    ReportItem(
+                        id = "reports_fin_additional_sales_collection",
+                        title = "Sales & Collection",
+                        description = "Daily, weekly, and monthly sales collection reports showing sales performance, total collections, received payments, and pending collection details.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_additional_purchase_expenses",
+                        title = "Purchase & Expenses",
+                        description = "Supplier bills, purchase register, and expense reports showing supplier-wise purchases, purchase transactions, expense categories, and total expenditure.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_additional_accounts_receivable",
+                        title = "Accounts Receivable",
+                        description = "Customer outstanding, pending payment, and ageing reports showing unpaid invoices, received payments, overdue balances, and customer-wise receivables.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_additional_accounts_payable",
+                        title = "Accounts Payable",
+                        description = "Supplier outstanding and payment due reports showing unpaid supplier bills, pending balances, upcoming payment dates, and overdue payables.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_additional_payment_management",
+                        title = "Payment Management",
+                        description = "Cash, UPI, debit card, credit card, and bank transfer tracking with payment-wise transaction details, collection summaries, and payment status.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_additional_petty_cash",
+                        title = "Petty Cash",
+                        description = "Petty cash transaction and branch-wise expense reports showing cash allocations, daily expenses, reimbursements, and available balances.",
+                        isFavorite = false
+                    )
+                )
+            ),
+
+            // Category 5: Financial Overview & P&L (2 Reports)
             ReportCategory(
                 id = "financial_overview_pnl",
                 title = "Financial Overview & P&L",
@@ -157,19 +251,19 @@ fun FinanceReportsScreen(
                 )
             ),
 
-            // Category 5: Taxation & GST Compliance (1 Report)
-            ReportCategory(
-                id = "taxation_gst_compliance",
-                title = "Taxation & GST Compliance",
-                reports = listOf(
-                    ReportItem(
-                        id = "reports_fin_tax_summary",
-                        title = "GST / Tax Summary Report",
-                        description = "GSTR-3B audit register tracking output tax, input tax credit (ITC), and net tax payable",
-                        isFavorite = true
-                    )
-                )
-            ),
+//            // Category 5: Taxation & GST Compliance (1 Report)
+//            ReportCategory(
+//                id = "taxation_gst_compliance",
+//                title = "Taxation & GST Compliance",
+//                reports = listOf(
+//                    ReportItem(
+//                        id = "reports_fin_tax_summary",
+//                        title = "GST / Tax Summary Report",
+//                        description = "GSTR-3B audit register tracking output tax, input tax credit (ITC), and net tax payable",
+//                        isFavorite = true
+//                    )
+//                )
+//            ),
 
             // Category 6: Payments & Collections (3 Reports)
             ReportCategory(

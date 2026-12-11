@@ -1250,6 +1250,12 @@ fun HomeScreenRouter(
             "reports_fin_cash_flow", "reports_fin_tax_summary", "reports_fin_gst_sales", "reports_fin_gst_purchase",
             "reports_fin_branch_sales", "reports_fin_branch_expenses", "reports_fin_branch_pnl",
             "reports_fin_branch_outstanding", "reports_fin_branch_collection", "reports_fin_performance_comparison",
+            "reports_fin_bank_cash_book", "reports_fin_bank_wise_transactions", "reports_fin_cash_collection",
+            "reports_fin_bank_reconciliation", "reports_fin_daily_cash_balance", "reports_fin_bank_balance_summary",
+            "reports_fin_digital_collections",
+            "reports_fin_additional_sales_collection", "reports_fin_additional_purchase_expenses",
+            "reports_fin_additional_accounts_receivable", "reports_fin_additional_accounts_payable",
+            "reports_fin_additional_payment_management", "reports_fin_additional_petty_cash",
                 // Inventory
             "reports_inv_stock_summary", "reports_inv_low_stock", "reports_inv_stock_movement",
             "reports_inv_material_consumption", "reports_inv_valuation",
@@ -7732,6 +7738,21 @@ private fun ReportsRouter(
                         // Match React GST & register feature IDs along with existing Android route IDs
                         id == "gstwiseregister" || id == "reports_fin_gst_sales" || id.contains("register") || title.contains("gst-wise register") || title.contains("register") -> onSafeNavigate("reports_fin_gst_sales", PermissionAction.VIEW)
                         id.startsWith("reports_fin_") -> onSafeNavigate(reportItem.id, PermissionAction.VIEW)
+                        // Bank & Cash reports matching React ReportRoutes feature keys or title
+                        id == "bankcashbook" || title.contains("bank book") || title.contains("cash book") -> onSafeNavigate("reports_fin_bank_cash_book", PermissionAction.VIEW)
+                        id == "bankwisetransactions" || title.contains("bank-wise transaction") -> onSafeNavigate("reports_fin_bank_wise_transactions", PermissionAction.VIEW)
+                        id == "cashcollection" || title.contains("cash collection") -> onSafeNavigate("reports_fin_cash_collection", PermissionAction.VIEW)
+                        id == "bankreconciliation" || title.contains("reconciliation") -> onSafeNavigate("reports_fin_bank_reconciliation", PermissionAction.VIEW)
+                        id == "dailycashbalance" || title.contains("daily cash") -> onSafeNavigate("reports_fin_daily_cash_balance", PermissionAction.VIEW)
+                        id == "bankbalancesummary" || title.contains("bank balance summary") -> onSafeNavigate("reports_fin_bank_balance_summary", PermissionAction.VIEW)
+                        id == "digitalpaymentcollections" || id == "digitalcollections" || title.contains("digital payment") || title.contains("upi") -> onSafeNavigate("reports_fin_digital_collections", PermissionAction.VIEW)
+                        // Additional finance reports matching React ReportRoutes feature keys (placed before generic contains() rules)
+                        id == "salescollection" || title.contains("sales & collection") -> onSafeNavigate("reports_fin_additional_sales_collection", PermissionAction.VIEW)
+                        id == "purchaseexpenses" || title.contains("purchase & expenses") -> onSafeNavigate("reports_fin_additional_purchase_expenses", PermissionAction.VIEW)
+                        id == "accountsreceivable" || title == "accounts receivable" -> onSafeNavigate("reports_fin_additional_accounts_receivable", PermissionAction.VIEW)
+                        id == "accountspayable" || title == "accounts payable" -> onSafeNavigate("reports_fin_additional_accounts_payable", PermissionAction.VIEW)
+                        id == "paymentmanagement" || title == "payment management" -> onSafeNavigate("reports_fin_additional_payment_management", PermissionAction.VIEW)
+                        id == "pettycash" || title.contains("petty cash") -> onSafeNavigate("reports_fin_additional_petty_cash", PermissionAction.VIEW)
                         id == "gstr1sales" || id == "fin_gstr1_sales" || id.contains("gstr1") || id.contains("gstr-1") || title.contains("gstr-1") -> onSafeNavigate("reports_fin_gstr1", PermissionAction.VIEW)
                         id == "gstr3bsummary" || id == "fin_gstr3b_summary" || id.contains("gstr3b") || id.contains("gstr-3b") || title.contains("gstr-3b") -> onSafeNavigate("reports_fin_gstr3b", PermissionAction.VIEW)
                         id == "inputgst" || id == "fin_input_gst" || id.contains("input") || title.contains("input gst") -> onSafeNavigate("reports_fin_input_gst", PermissionAction.VIEW)
@@ -7743,7 +7764,7 @@ private fun ReportsRouter(
                         id == "branchexpenses" || id.contains("branch_expenses") || title.contains("branch-wise expenses") -> onSafeNavigate("reports_fin_branch_expenses", PermissionAction.VIEW)
                         id == "branchprofitloss" || id.contains("branch_pnl") || title.contains("profit & loss") || title.contains("profit and loss") -> onSafeNavigate("reports_fin_branch_pnl", PermissionAction.VIEW)
                         id == "branchoutstandingpayments" || id.contains("branch_outstanding") || title.contains("outstanding payments") -> onSafeNavigate("reports_fin_branch_outstanding", PermissionAction.VIEW)
-                        id == "branchcollectionsummaryreport" || id.contains("branch_collection") || title.contains("collection summary") -> onSafeNavigate("reports_fin_branch_collection", PermissionAction.VIEW)
+                        id == "branchCollectionSummary" || id.contains("branch_collection") || title.contains("collection summary") -> onSafeNavigate("reports_fin_branch_collection", PermissionAction.VIEW)
                         id == "branchfinancialcomparison" || id.contains("performance_comparison") || title.contains("performance comparison") -> onSafeNavigate("reports_fin_performance_comparison", PermissionAction.VIEW)
                         // Match React core finance feature IDs
                         id == "revenueexpensesummary" || id.contains("revenue") || title.contains("revenue") -> onSafeNavigate("reports_fin_revenue_expense", PermissionAction.VIEW)
@@ -7773,8 +7794,23 @@ private fun ReportsRouter(
 //        "reports_fin_branch_expenses" -> ReportsGuard("branchExpenses", PermissionAction.VIEW) { BranchExpensesReportScreen(onClose = onGoBack) }
         "reports_fin_branch_pnl" -> ReportsGuard("branchProfitLoss", PermissionAction.VIEW) { BranchPnlSummaryReportScreen(onClose = onGoBack) }
         "reports_fin_branch_outstanding" -> ReportsGuard("branchOutstandingPayments", PermissionAction.VIEW) { BranchOutstandingPaymentsReportScreen(onClose = onGoBack) }
-        "reports_fin_branch_collection" -> ReportsGuard("BranchCollectionSummaryReport", PermissionAction.VIEW) { BranchCollectionSummaryReportScreen(onClose = onGoBack) }
+        "reports_fin_branch_collection" -> ReportsGuard("branchCollectionSummary", PermissionAction.VIEW) { BranchCollectionSummaryReportScreen(onClose = onGoBack) }
         "reports_fin_performance_comparison" -> ReportsGuard("branchFinancialComparison", PermissionAction.VIEW) { PerformanceComparisonReportScreen(onClose = onGoBack) }
+        // Bank & Cash Report Screens (feature keys aligned with React ReportRoutes)
+        "reports_fin_bank_cash_book" -> ReportsGuard("bankCashBook", PermissionAction.VIEW) { BankBookCashBookReportScreen(onClose = onGoBack) }
+        "reports_fin_bank_wise_transactions" -> ReportsGuard("bankWiseTransactions", PermissionAction.VIEW) { BankWiseTransactionReportScreen(onClose = onGoBack) }
+        "reports_fin_cash_collection" -> ReportsGuard("cashCollection", PermissionAction.VIEW) { CashCollectionReportScreen(onClose = onGoBack) }
+        "reports_fin_bank_reconciliation" -> ReportsGuard("bankReconciliation", PermissionAction.VIEW) { BankReconciliationReportScreen(onClose = onGoBack) }
+        "reports_fin_daily_cash_balance" -> ReportsGuard("dailyCashBalance", PermissionAction.VIEW) { DailyCashBalanceReportScreen(onClose = onGoBack) }
+        "reports_fin_bank_balance_summary" -> ReportsGuard("bankBalanceSummary", PermissionAction.VIEW) { BankBalanceSummaryReportScreen(onClose = onGoBack) }
+        "reports_fin_digital_collections" -> ReportsGuard("digitalPaymentCollections", PermissionAction.VIEW) { DigitalCollectionReportScreen(onClose = onGoBack) }
+        // Additional Finance Report Screens guarded with feature keys from React ReportRoutes
+        "reports_fin_additional_sales_collection" -> ReportsGuard("salesCollection", PermissionAction.VIEW) { SalesCollectionAdditionalReportScreen(onClose = onGoBack) }
+        "reports_fin_additional_purchase_expenses" -> ReportsGuard("purchaseExpenses", PermissionAction.VIEW) { PurchaseExpensesAdditionalReportScreen(onClose = onGoBack) }
+        "reports_fin_additional_accounts_receivable" -> ReportsGuard("accountsReceivable", PermissionAction.VIEW) { AccountsReceivableAdditionalReportScreen(onClose = onGoBack) }
+        "reports_fin_additional_accounts_payable" -> ReportsGuard("accountsPayable", PermissionAction.VIEW) { AccountsPayableAdditionalReportScreen(onClose = onGoBack) }
+        "reports_fin_additional_payment_management" -> ReportsGuard("paymentManagement", PermissionAction.VIEW) { PaymentManagementAdditionalReportScreen(onClose = onGoBack) }
+        "reports_fin_additional_petty_cash" -> ReportsGuard("pettyCash", PermissionAction.VIEW) { PettyCashAdditionalReportScreen(onClose = onGoBack) }
         "reports_fin_revenue_expense" -> ReportsGuard("revenueExpenseSummary", PermissionAction.VIEW) { RevenueExpenseSummaryReportScreen(onClose = onGoBack) }
         "reports_fin_receivables_aging" -> ReportsGuard("receivablesAging", PermissionAction.VIEW) { ReceivablesAgingReportScreen(onClose = onGoBack) }
         "reports_fin_payables_aging" -> ReportsGuard("payablesAging", PermissionAction.VIEW) { PayablesAgingReportScreen(onClose = onGoBack) }

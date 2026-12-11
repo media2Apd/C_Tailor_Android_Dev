@@ -89,6 +89,23 @@ private const val BRANCH_OUTSTANDING_PAYMENTS_URL = "/api/finance/reports/branch
 private const val BRANCH_COLLECTION_SUMMARY_URL = "/api/finance/reports/branch/collection-summary"
 private const val PERFORMANCE_COMPARISON_URL = "/api/finance/reports/branch/performance-comparison"
 
+// ── Bank & Cash Reports Endpoints ──
+private const val BANK_CASH_BOOK_URL = "/api/finance/reports/bank-cash/bank-cash-book"
+private const val BANK_WISE_TRANSACTIONS_URL = "/api/finance/reports/bank-cash/bank-wise-transactions"
+private const val CASH_COLLECTION_REPORT_URL = "/api/finance/reports/bank-cash/cash-collection"
+private const val BANK_RECONCILIATION_URL = "/api/finance/reports/bank-cash/bank-reconciliation"
+private const val DAILY_CASH_BALANCE_URL = "/api/finance/reports/bank-cash/daily-cash-balance"
+private const val BANK_BALANCE_SUMMARY_URL = "/api/finance/reports/bank-cash/bank-balance-summary"
+private const val DIGITAL_COLLECTIONS_URL = "/api/finance/reports/bank-cash/digital-collections"
+
+// ── Additional Finance Reports Endpoints ──
+private const val ADDITIONAL_SALES_COLLECTION_URL = "/api/finance/reports/additional/sales-collection"
+private const val ADDITIONAL_PURCHASE_EXPENSES_URL = "/api/finance/reports/additional/purchase-expenses"
+private const val ADDITIONAL_ACCOUNTS_RECEIVABLE_URL = "/api/finance/reports/additional/accounts-receivable"
+private const val ADDITIONAL_ACCOUNTS_PAYABLE_URL = "/api/finance/reports/additional/accounts-payable"
+private const val ADDITIONAL_PAYMENT_MANAGEMENT_URL = "/api/finance/reports/additional/payment-management"
+private const val ADDITIONAL_PETTY_CASH_URL = "/api/finance/reports/additional/petty-cash"
+
 sealed class CreateAccountState {
     object Idle : CreateAccountState()
     object Loading : CreateAccountState()
@@ -626,11 +643,24 @@ class FinanceViewModel @Inject constructor(
     private val _gstSalesReport = MutableStateFlow<GstSalesPurchaseResponse?>(null)
     val gstSalesReport: StateFlow<GstSalesPurchaseResponse?> = _gstSalesReport.asStateFlow()
 
-    fun fetchGstSalesReport(type: String, page: Int = 1) {
-        launchBusy {
+    private val _isLoadingGstSalesReport = MutableStateFlow(false)
+    val isLoadingGstSalesReport: StateFlow<Boolean> = _isLoadingGstSalesReport.asStateFlow()
+
+    fun fetchGstSalesReport(type: String, page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingGstSalesReport.value = true
+            // Ensure query parameter uses "sales" or "purchase"
+            val queryType = if (type.equals("purchases", ignoreCase = true)) "purchase" else type
             repo.request<GstSalesPurchaseResponse> {
-                get(GST_SALES_PURCHASE_REPORT_URL, mapOf("type" to type, "page" to page, "limit" to 10))
-            }.onSuccess { _gstSalesReport.value = it }
+                get(
+                    GST_SALES_PURCHASE_REPORT_URL,
+                    mapOf("type" to queryType, "page" to page, "limit" to limit)
+                )
+            }.fold(
+                onSuccess = { _gstSalesReport.value = it },
+                onFailure = { _gstSalesReport.value = null }
+            )
+            _isLoadingGstSalesReport.value = false
         }
     }
 
@@ -674,11 +704,19 @@ class FinanceViewModel @Inject constructor(
     private val _collectionSummary = MutableStateFlow<CollectionSummaryResponse?>(null)
     val collectionSummary: StateFlow<CollectionSummaryResponse?> = _collectionSummary.asStateFlow()
 
-    fun fetchCollectionSummary(page: Int = 1) {
-        launchBusy {
+    private val _isLoadingCollectionSummary = MutableStateFlow(false)
+    val isLoadingCollectionSummary: StateFlow<Boolean> = _isLoadingCollectionSummary.asStateFlow()
+
+    fun fetchCollectionSummary(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingCollectionSummary.value = true
             repo.request<CollectionSummaryResponse> {
-                get(BRANCH_COLLECTION_SUMMARY_URL, mapOf("page" to page, "limit" to 10))
-            }.onSuccess { _collectionSummary.value = it }
+                get(BRANCH_COLLECTION_SUMMARY_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _collectionSummary.value = it },
+                onFailure = { _collectionSummary.value = null }
+            )
+            _isLoadingCollectionSummary.value = false
         }
     }
 
@@ -686,11 +724,19 @@ class FinanceViewModel @Inject constructor(
     private val _performanceComparison = MutableStateFlow<PerformanceComparisonResponse?>(null)
     val performanceComparison: StateFlow<PerformanceComparisonResponse?> = _performanceComparison.asStateFlow()
 
-    fun fetchPerformanceComparison(viewMode: String = "monthly", page: Int = 1) {
-        launchBusy {
+    private val _isLoadingPerformanceComparison = MutableStateFlow(false)
+    val isLoadingPerformanceComparison: StateFlow<Boolean> = _isLoadingPerformanceComparison.asStateFlow()
+
+    fun fetchPerformanceComparison(viewMode: String = "monthly", page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingPerformanceComparison.value = true
             repo.request<PerformanceComparisonResponse> {
-                get(PERFORMANCE_COMPARISON_URL, mapOf("viewMode" to viewMode, "page" to page, "limit" to 10))
-            }.onSuccess { _performanceComparison.value = it }
+                get(PERFORMANCE_COMPARISON_URL, mapOf("viewMode" to viewMode, "page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _performanceComparison.value = it },
+                onFailure = { _performanceComparison.value = null }
+            )
+            _isLoadingPerformanceComparison.value = false
         }
     }
 
@@ -711,6 +757,282 @@ class FinanceViewModel @Inject constructor(
                 onFailure = { _gstTaxSummaryData.value = null }
             )
             _isLoadingGstTaxSummary.value = false
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // ── BANK & CASH REPORTS STATES & APIS ──
+    // ─────────────────────────────────────────────────────────────
+
+    // 1. Bank Book & Cash Book
+    private val _bankCashBookReport = MutableStateFlow<BankCashBookResponse?>(null)
+    val bankCashBookReport: StateFlow<BankCashBookResponse?> = _bankCashBookReport.asStateFlow()
+
+    private val _isLoadingBankCashBook = MutableStateFlow(false)
+    val isLoadingBankCashBook: StateFlow<Boolean> = _isLoadingBankCashBook.asStateFlow()
+
+    fun fetchBankCashBookReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingBankCashBook.value = true
+            repo.request<BankCashBookResponse> {
+                get(BANK_CASH_BOOK_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _bankCashBookReport.value = it },
+                onFailure = { _bankCashBookReport.value = null }
+            )
+            _isLoadingBankCashBook.value = false
+        }
+    }
+
+    // 2. Bank-wise Transaction Report
+    private val _bankWiseTransactionReport = MutableStateFlow<BankWiseTransactionResponse?>(null)
+    val bankWiseTransactionReport: StateFlow<BankWiseTransactionResponse?> = _bankWiseTransactionReport.asStateFlow()
+
+    private val _isLoadingBankWiseTransactions = MutableStateFlow(false)
+    val isLoadingBankWiseTransactions: StateFlow<Boolean> = _isLoadingBankWiseTransactions.asStateFlow()
+
+    fun fetchBankWiseTransactionsReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingBankWiseTransactions.value = true
+            repo.request<BankWiseTransactionResponse> {
+                get(BANK_WISE_TRANSACTIONS_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _bankWiseTransactionReport.value = it },
+                onFailure = { _bankWiseTransactionReport.value = null }
+            )
+            _isLoadingBankWiseTransactions.value = false
+        }
+    }
+
+    // 3. Cash Collection Report
+    private val _cashCollectionReport = MutableStateFlow<CashCollectionReportResponse?>(null)
+    val cashCollectionReport: StateFlow<CashCollectionReportResponse?> = _cashCollectionReport.asStateFlow()
+
+    private val _isLoadingCashCollection = MutableStateFlow(false)
+    val isLoadingCashCollection: StateFlow<Boolean> = _isLoadingCashCollection.asStateFlow()
+
+    fun fetchCashCollectionReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingCashCollection.value = true
+            repo.request<CashCollectionReportResponse> {
+                get(CASH_COLLECTION_REPORT_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _cashCollectionReport.value = it },
+                onFailure = { _cashCollectionReport.value = null }
+            )
+            _isLoadingCashCollection.value = false
+        }
+    }
+
+    // 4. Bank Reconciliation Statement
+    private val _bankReconciliationReport = MutableStateFlow<BankReconciliationReportResponse?>(null)
+    val bankReconciliationReport: StateFlow<BankReconciliationReportResponse?> = _bankReconciliationReport.asStateFlow()
+
+    private val _isLoadingBankReconciliation = MutableStateFlow(false)
+    val isLoadingBankReconciliation: StateFlow<Boolean> = _isLoadingBankReconciliation.asStateFlow()
+
+    fun fetchBankReconciliationReport(
+        bankAccountId: String? = null,
+        page: Int = 1,
+        limit: Int = 10
+    ) {
+        viewModelScope.launch {
+            _isLoadingBankReconciliation.value = true
+            val params = mutableMapOf<String, Any>("page" to page, "limit" to limit)
+            if (!bankAccountId.isNullOrBlank()) {
+                params["bankAccountId"] = bankAccountId
+            }
+            repo.request<BankReconciliationReportResponse> {
+                get(BANK_RECONCILIATION_URL, params)
+            }.fold(
+                onSuccess = { _bankReconciliationReport.value = it },
+                onFailure = { _bankReconciliationReport.value = null }
+            )
+            _isLoadingBankReconciliation.value = false
+        }
+    }
+
+    // 5. Daily Cash Balance Report
+    private val _dailyCashBalanceReport = MutableStateFlow<DailyCashBalanceReportResponse?>(null)
+    val dailyCashBalanceReport: StateFlow<DailyCashBalanceReportResponse?> = _dailyCashBalanceReport.asStateFlow()
+
+    private val _isLoadingDailyCashBalance = MutableStateFlow(false)
+    val isLoadingDailyCashBalance: StateFlow<Boolean> = _isLoadingDailyCashBalance.asStateFlow()
+
+    fun fetchDailyCashBalanceReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingDailyCashBalance.value = true
+            repo.request<DailyCashBalanceReportResponse> {
+                get(DAILY_CASH_BALANCE_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _dailyCashBalanceReport.value = it },
+                onFailure = { _dailyCashBalanceReport.value = null }
+            )
+            _isLoadingDailyCashBalance.value = false
+        }
+    }
+
+    // 6. Bank Balance Summary Report
+    private val _bankBalanceSummaryReport = MutableStateFlow<BankBalanceSummaryReportResponse?>(null)
+    val bankBalanceSummaryReport: StateFlow<BankBalanceSummaryReportResponse?> = _bankBalanceSummaryReport.asStateFlow()
+
+    private val _isLoadingBankBalanceSummary = MutableStateFlow(false)
+    val isLoadingBankBalanceSummary: StateFlow<Boolean> = _isLoadingBankBalanceSummary.asStateFlow()
+
+    fun fetchBankBalanceSummaryReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingBankBalanceSummary.value = true
+            repo.request<BankBalanceSummaryReportResponse> {
+                get(BANK_BALANCE_SUMMARY_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _bankBalanceSummaryReport.value = it },
+                onFailure = { _bankBalanceSummaryReport.value = null }
+            )
+            _isLoadingBankBalanceSummary.value = false
+        }
+    }
+
+    // 7. Digital Payment Collection Report
+    private val _digitalCollectionReport = MutableStateFlow<DigitalCollectionReportResponse?>(null)
+    val digitalCollectionReport: StateFlow<DigitalCollectionReportResponse?> = _digitalCollectionReport.asStateFlow()
+
+    private val _isLoadingDigitalCollection = MutableStateFlow(false)
+    val isLoadingDigitalCollection: StateFlow<Boolean> = _isLoadingDigitalCollection.asStateFlow()
+
+    fun fetchDigitalCollectionReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingDigitalCollection.value = true
+            repo.request<DigitalCollectionReportResponse> {
+                get(DIGITAL_COLLECTIONS_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _digitalCollectionReport.value = it },
+                onFailure = { _digitalCollectionReport.value = null }
+            )
+            _isLoadingDigitalCollection.value = false
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // ── ADDITIONAL FINANCE REPORTS STATES & APIS ──
+    // ─────────────────────────────────────────────────────────────
+
+    // 1. Sales & Collection Report
+    private val _additionalSalesCollection = MutableStateFlow<AdditionalSalesCollectionResponse?>(null)
+    val additionalSalesCollection: StateFlow<AdditionalSalesCollectionResponse?> = _additionalSalesCollection.asStateFlow()
+
+    private val _isLoadingAdditionalSalesCollection = MutableStateFlow(false)
+    val isLoadingAdditionalSalesCollection: StateFlow<Boolean> = _isLoadingAdditionalSalesCollection.asStateFlow()
+
+    fun fetchAdditionalSalesCollectionReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingAdditionalSalesCollection.value = true
+            repo.request<AdditionalSalesCollectionResponse> {
+                get(ADDITIONAL_SALES_COLLECTION_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _additionalSalesCollection.value = it },
+                onFailure = { _additionalSalesCollection.value = null }
+            )
+            _isLoadingAdditionalSalesCollection.value = false
+        }
+    }
+
+    // 2. Purchase & Expenses Report
+    private val _additionalPurchaseExpenses = MutableStateFlow<AdditionalPurchaseExpensesResponse?>(null)
+    val additionalPurchaseExpenses: StateFlow<AdditionalPurchaseExpensesResponse?> = _additionalPurchaseExpenses.asStateFlow()
+
+    private val _isLoadingAdditionalPurchaseExpenses = MutableStateFlow(false)
+    val isLoadingAdditionalPurchaseExpenses: StateFlow<Boolean> = _isLoadingAdditionalPurchaseExpenses.asStateFlow()
+
+    fun fetchAdditionalPurchaseExpensesReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingAdditionalPurchaseExpenses.value = true
+            repo.request<AdditionalPurchaseExpensesResponse> {
+                get(ADDITIONAL_PURCHASE_EXPENSES_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _additionalPurchaseExpenses.value = it },
+                onFailure = { _additionalPurchaseExpenses.value = null }
+            )
+            _isLoadingAdditionalPurchaseExpenses.value = false
+        }
+    }
+
+    // 3. Accounts Receivable Report
+    private val _additionalAccountsReceivable = MutableStateFlow<AdditionalAccountsReceivableResponse?>(null)
+    val additionalAccountsReceivable: StateFlow<AdditionalAccountsReceivableResponse?> = _additionalAccountsReceivable.asStateFlow()
+
+    private val _isLoadingAdditionalAccountsReceivable = MutableStateFlow(false)
+    val isLoadingAdditionalAccountsReceivable: StateFlow<Boolean> = _isLoadingAdditionalAccountsReceivable.asStateFlow()
+
+    fun fetchAdditionalAccountsReceivableReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingAdditionalAccountsReceivable.value = true
+            repo.request<AdditionalAccountsReceivableResponse> {
+                get(ADDITIONAL_ACCOUNTS_RECEIVABLE_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _additionalAccountsReceivable.value = it },
+                onFailure = { _additionalAccountsReceivable.value = null }
+            )
+            _isLoadingAdditionalAccountsReceivable.value = false
+        }
+    }
+
+    // 4. Accounts Payable Report
+    private val _additionalAccountsPayable = MutableStateFlow<AdditionalAccountsPayableResponse?>(null)
+    val additionalAccountsPayable: StateFlow<AdditionalAccountsPayableResponse?> = _additionalAccountsPayable.asStateFlow()
+
+    private val _isLoadingAdditionalAccountsPayable = MutableStateFlow(false)
+    val isLoadingAdditionalAccountsPayable: StateFlow<Boolean> = _isLoadingAdditionalAccountsPayable.asStateFlow()
+
+    fun fetchAdditionalAccountsPayableReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingAdditionalAccountsPayable.value = true
+            repo.request<AdditionalAccountsPayableResponse> {
+                get(ADDITIONAL_ACCOUNTS_PAYABLE_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _additionalAccountsPayable.value = it },
+                onFailure = { _additionalAccountsPayable.value = null }
+            )
+            _isLoadingAdditionalAccountsPayable.value = false
+        }
+    }
+
+    // 5. Payment Management Report
+    private val _additionalPaymentManagement = MutableStateFlow<AdditionalPaymentManagementResponse?>(null)
+    val additionalPaymentManagement: StateFlow<AdditionalPaymentManagementResponse?> = _additionalPaymentManagement.asStateFlow()
+
+    private val _isLoadingAdditionalPaymentManagement = MutableStateFlow(false)
+    val isLoadingAdditionalPaymentManagement: StateFlow<Boolean> = _isLoadingAdditionalPaymentManagement.asStateFlow()
+
+    fun fetchAdditionalPaymentManagementReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingAdditionalPaymentManagement.value = true
+            repo.request<AdditionalPaymentManagementResponse> {
+                get(ADDITIONAL_PAYMENT_MANAGEMENT_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _additionalPaymentManagement.value = it },
+                onFailure = { _additionalPaymentManagement.value = null }
+            )
+            _isLoadingAdditionalPaymentManagement.value = false
+        }
+    }
+
+    // 6. Petty Cash Management Report
+    private val _additionalPettyCash = MutableStateFlow<AdditionalPettyCashResponse?>(null)
+    val additionalPettyCash: StateFlow<AdditionalPettyCashResponse?> = _additionalPettyCash.asStateFlow()
+
+    private val _isLoadingAdditionalPettyCash = MutableStateFlow(false)
+    val isLoadingAdditionalPettyCash: StateFlow<Boolean> = _isLoadingAdditionalPettyCash.asStateFlow()
+
+    fun fetchAdditionalPettyCashReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingAdditionalPettyCash.value = true
+            repo.request<AdditionalPettyCashResponse> {
+                get(ADDITIONAL_PETTY_CASH_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { _additionalPettyCash.value = it },
+                onFailure = { _additionalPettyCash.value = null }
+            )
+            _isLoadingAdditionalPettyCash.value = false
         }
     }
 

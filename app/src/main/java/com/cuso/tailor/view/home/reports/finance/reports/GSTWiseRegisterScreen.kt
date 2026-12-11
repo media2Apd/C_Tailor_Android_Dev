@@ -2,10 +2,12 @@
 
 package com.cuso.tailor.view.home.reports.finance.reports
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,20 +17,26 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.max
+import kotlin.math.pow
 import androidx.core.graphics.toColorInt
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,13 +65,14 @@ fun GstWiseRegisterScreen(
 
     var registerType by remember { mutableStateOf("sales") }
     val response by viewModel.gstSalesReport.collectAsStateWithLifecycle()
-    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoadingGstSalesReport.collectAsStateWithLifecycle()
 
     var searchQuery by remember { mutableStateOf("") }
     val tableHorizontalScrollState = rememberScrollState()
 
     LaunchedEffect(registerType) {
-        viewModel.fetchGstSalesReport(type = registerType, page = 1)
+        // Fetch report data whenever the selected register tab changes
+        viewModel.fetchGstSalesReport(type = registerType, page = 1, limit = 10)
     }
 
     val kpis = response?.kpis
@@ -140,34 +149,24 @@ fun GstWiseRegisterScreen(
             TitleBar(
                 title = "GST-wise Register",
                 subtitle = "Item-level chronological audit grouped by tax slabs",
-                onClose = onClose,
-                trailingContent = {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
-                            .background(light_grey)
-                            .padding(2.dp)
-                    ) {
-                        listOf("sales" to "Sales", "purchases" to "Purchases").forEach { (key, label) ->
-                            val isSelected = registerType == key
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.35f))
-                                    .background(if (isSelected) whiteBg else light_grey)
-                                    .clickable { registerType = key }
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = tokens.bodySmall,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (isSelected) Primary else TextSecondary
-                                )
-                            }
-                        }
-                    }
-                }
+                onClose = onClose
+            )
+
+            // Reuse SettingsTabs for full-width equal Sales / Purchases tabs
+            val registerTabs = remember {
+                listOf(
+                    TabItem(label = "Sales"),
+                    TabItem(label = "Purchases")
+                )
+            }
+            SettingsTabs(
+                tabs = registerTabs,
+                selectedIndex = if (registerType == "sales") 0 else 1,
+                onTabSelected = { index ->
+                    // Map Purchases tab to "purchase" to match ?type=purchase&page=1&limit=10
+                    registerType = if (index == 0) "sales" else "purchase"
+                },
+                modifier = Modifier.padding(horizontal = tokens.screenPadding, vertical = 6.dp)
             )
 
             ReportActionButtonsRow(
@@ -191,7 +190,8 @@ fun GstWiseRegisterScreen(
 
             HorizontalDivider(color = dividerColor)
 
-            if (isLoading && response == null) {
+            // Show skeleton while fetching initial data or switching between Sales and Purchases
+            if (isLoading) {
                 ListSkeleton(modifier = Modifier.fillMaxWidth().weight(1f))
             } else {
                 LazyColumn(
@@ -216,7 +216,7 @@ fun GstWiseRegisterScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             // Donut Chart
-                            if (distributionList.isNotEmpty()) {
+                            if (distributionList.any { it.amount > 0.0 }) {
                                 val segments = distributionList.map {
                                     DonutSegment(
                                         value = it.amount.toFloat(),
@@ -348,7 +348,7 @@ fun GstWiseRegisterScreen(
 }
 
 /**
- * Bar Chart Card for GST Rate Comparison matching the screenshot
+ * Animated & Rounded-Border Bar Chart Card for GST Rate Comparison
  */
 @Composable
 fun GstRateComparisonBarChartCard(
@@ -356,125 +356,292 @@ fun GstRateComparisonBarChartCard(
     registerType: String,
     modifier: Modifier = Modifier
 ) {
-    val tokens = LocalAppTokens.current
-    val barColor = Color(0xFF5C60F5)
+    val salesColor = Color(0xFF6366F1)
+    val purchaseColor = Color(0xFF10B981)
+    val currency = formatCurrency()
 
-    // Explicit Double type in selector avoids overload resolution ambiguity
-    val maxTax: Double = remember(comparisonList, registerType) {
-        val maxVal = comparisonList.maxOfOrNull { item: GstSalesPurchaseRateComparisonDto ->
-            if (registerType == "sales") item.salesGst else item.purchaseGst
-        } ?: 0.0
-        if (maxVal > 0.0) maxVal else 600.0
+    val showBoth = remember(comparisonList) {
+        comparisonList.any { it.salesGst > 0.0 } && comparisonList.any { it.purchaseGst > 0.0 }
     }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(tokens.cardCornerRadius),
-        color = whiteBg,
-        border = BorderStroke(1.dp, sectionBorder)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(tokens.extraPadding * 1.2f)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "GST Rate-wise Tax Comparison",
-                    fontSize = tokens.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = title_color
-                )
+    var startAnimation by remember(comparisonList, registerType) { mutableStateOf(false) }
+    LaunchedEffect(comparisonList, registerType) {
+        startAnimation = false
+        startAnimation = true
+    }
+    val animProgress by animateFloatAsState(
+        targetValue = if (startAnimation) 1f else 0f,
+        animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
+        label = "RegisterBarChartAnimation"
+    )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .background(barColor, RoundedCornerShape(2.dp))
-                    )
-                    Text(
-                        text = if (registerType == "sales") "Sales GST" else "Purchase GST",
-                        fontSize = tokens.caption,
-                        color = TextSecondary
-                    )
-                }
+    val rawMax: Double = remember(comparisonList, registerType, showBoth) {
+        comparisonList.maxOfOrNull { item ->
+            when {
+                showBoth -> max(item.salesGst, item.purchaseGst)
+                registerType == "sales" -> item.salesGst
+                else -> item.purchaseGst
             }
+        } ?: 0.0
+    }
 
-            Spacer(Modifier.height(16.dp))
+    val yAxisMax = remember(rawMax) {
+        if (rawMax <= 0.0) 100
+        else {
+            val rawStep = (rawMax * 1.12) / 4.0
+            val mag = 10.0.pow(floor(log10(rawStep)))
+            val norm = rawStep / mag
+            val niceNorm = listOf(1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 5.5, 6.0, 8.0, 10.0)
+                .firstOrNull { norm <= it } ?: 10.0
+            val step = max((niceNorm * mag).toInt(), 1)
+            step * 4
+        }
+    }
+    val yTicks = remember(yAxisMax) {
+        val step = yAxisMax / 4
+        listOf(yAxisMax, step * 3, step * 2, step, 0)
+    }
 
-            Box(
+    val chartHeight = 190.dp
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = whiteBg),
+        border = BorderStroke(1.dp, sectionBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Header
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Background Y-Axis labels
-                Column(
-                    modifier = Modifier.fillMaxHeight(),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    listOf("600", "450", "300", "150", "0").forEach { label ->
-                        Text(
-                            text = label,
-                            fontSize = 10.sp,
-                            color = mutedText
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = Icons.Default.BarChart,
+                    contentDescription = null,
+                    tint = salesColor,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = "GST Rate-wise Tax Comparison",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = title_color
+                )
+            }
 
-                // Drawing area
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 32.dp, end = 16.dp, bottom = 20.dp, top = 8.dp)
-                ) {
-                    val w = size.width
-                    val h = size.height
-                    val barWidthPx = 24.dp.toPx()
-                    val totalSlots = comparisonList.size
-                    val slotWidth = w / totalSlots.coerceAtLeast(1)
+            HorizontalDivider(color = dividerColor)
 
-                    comparisonList.forEachIndexed { index, item ->
-                        val value = if (registerType == "sales") item.salesGst else item.purchaseGst
-                        val barHeight = ((value / maxTax) * h).toFloat().coerceIn(0f, h)
-
-                        val barCenterX = (index * slotWidth) + (slotWidth / 2f)
-                        val barTopLeftX = barCenterX - (barWidthPx / 2f)
-                        val barTopLeftY = h - barHeight
-
-                        drawRoundRect(
-                            color = barColor,
-                            topLeft = Offset(barTopLeftX, barTopLeftY),
-                            size = Size(barWidthPx, barHeight),
-                            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-                        )
-                    }
-                }
-
-                // X-Axis Slabs
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                // Legend (Top Right)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
-                        .padding(start = 32.dp, end = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceAround
+                        .padding(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    comparisonList.forEach { item ->
-                        Text(
-                            text = item.slab,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = TextSecondary
-                        )
+                    if (showBoth) {
+                        RegisterGstLegendItem(label = "Purchase GST", color = purchaseColor)
+                        Spacer(Modifier.width(12.dp))
+                        RegisterGstLegendItem(label = "Sales GST", color = salesColor)
+                    } else if (registerType == "sales") {
+                        RegisterGstLegendItem(label = "Sales GST", color = salesColor)
+                    } else {
+                        RegisterGstLegendItem(label = "Purchase GST", color = purchaseColor)
+                    }
+                }
+
+                // Chart Body
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    // Y-Axis Labels
+                    Column(
+                        modifier = Modifier
+                            .height(chartHeight)
+                            .padding(end = 10.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        yTicks.forEach { tick ->
+                            Text(
+                                text = tick.toString(),
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+
+                    val useScroll = comparisonList.size > 5
+                    val plotModifier = if (useScroll) {
+                        Modifier.weight(1f).horizontalScroll(rememberScrollState())
+                    } else {
+                        Modifier.weight(1f)
+                    }
+
+                    Column(modifier = plotModifier) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(chartHeight)
+                        ) {
+                            // Dashed Horizontal Gridlines
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+                                val lines = yTicks.size - 1
+                                for (i in 0..lines) {
+                                    val y = (size.height / lines) * i
+                                    drawLine(
+                                        color = Color(0xFFE5E7EB),
+                                        start = Offset(0f, y),
+                                        end = Offset(size.width, y),
+                                        strokeWidth = 1.dp.toPx(),
+                                        pathEffect = dashEffect
+                                    )
+                                }
+                            }
+
+                            // Animated Bars
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalArrangement = if (useScroll) Arrangement.spacedBy(24.dp) else Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                comparisonList.forEach { item ->
+                                    Row(
+                                        modifier = Modifier.fillMaxHeight(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.Bottom
+                                    ) {
+                                        if (showBoth) {
+                                            RegisterAnimatedGstBar(
+                                                value = item.salesGst,
+                                                maxValue = yAxisMax.toDouble(),
+                                                progress = animProgress,
+                                                maxBarHeight = chartHeight,
+                                                color = salesColor,
+                                                currency = currency
+                                            )
+                                            RegisterAnimatedGstBar(
+                                                value = item.purchaseGst,
+                                                maxValue = yAxisMax.toDouble(),
+                                                progress = animProgress,
+                                                maxBarHeight = chartHeight,
+                                                color = purchaseColor,
+                                                currency = currency
+                                            )
+                                        } else {
+                                            val value = if (registerType == "sales") item.salesGst else item.purchaseGst
+                                            val barColor = if (registerType == "sales") salesColor else purchaseColor
+                                            RegisterAnimatedGstBar(
+                                                value = value,
+                                                maxValue = yAxisMax.toDouble(),
+                                                progress = animProgress,
+                                                maxBarHeight = chartHeight,
+                                                color = barColor,
+                                                currency = currency
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        // X-Axis Slab Labels
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = if (useScroll) Arrangement.spacedBy(24.dp) else Arrangement.SpaceEvenly
+                        ) {
+                            comparisonList.forEach { item ->
+                                Text(
+                                    text = item.slab,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = TextSecondary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RegisterAnimatedGstBar(
+    value: Double,
+    maxValue: Double,
+    progress: Float,
+    maxBarHeight: Dp,
+    color: Color,
+    currency: String
+) {
+    val ratio = if (maxValue > 0.0) (value / maxValue).toFloat().coerceIn(0f, 1f) else 0f
+    val availableHeight = maxBarHeight - 18.dp
+    val targetHeight = if (value <= 0.0) {
+        4.dp * progress
+    } else {
+        (availableHeight * ratio * progress).coerceAtLeast(4.dp)
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom
+    ) {
+        if (value > 0.0) {
+            val formatted = if (value % 1.0 == 0.0) "${value.toInt()}" else "$value"
+            Text(
+                text = "$currency$formatted",
+                fontSize = 10.sp,
+                color = TextSecondary,
+                maxLines = 1
+            )
+            Spacer(Modifier.height(2.dp))
+        }
+        Box(
+            modifier = Modifier
+                .width(20.dp)
+                .height(targetHeight)
+                .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                .background(color)
+        )
+    }
+}
+
+@Composable
+private fun RegisterGstLegendItem(
+    label: String,
+    color: Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 14.dp, height = 10.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color)
+        )
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = TextPrimary
+        )
     }
 }

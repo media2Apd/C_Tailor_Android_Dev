@@ -317,7 +317,17 @@ fun SalesDashboardScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TitleBar(
-                title = "Sales Dashboard"
+                title = "Sales Dashboard",
+                trailingContent = {
+                    DashboardPeriodFilterDropdown(
+                        selectedValue = selectedPeriod,
+                        options = periodOptions,
+                        onSelected = { value ->
+                            statusOnlyReload = false
+                            selectedPeriod = if (value == "period") "this_month" else value
+                        }
+                    )
+                }
             )
         }
     ) { innerPadding ->
@@ -338,21 +348,7 @@ fun SalesDashboardScreen(
                     .padding(horizontal = tokens.screenPadding, vertical = tokens.screenPadding),
                 verticalArrangement = Arrangement.spacedBy(gap * 1.15f)
             ) {
-                // Top filter bar: period selector dropdown aligned to the right
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    DashboardPeriodFilterDropdown(
-                        selectedValue = selectedPeriod,
-                        options = periodOptions,
-                        onSelected = { value ->
-                            statusOnlyReload = false
-                            selectedPeriod = if (value == "period") "this_month" else value
-                        }
-                    )
-                }
+
 
                 // Adaptive KPI grid (2 cards per row on mobile, 3 cards per row on tablet)
                 val kpiColumns = if (tokens.isTablet) 3 else 2

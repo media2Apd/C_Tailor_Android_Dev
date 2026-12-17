@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -57,9 +56,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import coil.request.CachePolicy
-import coil.request.ImageRequest
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.database.entities.UserEntity
 import com.cuso.tailor.ui.theme.BorderGray
@@ -283,7 +279,6 @@ fun GlobalSearchScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
                     .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
@@ -366,53 +361,53 @@ fun GlobalSearchScreen(
                     }
                 }
 
-                // Profile DP Avatar next to search bar
-                val profilePicture = userEntity?.profilePicture
-                val avatarSize = tokens.buttonHeight * 0.95f
+//                // Profile DP Avatar next to search bar
+//                val profilePicture = userEntity?.profilePicture
+//                val avatarSize = tokens.buttonHeight * 0.95f
 
-                if (!profilePicture.isNullOrBlank()) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(profilePicture)
-                            .crossfade(true)
-                            .memoryCachePolicy(CachePolicy.DISABLED)
-                            .diskCachePolicy(CachePolicy.DISABLED)
-                            .build(),
-                        contentDescription = "Profile",
-                        modifier = Modifier
-                            .size(avatarSize)
-                            .clip(CircleShape)
-                            .clickable(
-                                indication = null,
-                                interactionSource = remember { MutableInteractionSource() }
-                            ) { onProfileClick() },
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    val initials = buildString {
-                        userEntity?.firstName?.firstOrNull()?.let { append(it.uppercaseChar()) }
-                        userEntity?.lastName?.firstOrNull()?.let { append(it.uppercaseChar()) }
-                    }.ifBlank { "U" }
-
-                    Box(
-                        modifier = Modifier
-                            .size(avatarSize)
-                            .clip(CircleShape)
-                            .background(Primary)
-                            .clickable(
-                                indication = null,
-                                interactionSource = remember { MutableInteractionSource() }
-                            ) { onProfileClick() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = initials,
-                            color = whiteBg,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = tokens.bodySmall
-                        )
-                    }
-                }
+//                if (!profilePicture.isNullOrBlank()) {
+//                    AsyncImage(
+//                        model = ImageRequest.Builder(context)
+//                            .data(profilePicture)
+//                            .crossfade(true)
+//                            .memoryCachePolicy(CachePolicy.DISABLED)
+//                            .diskCachePolicy(CachePolicy.DISABLED)
+//                            .build(),
+//                        contentDescription = "Profile",
+//                        modifier = Modifier
+//                            .size(avatarSize)
+//                            .clip(CircleShape)
+//                            .clickable(
+//                                indication = null,
+//                                interactionSource = remember { MutableInteractionSource() }
+//                            ) { onProfileClick() },
+//                        contentScale = ContentScale.Crop
+//                    )
+//                } else {
+//                    val initials = buildString {
+//                        userEntity?.firstName?.firstOrNull()?.let { append(it.uppercaseChar()) }
+//                        userEntity?.lastName?.firstOrNull()?.let { append(it.uppercaseChar()) }
+//                    }.ifBlank { "U" }
+//
+//                    Box(
+//                        modifier = Modifier
+//                            .size(avatarSize)
+//                            .clip(CircleShape)
+//                            .background(Primary)
+//                            .clickable(
+//                                indication = null,
+//                                interactionSource = remember { MutableInteractionSource() }
+//                            ) { onProfileClick() },
+//                        contentAlignment = Alignment.Center
+//                    ) {
+//                        Text(
+//                            text = initials,
+//                            color = whiteBg,
+//                            fontWeight = FontWeight.SemiBold,
+//                            fontSize = tokens.bodySmall
+//                        )
+//                    }
+//                }
             }
         }
 

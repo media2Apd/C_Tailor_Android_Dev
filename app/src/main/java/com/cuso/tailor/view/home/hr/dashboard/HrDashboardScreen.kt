@@ -64,7 +64,9 @@ import com.cuso.tailor.view.composable.FormDropdown
 import com.cuso.tailor.view.composable.FormTextField
 import com.cuso.tailor.view.composable.HrDashboardSkeleton
 import com.cuso.tailor.view.composable.OrgSpaceSkeleton
+import com.cuso.tailor.view.composable.SettingsTabs
 import com.cuso.tailor.view.composable.StatusBadge
+import com.cuso.tailor.view.composable.TabItem
 import com.cuso.tailor.view.composable.TeamOperationsDashboardSkeleton
 import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.HrDashboardViewModel
@@ -92,6 +94,7 @@ fun HrDashboardScreen(
 
     var selectedSpace by remember { mutableStateOf("My Space") }
     val spaces = listOf("My Space", "Team", "Org")
+    val spaceTabs = remember { spaces.map { TabItem(label = it) } }
 
     var selectedSection by remember { mutableStateOf("Overview") }
     val sections = listOf("Overview", "Dashboard")
@@ -186,42 +189,18 @@ fun HrDashboardScreen(
                     .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
                 verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
             ) {
-                // Space Selector Row (My Space / Team / Org)
-            Surface(
-                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                color = whiteBg,
-                border = BorderStroke(1.dp, sectionBorder)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(tokens.extraPadding * 0.35f),
-                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.5f)
-                ) {
-                    spaces.forEach { space ->
-                        val isSelected = selectedSpace == space
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(tokens.buttonHeight * 0.85f)
-                                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
-                                .background(if (isSelected) Primary else whiteBg)
-                                .clickable { selectedSpace = space },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = space,
-                                fontSize = tokens.bodySmall,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isSelected) whiteBg else TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-// Render Content or Space Skeleton depending on API response availability
+                // Space Selector Tabs (My Space / Team / Org)
+                SettingsTabs(
+                    tabs = spaceTabs,
+                    selectedIndex = spaces.indexOf(selectedSpace).coerceAtLeast(0),
+                    onTabSelected = { index -> selectedSpace = spaces[index] },
+                    modifier = Modifier.border(
+                        width = 1.dp,
+                        color = sectionBorder,
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.45f)
+                    )
+                )
+                // Render Content or Space Skeleton depending on API response availability
                 when (selectedSpace) {
                     "My Space" -> {
                         if (myProfile == null && todayAttendance == null) {

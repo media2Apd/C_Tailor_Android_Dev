@@ -2,6 +2,7 @@
 
 package com.cuso.tailor.view.home.legal.dashboard
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -380,7 +381,10 @@ fun LegalDashboardScreen(
         containerColor = Primary_background,
         topBar = {
             TitleBar(
-                title = "Legal Dashboard"
+                title = "Legal Dashboard",
+                trailingContent = {
+                    ExecutiveHeader(onExportClick = { showExportDialog = true })
+                }
             )
         }
     ) { innerPadding ->
@@ -421,10 +425,6 @@ fun LegalDashboardScreen(
             contentPadding = PaddingValues(tokens.screenPadding),
             verticalArrangement = Arrangement.spacedBy(gap)
         ) {
-        // 1. Dashboard Header Section
-        item {
-            ExecutiveHeader(onExportClick = { showExportDialog = true })
-        }
 
         // 2. Metrics Snapshot (Horizontal swipeable on mobile, adaptive grid on tablet)
         item {
@@ -537,16 +537,12 @@ private fun AdaptiveTwoColumnRow(
 // Header Section
 // =============================================================================
 
+@SuppressLint("SuspiciousIndentation")
 @Composable
 private fun ExecutiveHeader(onExportClick: () -> Unit) {
     val tokens = LocalAppTokens.current
     val gap = tokens.extraPadding
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
             color = whiteBg
@@ -572,7 +568,7 @@ private fun ExecutiveHeader(onExportClick: () -> Unit) {
                 )
             }
         }
-    }
+
 }
 
 // =============================================================================

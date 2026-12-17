@@ -81,7 +81,6 @@ import android.provider.Settings
 import androidx.lifecycle.lifecycleScope
 import com.cuso.tailor.database.AppDatabase
 import com.cuso.tailor.utils.CurrencyHelper
-import com.cuso.tailor.view.composable.DeveloperModeBlockScreen
 import com.cuso.tailor.utils.LocalCurrencySymbol
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -232,7 +231,6 @@ class MainActivity : ComponentActivity() {
         FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
             if (task.isSuccessful) {
                 val token = task.result
-            } else {
             }
         }
 
@@ -269,10 +267,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (isDeveloperModeOn) {
-                // Developer mode has first priority
-                CusoTailorTheme {
-                    DeveloperModeBlockScreen()
-                }
+//                // Developer mode has first priority
+//                CusoTailorTheme {
+//                    DeveloperModeBlockScreen()
+//                }
             } else if (isForceUpdateBlocked) {
                 // New update available: show only the update block screen
                 CusoTailorTheme {

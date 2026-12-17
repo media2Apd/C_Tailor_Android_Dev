@@ -12,7 +12,6 @@ import com.cuso.tailor.view.home.reports.marketing.reports.ChannelPerformanceRep
 import android.annotation.SuppressLint
 import android.os.Build
 import android.widget.Toast
-
 import androidx.annotation.RequiresApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -347,9 +346,11 @@ import com.cuso.tailor.view.home.settings.ApprovalRulesScreen
 import com.cuso.tailor.view.home.settings.CreateEditApprovalRuleScreen
 import com.cuso.tailor.viewmodel.MarketingViewModel
 import com.cuso.tailor.model.permission.PaywallModuleConfig
+import com.cuso.tailor.model.sales.BatchMeasurementTrackingDto
 import com.cuso.tailor.view.home.paywall.FeatureGuard
 import com.cuso.tailor.view.home.paywall.PermissionAction
 import com.cuso.tailor.model.settings.ServicesProductionStageDto
+import com.cuso.tailor.model.sales.RosterBeneficiaryDto
 import com.cuso.tailor.view.home.finance.settings.AddTaxRateScreen
 import com.cuso.tailor.view.home.finance.settings.TaxRateItem
 import com.cuso.tailor.view.home.hr.dashboard.CreateFeedScreen
@@ -415,9 +416,11 @@ import com.cuso.tailor.view.home.reports.it.reports.ItSystemBackupHealthReportSc
 import com.cuso.tailor.view.home.reports.logistics.reports.*
 import com.cuso.tailor.view.home.reports.permissions.ReportPermissions
 import com.cuso.tailor.view.home.reports.service.reports.*
+import com.cuso.tailor.view.home.sales.batch_measurement.BatchMeasurementDetailsScreen
 import com.cuso.tailor.view.home.sales.batch_measurement.BatchMeasurementsListScreen
 import com.cuso.tailor.view.home.sales.batch_measurement.BatchMeasurementsScreen
 import com.cuso.tailor.view.home.sales.batch_measurement.StudentMeasurementDetailScreen
+import com.cuso.tailor.view.home.sales.work_order.WorkOrderScanScreen
 import kotlin.collections.List
 
 private const val TEMP_PAYMENT_TERM_ID = "6ab206c595aeff058133df3d"
@@ -464,6 +467,13 @@ data class SalesStateHolder(
     val onOpportunityIdSelected: (String?) -> Unit = {},
     val selectedMeasurementItem: MeasurementItem? = null,
     val onMeasurementItemSelected: (MeasurementItem?) -> Unit = {},
+    // Persisted batch measurement item and selected designationOrSection passed from HomeScreen
+    val selectedBatchMeasurement: BatchMeasurementTrackingDto? = null,
+    val onBatchMeasurementSelected: (BatchMeasurementTrackingDto?) -> Unit = {},
+    val selectedBatchSection: String? = null,
+    val onBatchSectionSelected: (String?) -> Unit = {},
+    val selectedRosterStudent: RosterBeneficiaryDto? = null,
+    val onRosterStudentSelected: (RosterBeneficiaryDto?) -> Unit = {},
     val editingPricingId: String? = null,
     val onEditingPricingIdChange: (String?) -> Unit = {},
     val quotationScreenMode: String = "create",
@@ -790,8 +800,7 @@ fun HomeScreenRouter(
             // In HomeScreenRouter: Add opportunity and batch measurement routes to SalesRouter block
             "sales_dashboard", "sales_lead", "create_lead", "view_lead", "edit_lead", "convert_lead_to_opportunity", "sales_customers",
             "create_customer", "view_customer", "edit_customer", "view_customer_recent",
-            "sales_measurements", "sales_batch_measurements", "sales_batch_measurement_overview", "sales_batch_measurement_detail", "measurements_available_view", "measurement_management_view",
-        "measurement_fields_config", "sales_sales_orders", "create_order",
+            "sales_measurements", "sales_batch_measurements", "sales_batch_measurement_details", "sales_batch_measurement_overview", "sales_batch_measurement_detail", "measurements_available_view", "measurement_management_view",        "measurement_fields_config", "sales_sales_orders", "create_order",
         "measurement_entry", "order_preview", "create_order_review", "order_overview",
         "sales_pricing_overview", "garment_pricing_list", "create_garment_pricing",
         "sales_pricing_quotation", "create_quotation","view_quotation", "sales_payment_and_billing",
@@ -814,6 +823,12 @@ fun HomeScreenRouter(
                 widthSizeClass = navigation.widthSizeClass,
                 selectedMeasurementItem = salesState.selectedMeasurementItem,
                 onMeasurementItemSelected = salesState.onMeasurementItemSelected,
+                selectedBatchMeasurement = salesState.selectedBatchMeasurement,
+                onBatchMeasurementSelected = salesState.onBatchMeasurementSelected,
+                selectedBatchSection = salesState.selectedBatchSection,
+                onBatchSectionSelected = salesState.onBatchSectionSelected,
+                selectedRosterStudent = salesState.selectedRosterStudent,
+                onRosterStudentSelected = salesState.onRosterStudentSelected,
                 token = navigation.token,
                 salesViewModel = viewModels.salesViewModel,
                 customerViewModel = viewModels.customerViewModel,
@@ -1878,10 +1893,18 @@ private fun SalesRouter(
     onOpportunityIdSelected: (String?) -> Unit,
     selectedMeasurementItem: MeasurementItem?,
     onMeasurementItemSelected: (MeasurementItem?) -> Unit,
+    selectedBatchMeasurement: BatchMeasurementTrackingDto?,
+    onBatchMeasurementSelected: (BatchMeasurementTrackingDto?) -> Unit,
+    selectedBatchSection: String?,
+    onBatchSectionSelected: (String?) -> Unit,
+    selectedRosterStudent: RosterBeneficiaryDto?,
+    onRosterStudentSelected: (RosterBeneficiaryDto?) -> Unit,
     navController: NavHostController,
     widthSizeClass: WindowWidthSizeClass,
     token: String,
     salesViewModel: SalesViewModel = hiltViewModel(),
+    measurementsViewModel: MeasurementsViewModel = hiltViewModel(),
+    authViewModel: Authenticate = hiltViewModel(),
     customerViewModel: CustomerViewModel,
     settingsViewModel: SettingsViewModel,
     selectedCustomer: CustomerItem?,
@@ -1914,7 +1937,6 @@ private fun SalesRouter(
     var selectedMeasurementRecordId by remember(selectedMeasurementItem?.id) {
         mutableStateOf(selectedMeasurementItem?.id.orEmpty())
     }
-
     // order_preview-ku thevai
     val context = LocalContext.current
     val salesOrderViewModel: SalesOrderViewModel = hiltViewModel()
@@ -2219,35 +2241,113 @@ private fun SalesRouter(
             )
         }
 
-        // Step 1: Batch Measurements List -> Click item opens Batch Overview
+        // Step 1: Batch Measurements List -> Click item opens Measurement Details
         "sales_batch_measurements" -> SalesGuard("measurements", PermissionAction.VIEW) {
             BatchMeasurementsListScreen(
                 onClose = onGoBack,
-                onBatchClick = { _ ->
-                    onNavigate("sales_batch_measurement_overview")
+                onBatchClick = { selectedBatch ->
+                    onBatchMeasurementSelected(selectedBatch)
+                    onNavigate("sales_batch_measurement_details")
                 }
             )
         }
 
-        // Step 2: Batch Overview -> Click student item opens Student Measurement Detail
+        // Step 2: Measurement Details -> Action buttons open Batch Measurements Screen for the clicked designationOrSection
+        "sales_batch_measurement_details" -> SalesGuard("measurements", PermissionAction.VIEW) {
+            if (selectedBatchMeasurement != null) {
+                BatchMeasurementDetailsScreen(
+                    batchSummary = selectedBatchMeasurement,
+                    onClose = {
+                        onBatchMeasurementSelected(null)
+                        onBatchSectionSelected(null)
+                        onGoBack()
+                    },
+                    onRemeasureOrderClick = { _, section ->
+                        onBatchSectionSelected(section)
+                        onNavigate("sales_batch_measurement_overview")
+                    },
+                    onRemeasureStudentClick = { student ->
+                        onBatchSectionSelected(student.designationOrSection)
+                        onNavigate("sales_batch_measurement_overview")
+                    },
+                    onContinueMeasurementClick = { _, section ->
+                        onBatchSectionSelected(section)
+                        onNavigate("sales_batch_measurement_overview")
+                    },
+                    onViewStudentMeasurements = { student ->
+                        onRosterStudentSelected(student)
+                        onNavigate("sales_batch_measurement_detail")
+                    }
+                )
+            } else {
+                // Safely return to the previous screen if no batch item is selected
+                LaunchedEffect(Unit) {
+                    onGoBack()
+                }
+            }
+        }
+
+        "sales_product_scanner" -> {
+            val userEntity by authViewModel.user.collectAsStateWithLifecycle()
+            val workerBarcode = userEntity?.memberId.orEmpty()
+            val operatorName = listOfNotNull(userEntity?.firstName, userEntity?.lastName)
+                .filter { it.isNotBlank() }
+                .joinToString(" ")
+                .ifBlank { "Operator" }
+
+            WorkOrderScanScreen(
+                measurementsViewModel = measurementsViewModel,
+                workerBarcode = workerBarcode,
+                operatorName = operatorName,
+                onClose = onGoBack
+            )
+        }
+
+        // Step 3: Batch Measurements Entry Overview -> Shows only the selected batch (designationOrSection)
         "sales_batch_measurement_overview" -> SalesGuard("measurements", PermissionAction.VIEW) {
-            BatchMeasurementsScreen(
-                onClose = onGoBack,
-                onSaveDraft = { onGoBack() },
-                onSaveMeasurements = { onGoBack() },
-                onStudentClick = { _ ->
-                    onNavigate("sales_batch_measurement_detail")
+            if (selectedBatchMeasurement != null) {
+                BatchMeasurementsScreen(
+                    batchSummary = selectedBatchMeasurement,
+                    selectedDesignationOrSection = selectedBatchSection.orEmpty(),
+                    onClose = {
+                        onBatchSectionSelected(null)
+                        onGoBack()
+                    },
+                    onSaveDraft = { onGoBack() },
+                    onSaveMeasurements = { onGoBack() },
+                    onStudentClick = { student ->
+                        onRosterStudentSelected(student)
+                        onNavigate("sales_batch_measurement_detail")
+                    }
+                )
+            } else {
+                // Safely return to the previous screen if no batch summary is selected
+                LaunchedEffect(Unit) {
+                    onGoBack()
                 }
-            )
+            }
         }
 
-        // Step 3: Student Measurement Detail
+        // Step 4: Student Measurement Detail -> Fetches garment category fields via salesOrderItemId
         "sales_batch_measurement_detail" -> SalesGuard("measurements", PermissionAction.VIEW) {
-            StudentMeasurementDetailScreen(
-                onBack = onGoBack,
-                onMarkUnavailable = { onGoBack() },
-                onSaveMeasurement = { onGoBack() }
-            )
+            if (selectedRosterStudent != null) {
+                StudentMeasurementDetailScreen(
+                    student = selectedRosterStudent,
+                    batchSummary = selectedBatchMeasurement,
+                    settingsViewModel = settingsViewModel,
+                    onBack = {
+                        onRosterStudentSelected(null)
+                        onGoBack()
+                    },
+                    onMarkUnavailable = { onGoBack() },
+                    onSaveMeasurement = { _, _, _, _ -> onGoBack() }
+                )
+            } else {
+                // Safely return if no student is selected
+                LaunchedEffect(Unit) {
+                    onGoBack()
+                }
+            }
         }
 
         "measurement_entry" -> SalesGuard(

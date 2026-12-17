@@ -112,6 +112,7 @@ fun buildNavigationKey(menu: String, subItem: String, category: String? = null):
             "Pricing Overview"     -> "sales_pricing_overview"
             "Quotation"            -> "sales_pricing_quotation"
             "Payment & Billing"    -> "sales_payment_and_billing"
+            "Product Scanner"      -> "sales_product_scanner"
             else -> "sales_${subItem.lowercase().replace(" ", "_").replace("&", "and")}"
         }
     }
@@ -416,7 +417,8 @@ object SidebarConfig {
                     "Batch Measurements",
                     "Sales & Orders",
                     "Quotation",
-                    "Payment & Billing"
+                    "Payment & Billing",
+                    "Product Scanner"
                 ),
                 subItems = mapOf(
                     "Opportunity" to listOf("Opportunity Pipeline", "Opportunities")

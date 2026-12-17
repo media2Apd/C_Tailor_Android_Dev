@@ -790,38 +790,56 @@ fun GarmentProfileConfigScreen(
                                         Spacer(Modifier.width(12.dp))
 
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(
-                                                    text = fieldName,
-                                                    fontSize = 14.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = title_color
-                                                )
-                                                Spacer(Modifier.width(8.dp))
+                                            // Display field name on the first line
+                                            Text(
+                                                text = fieldName,
+                                                fontSize = tokens.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = title_color
+                                            )
+                                            Spacer(Modifier.height(tokens.extraPadding * 0.4f))
+                                            // Render REQUIRED/OPTIONAL badge on the next line so it never wraps
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.8f)
+                                            ) {
                                                 if (fieldEntry.isRequired) {
                                                     Box(
                                                         modifier = Modifier
-                                                            .background(Color(0xFFFFEBEB), RoundedCornerShape(4.dp))
-                                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            .background(redBg, RoundedCornerShape(tokens.cardCornerRadius * 0.25f))
+                                                            .padding(horizontal = tokens.extraPadding * 0.6f, vertical = tokens.extraPadding * 0.2f)
                                                     ) {
-                                                        Text("REQUIRED", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = redText)
+                                                        Text(
+                                                            text = "REQUIRED",
+                                                            fontSize = tokens.label,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = redText,
+                                                            maxLines = 1,
+                                                            softWrap = false
+                                                        )
                                                     }
                                                 } else {
                                                     Box(
                                                         modifier = Modifier
-                                                            .background(grey_border, RoundedCornerShape(4.dp))
-                                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            .background(grey_border, RoundedCornerShape(tokens.cardCornerRadius * 0.25f))
+                                                            .padding(horizontal = tokens.extraPadding * 0.6f, vertical = tokens.extraPadding * 0.2f)
                                                     ) {
-                                                        Text("OPTIONAL", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = headerGrey)
+                                                        Text(
+                                                            text = "OPTIONAL",
+                                                            fontSize = tokens.label,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = headerGrey,
+                                                            maxLines = 1,
+                                                            softWrap = false
+                                                        )
                                                     }
                                                 }
+                                                Text(
+                                                    text = "$inputType$unitText",
+                                                    fontSize = tokens.bodySmall,
+                                                    color = iconMuted
+                                                )
                                             }
-                                            Spacer(Modifier.height(2.dp))
-                                            Text(
-                                                text = "$inputType$unitText",
-                                                fontSize = 12.sp,
-                                                color = iconMuted
-                                            )
                                         }
 
                                         // Dynamic Status Badge

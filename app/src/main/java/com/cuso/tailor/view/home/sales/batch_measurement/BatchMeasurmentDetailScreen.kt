@@ -1,76 +1,282 @@
+@file:Suppress("SpellCheckingInspection")
+
 package com.cuso.tailor.view.home.sales.batch_measurement
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
+import com.cuso.tailor.model.sales.BatchMeasurementTrackingDto
+import com.cuso.tailor.model.sales.BulkMeasurementEntryRequest
+import com.cuso.tailor.model.sales.BulkMeasurementFieldInput
+import com.cuso.tailor.model.sales.BulkMeasurementsRequest
+import com.cuso.tailor.model.sales.RosterAssignedGarmentDto
+import com.cuso.tailor.model.sales.RosterBeneficiaryDto
+import com.cuso.tailor.model.settings.GarmentStyleItem
+import com.cuso.tailor.model.settings.StyleMeasurementFieldEntry
 import com.cuso.tailor.ui.theme.*
+import com.cuso.tailor.utils.DynamicIslandManager
 import com.cuso.tailor.view.composable.*
+import com.cuso.tailor.viewmodel.BulkMeasurementSaveState
+import com.cuso.tailor.viewmodel.MeasurementsViewModel
+import com.cuso.tailor.viewmodel.SettingsViewModel
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+
+private data class StudentFieldUiItem(
+    val fieldId: String,
+    val fieldName: String,
+    val label: String,
+    val unit: String,
+    val isRequired: Boolean,
+    val defaultValue: String
+)
 
 @Composable
 fun StudentMeasurementDetailScreen(
+    student: RosterBeneficiaryDto,
+    batchSummary: BatchMeasurementTrackingDto? = null,
+    settingsViewModel: SettingsViewModel = hiltViewModel(),
+    measurementsViewModel: MeasurementsViewModel = hiltViewModel(),
     onBack: () -> Unit = {},
-    onMarkUnavailable: () -> Unit = {},
-    onSaveMeasurement: () -> Unit = {}
+    onMarkUnavailable: (RosterBeneficiaryDto) -> Unit = {},
+    onSaveMeasurement: (
+        garment: RosterAssignedGarmentDto,
+        values: Map<String, String>,
+        unit: String,
+        remarks: String
+    ) -> Unit = { _, _, _, _ -> }
 ) {
     val tokens = LocalAppTokens.current
+    val rosterState by measurementsViewModel.orderRosterState.collectAsStateWithLifecycle()
+    val orderId = remember(student.salesOrderId, batchSummary?.salesOrderId) {
+        student.salesOrderId.ifBlank { batchSummary?.salesOrderId.orEmpty() }
+    }
 
-    var selectedGarmentIndex by remember { mutableIntStateOf(0) }
-    var selectedUnit by remember { mutableStateOf("inches") }
+    // Fetch order roster whenever the screen opens so garment names and garmentCategoryId are always fresh
+    LaunchedEffect(orderId) {
+        if (orderId.isNotBlank()) {
+            measurementsViewModel.fetchOrderRoster(
+                orderId = orderId,
+                reset = true,
+                search = ""
+            )
+        }
+    }
 
-    // Measurement input states
-    var shirtLength by remember { mutableStateOf("27.5") }
-    var chest by remember { mutableStateOf("36.0") }
-    var shoulder by remember { mutableStateOf("16.5") }
-    var sleeveLength by remember { mutableStateOf("22.5") }
-    var neck by remember { mutableStateOf("14.5") }
-    var waist by remember { mutableStateOf("31.0") }
-    var remarks by remember { mutableStateOf("Slightly loose fit preferred") }
+    // Resolve the latest student record and reconciliation lines from fetchOrderRoster
+    val activeStudent = remember(rosterState.beneficiaries, student) {
+        rosterState.beneficiaries.find { it.id == student.id } ?: student
+    }
+    val garments: List<RosterAssignedGarmentDto> = remember(
+        activeStudent,
+        rosterState.reconciliation
+    ) {
+        val reconciliationLines = rosterState.reconciliation?.lines.orEmpty()
+        val assigned = activeStudent.assignedGarments
+
+        if (assigned.isNotEmpty()) {
+            assigned.map { garment ->
+                val matchedLine = reconciliationLines.find {
+                    it.salesOrderItemId == garment.salesOrderItemId
+                }
+                garment.copy(
+                    garmentCategoryId = garment.garmentCategoryId.ifBlank {
+                        matchedLine?.garmentCategoryId.orEmpty()
+                    },
+                    garmentName = garment.garmentName.ifBlank {
+                        matchedLine?.garmentName.orEmpty()
+                    }
+                )
+            }
+        } else {
+            reconciliationLines.map { line ->
+                RosterAssignedGarmentDto(
+                    id = line.salesOrderItemId,
+                    salesOrderItemId = line.salesOrderItemId,
+                    garmentCategoryId = line.garmentCategoryId,
+                    garmentName = line.garmentName,
+                    allocatedQuantity = line.allocatedQuantity,
+                    status = if (activeStudent.isMeasured) "Completed" else "Pending"
+                )
+            }
+        }
+    }
+
+    var selectedGarmentIndex by remember(student.id) { mutableIntStateOf(0) }
+    var remarks by remember(student.id) { mutableStateOf("") }
+
+    // Holds typed measurement values and field metadata per garment key across tab switches
+    val measurementValuesByGarment = remember(student.id) {
+        mutableStateMapOf<String, SnapshotStateMap<String, String>>()
+    }
+    val fieldsByGarmentKey = remember(student.id) {
+        mutableStateMapOf<String, List<StudentFieldUiItem>>()
+    }
+    val bulkSaveState by measurementsViewModel.bulkSaveState.collectAsStateWithLifecycle()
+    val isSavingMeasurements = bulkSaveState is BulkMeasurementSaveState.Loading
+
+    val safeGarmentIndex = selectedGarmentIndex.coerceIn(0, (garments.size - 1).coerceAtLeast(0))
+    val currentGarment: RosterAssignedGarmentDto? = garments.getOrNull(safeGarmentIndex)
+    val garmentCategoryId = currentGarment?.garmentCategoryId.orEmpty()
+
+    // Observe garment category view-one detail from SettingsViewModel
+    val styleDetail by settingsViewModel.selectedStyleDetail.collectAsStateWithLifecycle()
+    val isLoadingStyleDetail by settingsViewModel.isLoadingStyleDetail.collectAsStateWithLifecycle()
+    val styleError by settingsViewModel.errorMessage.collectAsStateWithLifecycle()
+
+    // Cache loaded category details by ID so tab titles remain available across tab switches
+    val categoryDetailsById = remember(student.id) {
+        mutableStateMapOf<String, GarmentStyleItem>()
+    }
+    LaunchedEffect(styleDetail) {
+        styleDetail?.let { detail ->
+            if (detail.id.isNotBlank()) {
+                categoryDetailsById[detail.id] = detail
+            }
+        }
+    }
+
+    // Fetch garment category fields whenever the selected garment's garmentCategoryId changes
+    LaunchedEffect(garmentCategoryId) {
+        if (garmentCategoryId.isNotBlank()) {
+            settingsViewModel.clearSelectedStyleDetail()
+            settingsViewModel.fetchGarmentCategoryById(garmentCategoryId)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            settingsViewModel.clearSelectedStyleDetail()
+        }
+    }
+
+    // Build dynamic fields from garment-categories/view-one response without auto-prefilling values
+    val activeFields = remember(styleDetail, currentGarment) {
+        val savedMeasurements = currentGarment?.measurements.orEmpty()
+        val apiEntries = styleDetail?.let { extractCategoryMeasurementFields(it) }.orEmpty()
+
+        if (apiEntries.isNotEmpty()) {
+            apiEntries.map { entry ->
+                val detail = entry.fieldDetail
+                val fId = detail?.id ?: entry.id.orEmpty()
+                val fApiName = detail?.name?.takeIf { it.isNotBlank() }
+                    ?: detail?.displayName?.takeIf { it.isNotBlank() }
+                    ?: "Field ${entry.displayOrder}"
+                val fLabel = detail?.displayName?.takeIf { it.isNotBlank() } ?: fApiName
+
+                StudentFieldUiItem(
+                    fieldId = fId.ifBlank { fApiName },
+                    fieldName = fApiName,
+                    label = fLabel,
+                    unit = detail?.unit?.takeIf { it.isNotBlank() } ?: "in",
+                    isRequired = entry.isRequired,
+                    defaultValue = ""
+                )
+            }
+        } else {
+            // Fallback to field metadata on the student garment without prefilling numeric values
+            savedMeasurements.map { saved ->
+                StudentFieldUiItem(
+                    fieldId = saved.fieldId.ifBlank { saved.fieldName },
+                    fieldName = saved.fieldName,
+                    label = saved.fieldName,
+                    unit = "in",
+                    isRequired = false,
+                    defaultValue = ""
+                )
+            }
+        }
+    }
+
+    // Store field definitions and initialize an empty input map for the active garment
+    LaunchedEffect(currentGarment?.id, garmentCategoryId, activeFields) {
+        val garmentKey = currentGarment?.id?.ifBlank { garmentCategoryId }
+            ?: garmentCategoryId.ifBlank { currentGarment?.salesOrderItemId }
+            ?: return@LaunchedEffect
+        fieldsByGarmentKey[garmentKey] = activeFields
+        measurementValuesByGarment.getOrPut(garmentKey) {
+            mutableStateMapOf<String, String>()
+        }
+    }
+
+    // Observe bulk measurement upload result and trigger feedback
+    LaunchedEffect(bulkSaveState) {
+        when (val state = bulkSaveState) {
+            is BulkMeasurementSaveState.Success -> {
+                DynamicIslandManager.showSuccess(state.message)
+                measurementsViewModel.resetBulkSaveState()
+                val garment = currentGarment
+                if (garment != null) {
+                    val key = garment.id.ifBlank {
+                        garment.garmentCategoryId.ifBlank { garment.salesOrderItemId }
+                    }
+                    val enteredValues = measurementValuesByGarment[key]?.toMap().orEmpty()
+                    val apiUnit = activeFields.firstOrNull()?.unit.orEmpty()
+                    onSaveMeasurement(garment, enteredValues, apiUnit, remarks)
+                } else {
+                    onBack()
+                }
+            }
+            is BulkMeasurementSaveState.Error -> {
+                DynamicIslandManager.showError(state.message)
+                measurementsViewModel.resetBulkSaveState()
+            }
+            else -> Unit
+        }
+    }
+
+    val batchLabel = remember(activeStudent.department, activeStudent.designationOrSection) {
+        listOf(activeStudent.department, activeStudent.designationOrSection)
+            .filter { it.isNotBlank() }
+            .joinToString(" - ")
+    }
+    val orderAndBatchText = remember(batchSummary?.salesOrderCode, batchLabel) {
+        listOfNotNull(
+            batchSummary?.salesOrderCode?.takeIf { it.isNotBlank() },
+            batchLabel.takeIf { it.isNotBlank() }
+        ).joinToString(" · ")
+    }
+    val lastUpdatedLabel = remember(activeStudent.measuredAt, activeStudent.updatedAt) {
+        val timestamp = activeStudent.measuredAt.ifBlank { activeStudent.updatedAt }
+        if (timestamp.isNotBlank()) "Last saved: ${formatStudentDate(timestamp)}" else activeStudent.status
+    }
 
     Scaffold(
         containerColor = Primary_background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(whiteBg)
-                    .padding(horizontal = tokens.screenPadding, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = title_color,
-                    modifier = Modifier
-                        .size(tokens.iconSize)
-                        .clickable { onBack() }
-                )
-                Text(
-                    text = "Measurements",
-                    fontSize = tokens.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = title_color
-                )
-            }
+            TitleBar(
+                title = "Measurements",
+                onClose = {
+                    settingsViewModel.clearSelectedStyleDetail()
+                    onBack()
+                }
+            )
         }
     ) { innerPadding ->
         LazyColumn(
@@ -80,7 +286,7 @@ fun StudentMeasurementDetailScreen(
             contentPadding = PaddingValues(tokens.screenPadding),
             verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
         ) {
-            // Student Identity Card
+            // 1. Student Identity Card
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -100,27 +306,31 @@ fun StudentMeasurementDetailScreen(
                             verticalAlignment = Alignment.Top
                         ) {
                             Text(
-                                text = "001 – Rahul Kumar",
+                                text = "${activeStudent.rollOrBadgeNumber.ifBlank { activeStudent.beneficiaryCode }} - ${activeStudent.name}",
                                 fontSize = tokens.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
-                                color = title_color
+                                color = title_color,
+                                modifier = Modifier.weight(1f)
                             )
+                            Spacer(Modifier.width(tokens.extraPadding))
                             Text(
-                                text = "Last saved: 10:15 AM",
+                                text = lastUpdatedLabel,
                                 fontSize = tokens.caption,
                                 color = mutedText
                             )
                         }
 
-                        Text(
-                            text = "SO-2026-007 · Batch 01 – Class 6",
-                            fontSize = tokens.bodySmall,
-                            color = TextSecondary
-                        )
+                        if (orderAndBatchText.isNotBlank()) {
+                            Text(
+                                text = orderAndBatchText,
+                                fontSize = tokens.bodySmall,
+                                color = TextSecondary
+                            )
+                        }
 
                         // Mark As Unavailable Button
                         OutlinedButton(
-                            onClick = onMarkUnavailable,
+                            onClick = { onMarkUnavailable(activeStudent) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(tokens.buttonHeight),
@@ -153,31 +363,57 @@ fun StudentMeasurementDetailScreen(
                 }
             }
 
-            // Garment Selector Tabs Row
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                ) {
-                    GarmentTab(
-                        modifier = Modifier.weight(1f),
-                        title = "Formal Shirt",
-                        code = "FGST-000005 · Qty 1",
-                        isSelected = selectedGarmentIndex == 0,
-                        onClick = { selectedGarmentIndex = 0 }
-                    )
-                    GarmentTab(
-                        modifier = Modifier.weight(1f),
-                        title = "Formal Pant",
-                        code = "FGBS-000005 · Qty 1",
-                        isSelected = selectedGarmentIndex == 1,
-                        onClick = { selectedGarmentIndex = 1 }
-                    )
+            // 2. Dynamic Garment Selector Tabs Row from fetchOrderRoster
+            if (garments.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                    ) {
+                        garments.forEachIndexed { index, garment ->
+                            val dotColor = when {
+                                garment.status.equals("Completed", ignoreCase = true) ||
+                                        garment.measurements.isNotEmpty() -> complete_button_bg
+                                garment.status.equals("Unavailable", ignoreCase = true) -> redText
+                                else -> orangeText
+                            }
+                            val cachedDetail = categoryDetailsById[garment.garmentCategoryId]
+                            val tabTitle = garment.garmentName.takeIf { it.isNotBlank() }
+                                ?: cachedDetail?.displayName?.takeIf { it.isNotBlank() }
+                                ?: cachedDetail?.name?.takeIf { it.isNotBlank() }
+                                ?: "Garment ${index + 1}"
+
+                            GarmentTab(
+                                modifier = Modifier.widthIn(min = tokens.fieldHeight * 3.8f),
+                                title = tabTitle,
+                                code = "Qty ${garment.allocatedQuantity} · ${garment.status}",
+                                dotColor = dotColor,
+                                isSelected = safeGarmentIndex == index,
+                                onClick = { selectedGarmentIndex = index }
+                            )
+                        }
+                    }
                 }
             }
 
-            // Garment Measurements Form Card
+            // 3. Garment Measurements Dynamic Form Card
             item {
+                val activeGarmentKey = currentGarment?.id?.ifBlank { garmentCategoryId }
+                    ?: garmentCategoryId.ifBlank { currentGarment?.salesOrderItemId.orEmpty() }
+                val activeValuesMap = remember(activeGarmentKey) {
+                    measurementValuesByGarment.getOrPut(activeGarmentKey) {
+                        mutableStateMapOf<String, String>()
+                    }
+                }
+
+                // Use garment name from fetchOrderRoster first, falling back to category detail
+                val garmentTitle = currentGarment?.garmentName?.takeIf { it.isNotBlank() }
+                    ?: styleDetail?.displayName?.takeIf { it.isNotBlank() }
+                    ?: styleDetail?.name?.takeIf { it.isNotBlank() }
+                    ?: "Garment Measurement"
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(tokens.cardCornerRadius),
@@ -190,125 +426,103 @@ fun StudentMeasurementDetailScreen(
                             .padding(tokens.screenPadding),
                         verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
                     ) {
-                        // Section Title & Unit Switcher
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = "Shirt Measurement",
-                                    fontSize = tokens.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = title_color
-                                )
-                                Text(
-                                    text = "(Formal Shirt)",
-                                    fontSize = tokens.caption,
-                                    color = mutedText
-                                )
-                            }
+                        // Section title using full card width
+                        Text(
+                            text = "$garmentTitle Measurement",
+                            fontSize = tokens.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = title_color,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
 
-                            // Unit Switcher (inches / cm)
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(light_grey)
-                                    .padding(2.dp)
-                            ) {
-                                Row {
-                                    UnitChip(
-                                        text = "inches",
-                                        isSelected = selectedUnit == "inches",
-                                        onClick = { selectedUnit = "inches" }
-                                    )
-                                    UnitChip(
-                                        text = "cm",
-                                        isSelected = selectedUnit == "cm",
-                                        onClick = { selectedUnit = "cm" }
+                        // Loading, Error, Empty, or Single-Column Dynamic Fields List
+                        when {
+                            isLoadingStyleDetail && activeFields.isEmpty() -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = tokens.screenPadding),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = Primary,
+                                        modifier = Modifier.size(tokens.iconSize * 1.4f),
+                                        strokeWidth = 2.dp
                                     )
                                 }
                             }
-                        }
 
-                        // Form Inputs Grid (2 Columns)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                FormLabel(text = "Shirt Length")
-                                FormTextField(
-                                    value = shirtLength,
-                                    onValueChange = { shirtLength = it },
-                                    trailingText = if (selectedUnit == "inches") "in" else "cm",
-                                    keyboardType = KeyboardType.Decimal
-                                )
+                            !styleError.isNullOrBlank() && activeFields.isEmpty() -> {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = tokens.extraPadding),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.8f)
+                                ) {
+                                    Text(
+                                        text = styleError.orEmpty(),
+                                        fontSize = tokens.caption,
+                                        color = redText
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (garmentCategoryId.isNotBlank()) {
+                                                settingsViewModel.fetchGarmentCategoryById(garmentCategoryId)
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                                        border = BorderStroke(1.dp, Primary)
+                                    ) {
+                                        Text(
+                                            text = "Retry",
+                                            fontSize = tokens.caption,
+                                            color = Primary
+                                        )
+                                    }
+                                }
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                FormLabel(text = "Chest")
-                                FormTextField(
-                                    value = chest,
-                                    onValueChange = { chest = it },
-                                    trailingText = if (selectedUnit == "inches") "in" else "cm",
-                                    keyboardType = KeyboardType.Decimal
-                                )
-                            }
-                        }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                FormLabel(text = "Shoulder")
-                                FormTextField(
-                                    value = shoulder,
-                                    onValueChange = { shoulder = it },
-                                    trailingText = if (selectedUnit == "inches") "in" else "cm",
-                                    keyboardType = KeyboardType.Decimal
+                            activeFields.isEmpty() -> {
+                                Text(
+                                    text = "No measurement fields configured for this garment.",
+                                    fontSize = tokens.bodySmall,
+                                    color = TextSecondary
                                 )
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                FormLabel(text = "Sleeve Length")
-                                FormTextField(
-                                    value = sleeveLength,
-                                    onValueChange = { sleeveLength = it },
-                                    trailingText = if (selectedUnit == "inches") "in" else "cm",
-                                    keyboardType = KeyboardType.Decimal
-                                )
-                            }
-                        }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                FormLabel(text = "Neck")
-                                FormTextField(
-                                    value = neck,
-                                    onValueChange = { neck = it },
-                                    trailingText = if (selectedUnit == "inches") "in" else "cm",
-                                    keyboardType = KeyboardType.Decimal
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                FormLabel(text = "Waist")
-                                FormTextField(
-                                    value = waist,
-                                    onValueChange = { waist = it },
-                                    trailingText = if (selectedUnit == "inches") "in" else "cm",
-                                    keyboardType = KeyboardType.Decimal
-                                )
+                            else -> {
+                                // Render measurement fields one by one in a single vertical column
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                                ) {
+                                    activeFields.forEach { field ->
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            FormLabel(
+                                                text = field.label,
+                                                isRequired = field.isRequired
+                                            )
+                                            FormTextField(
+                                                value = activeValuesMap[field.fieldId] ?: "",
+                                                onValueChange = { nextValue ->
+                                                    activeValuesMap[field.fieldId] = nextValue
+                                                },
+                                                placeholder = "0.0",
+                                                trailingText = field.unit,
+                                                keyboardType = KeyboardType.Decimal
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Measurement Remarks
+            // 4. Measurement Remarks
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     FormLabel(text = "Measurement Remarks (Optional)")
@@ -320,36 +534,143 @@ fun StudentMeasurementDetailScreen(
                 }
             }
 
-            // Save Measurement Primary Action Button
+            // 5. Save Measurement Primary Action Button
             item {
                 Button(
-                    onClick = onSaveMeasurement,
-                    colors = ButtonDefaults.buttonColors(containerColor = Primary),
+                    onClick = {
+                        if (isSavingMeasurements) return@Button
+
+                        // Build bulk measurement entries for all garments that have entered values
+                        val entries = garments.mapNotNull { garment ->
+                            val key = garment.id.ifBlank {
+                                garment.garmentCategoryId.ifBlank { garment.salesOrderItemId }
+                            }
+                            val valuesMap = measurementValuesByGarment[key].orEmpty()
+                            val fieldDefs = fieldsByGarmentKey[key].orEmpty()
+
+                            val measurementInputs = if (fieldDefs.isNotEmpty()) {
+                                fieldDefs.mapNotNull { field ->
+                                    val numericValue = valuesMap[field.fieldId]
+                                        ?.trim()
+                                        ?.toDoubleOrNull()
+                                        ?: return@mapNotNull null
+                                    BulkMeasurementFieldInput(
+                                        fieldId = field.fieldId,
+                                        fieldName = field.fieldName,
+                                        targetValue = numericValue
+                                    )
+                                }
+                            } else {
+                                valuesMap.entries.mapNotNull { (fId, rawVal) ->
+                                    val numericValue = rawVal.trim().toDoubleOrNull()
+                                        ?: return@mapNotNull null
+                                    val savedName = garment.measurements
+                                        .find { it.fieldId == fId }
+                                        ?.fieldName
+                                        ?: fId
+                                    BulkMeasurementFieldInput(
+                                        fieldId = fId,
+                                        fieldName = savedName,
+                                        targetValue = numericValue
+                                    )
+                                }
+                            }
+
+                            if (measurementInputs.isEmpty() || garment.salesOrderItemId.isBlank()) {
+                                null
+                            } else {
+                                BulkMeasurementEntryRequest(
+                                    beneficiaryCode = activeStudent.beneficiaryCode,
+                                    salesOrderItemId = garment.salesOrderItemId,
+                                    measurements = measurementInputs
+                                )
+                            }
+                        }
+
+                        if (entries.isEmpty()) {
+                            DynamicIslandManager.showError("Please enter at least one measurement value")
+                            return@Button
+                        }
+
+                        measurementsViewModel.saveBulkMeasurements(
+                            orderId = orderId,
+                            request = BulkMeasurementsRequest(entries = entries)
+                        )
+                    },
+                    enabled = currentGarment != null && !isSavingMeasurements,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Primary,
+                        disabledContainerColor = disabled
+                    ),
                     shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(tokens.buttonHeight)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Bookmark,
-                            contentDescription = null,
-                            tint = whiteBg,
-                            modifier = Modifier.size(tokens.iconSize)
+                    if (isSavingMeasurements) {
+                        CircularProgressIndicator(
+                            color = whiteBg,
+                            modifier = Modifier.size(tokens.iconSize),
+                            strokeWidth = 2.dp
                         )
-                        Text(
-                            text = "Save Measurement",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = whiteBg
-                        )
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Bookmark,
+                                contentDescription = null,
+                                tint = whiteBg,
+                                modifier = Modifier.size(tokens.iconSize)
+                            )
+                            Text(
+                                text = "Save Measurement",
+                                fontSize = tokens.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = whiteBg
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Merges category-specific measurement fields with parent garment measurement fields.
+ */
+private fun extractCategoryMeasurementFields(styleItem: GarmentStyleItem): List<StyleMeasurementFieldEntry> {
+    val merged = mutableListOf<StyleMeasurementFieldEntry>()
+    val seenIds = mutableSetOf<String>()
+
+    styleItem.measurementFields.forEach { entry ->
+        val fieldId = entry.fieldDetail?.id ?: entry.id
+        if (fieldId != null && seenIds.add(fieldId)) {
+            merged.add(entry)
+        }
+    }
+
+    styleItem.garment?.measurementFields?.forEach { entry ->
+        val fieldId = entry.fieldDetail?.id ?: entry.id
+        if (fieldId != null && seenIds.add(fieldId)) {
+            merged.add(entry.copy(displayOrder = merged.size + 1))
+        }
+    }
+
+    return merged.sortedBy { it.displayOrder }
+}
+
+private fun formatStudentDate(isoDate: String): String {
+    return try {
+        val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ENGLISH).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val parsed = parser.parse(isoDate) ?: return isoDate.take(10)
+        SimpleDateFormat("dd MMM, hh:mm a", Locale.ENGLISH).format(parsed)
+    } catch (_: Exception) {
+        isoDate.take(10)
     }
 }
 
@@ -358,6 +679,7 @@ private fun GarmentTab(
     modifier: Modifier = Modifier,
     title: String,
     code: String,
+    dotColor: Color,
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
@@ -379,48 +701,30 @@ private fun GarmentTab(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                // Avoid weight(1f) inside horizontalScroll where maxWidth is unbounded
                 Text(
                     text = title,
                     fontSize = tokens.bodySmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = title_color
+                    color = title_color,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = tokens.fieldHeight * 4.5f)
                 )
                 Box(
                     modifier = Modifier
                         .size(6.dp)
                         .clip(CircleShape)
-                        .background(complete_button_bg)
+                        .background(dotColor)
                 )
             }
             Text(
                 text = code,
                 fontSize = tokens.caption,
-                color = TextSecondary
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-    }
-}
-
-@Composable
-private fun UnitChip(
-    text: String,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    val tokens = LocalAppTokens.current
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (isSelected) whiteBg else Color.Transparent)
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            fontSize = tokens.caption,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (isSelected) title_color else TextSecondary
-        )
     }
 }

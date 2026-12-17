@@ -182,6 +182,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.launch
 import androidx.core.content.edit
+import com.cuso.tailor.model.sales.*
+import com.cuso.tailor.view.home.sales.work_order.WorkOrderScanScreen
+import com.cuso.tailor.viewmodel.MeasurementsViewModel
+import com.cuso.tailor.viewmodel.ProfileUiState
 
 // EntryPoint to access Room AppDatabase
 @EntryPoint
@@ -225,10 +229,27 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
     val orderOverviewViewModel: OrderOverviewViewModel = hiltViewModel()
     val inventoryViewModel: InventoryViewModel = hiltViewModel()
     val topbarEventViewModel: TopbarEventViewModel = hiltViewModel()
+    val measurementsViewModel: MeasurementsViewModel = hiltViewModel()
     val unreadNotificationCount by topbarEventViewModel.unreadCount.collectAsStateWithLifecycle()
 
     val authTokens by authViewModel.tokens.collectAsStateWithLifecycle()
     val token: String = authTokens?.accessToken.orEmpty()
+    val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(token) {
+        if (token.isNotBlank()) {
+            profileViewModel.loadOrganization(token)
+        }
+    }
+
+    val showQrScannerInTopBar = remember(profileUiState) {
+        val segments = (profileUiState as? ProfileUiState.Success)
+            ?.data?.organization?.segments.orEmpty()
+        segments.any { segment ->
+            val normalized = segment.trim().lowercase()
+            normalized.contains("b2b") || normalized == "both"
+        }
+    }
     val isLoggedOut: Boolean by viewModel.isLoggedOut.collectAsStateWithLifecycle(initialValue = false)
     val screenStack = remember { mutableStateListOf("home") }
     val currentScreen: String = screenStack.last()
@@ -446,6 +467,10 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
     var editingPricingId by remember { mutableStateOf<String?>(null) }
     var quotationScreenMode by remember { mutableStateOf("create") }
     var selectedMeasurementItem by remember { mutableStateOf<MeasurementItem?>(null) }
+    // Holds the selected batch measurement item, section, and student across AnimatedContent transitions
+    var selectedBatchMeasurement by remember { mutableStateOf<BatchMeasurementTrackingDto?>(null) }
+    var selectedBatchSection by remember { mutableStateOf<String?>(null) }
+    var selectedRosterStudent by remember { mutableStateOf<RosterBeneficiaryDto?>(null) }
     var selectedOpportunityId by remember { mutableStateOf<String?>(null) }
 
 
@@ -501,6 +526,7 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "view_customer_recent",
             "sales_measurements",
             "sales_batch_measurements",
+            "sales_batch_measurement_details",
             "sales_batch_measurement_overview",
             "sales_batch_measurement_detail",
             "sales_sales_orders",
@@ -543,6 +569,7 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "opportunity_detail",
             "convert_lead_to_opportunity",
             "view_quotation",
+            "sales_product_scanner",
 
             // ── Marketing ──
             "marketing_dashboard",
@@ -1263,7 +1290,7 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
 
     val showSalesPanel = isSalesSettingsMode
     // Hide TopBar & BottomBar on paywall and full-screen global search views
-    val hideChromeBars = currentScreen == "module_upgrade_paywall" || currentScreen == "global_search"
+    val hideChromeBars = currentScreen == "module_upgrade_paywall"
     // ── 1. MODULARIZED BACK HANDLER ──
     HomeBackHandler(
         screenStackSize = screenStack.size,
@@ -1369,6 +1396,9 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                 "finance_receipt_detail" -> selectedReceiptId = null
                 "finance_create_customer" -> selectedRecentCustomerId = null
                 "measurements_available_view", "measurement_management_view" -> selectedMeasurementItem = null
+                "sales_batch_measurement_details" -> selectedBatchMeasurement = null
+                "sales_batch_measurement_overview" -> selectedBatchSection = null
+                "sales_batch_measurement_detail" -> selectedRosterStudent = null
                 "finance_ledger" -> selectedLedgerAccountId = null
                 "finance_supplier_detail" -> selectedSupplier = null
                 "inventory_approval_detail" -> selectedApprovalId = null
@@ -1612,6 +1642,7 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                         TopBar(
                             hasNotification = unreadNotificationCount > 0,
                             trialInfo = trialInfo,
+                            showQrScanner = showQrScannerInTopBar,
                             // Navigate back to HomeDashboardScreen when clicking the TopBar logo
                             onLogoClick = {
                                 isSalesSettingsMode = false
@@ -1623,6 +1654,7 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                             onTrialClick = { showTrialDialog = true },
                             onSearchClick = { navigateTo("global_search") },
                             onCalendarClick = { navigateTo("business_agenda") },
+                            onQrScannerClick = { safeNavigate("sales_product_scanner") },
                             onNotificationClick = { navigateTo("notifications") },
                             onProfileClick = { navigateTo("profile-settings") }
                         )
@@ -1721,6 +1753,9 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                     onRefresh = {
                         isRefreshing = true
                         // Hard reload: clears old cache in Room and fetches fresh data from network
+                        if (token.isNotBlank()) {
+                            profileViewModel.refreshOrganization(token)
+                        }
                         permissionViewModel.fetchPermissions(forceRefresh = true) {
                             // Refresh trial and subscription limits alongside permissions
                             permissionViewModel.fetchPlanLimitsAndModules()
@@ -1843,24 +1878,40 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                                         )
                                     }
 
-                                "business_agenda" -> {
-                                    BusinessAgendaScreen(
-                                        viewModel = topbarEventViewModel,
-                                        onAgendaItemClick = { item ->
-                                            // Route user based on backend path from getBusinessAgendaService
-                                            when {
-                                                item.path.contains("all-employees") -> safeNavigate("hr_all_employees")
-                                                item.path.contains("leave-approval") -> safeNavigate("hr_leave_approval")
-                                                item.path.contains("purchase-bills") -> safeNavigate("finance_bills_list")
-                                            }
-                                        },
-                                        onBack = { goBack() }
-                                    )
-                                }
+                                    "business_agenda" -> {
+                                        BusinessAgendaScreen(
+                                            viewModel = topbarEventViewModel,
+                                            onAgendaItemClick = { item ->
+                                                // Route user based on backend path from getBusinessAgendaService
+                                                when {
+                                                    item.path.contains("all-employees") -> safeNavigate("hr_all_employees")
+                                                    item.path.contains("leave-approval") -> safeNavigate("hr_leave_approval")
+                                                    item.path.contains("purchase-bills") -> safeNavigate("finance_bills_list")
+                                                }
+                                            },
+                                            onBack = { goBack() }
+                                        )
+                                    }
 
-                                else -> {
-                                    // ── 2. MODULARIZED SCREEN ROUTER ──
-                                    HomeScreenRouter(
+                                    "sales_product_scanner" -> {
+                                        // Retrieve worker barcode (memberId) and operator name from logged-in user
+                                        val workerBarcode = userEntity?.memberId.orEmpty()
+                                        val operatorName = listOfNotNull(userEntity?.firstName, userEntity?.lastName)
+                                            .filter { it.isNotBlank() }
+                                            .joinToString(" ")
+                                            .ifBlank { "Operator" }
+
+                                        WorkOrderScanScreen(
+                                            measurementsViewModel = measurementsViewModel,
+                                            workerBarcode = workerBarcode,
+                                            operatorName = operatorName,
+                                            onClose = { goBack() }
+                                        )
+                                    }
+
+                                    else -> {
+                                        // ── 2. MODULARIZED SCREEN ROUTER ──
+                                        HomeScreenRouter(
                                         screen = screen,
                                         viewModels = HomeScreenViewModels(
                                             hrViewModel = hrViewModel,
@@ -1917,6 +1968,18 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                                             selectedMeasurementItem = selectedMeasurementItem,
                                             onMeasurementItemSelected = {
                                                 selectedMeasurementItem = it
+                                            },
+                                            selectedBatchMeasurement = selectedBatchMeasurement,
+                                            onBatchMeasurementSelected = {
+                                                selectedBatchMeasurement = it
+                                            },
+                                            selectedBatchSection = selectedBatchSection,
+                                            onBatchSectionSelected = {
+                                                selectedBatchSection = it
+                                            },
+                                            selectedRosterStudent = selectedRosterStudent,
+                                            onRosterStudentSelected = {
+                                                selectedRosterStudent = it
                                             },
                                             editingPricingId = editingPricingId,
                                             onEditingPricingIdChange = { editingPricingId = it },
@@ -2373,10 +2436,12 @@ fun TopBar(
     isPanelMode: Boolean = false,
     hasNotification: Boolean = false,
     trialInfo: TrialUiState? = null,
+    showQrScanner: Boolean = false,
     onLogoClick: () -> Unit = {}, // Callback to navigate back to HomeDashboardScreen
     onTrialClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
     onCalendarClick: () -> Unit = {}, // Callback for Business Agenda page
+    onQrScannerClick: () -> Unit = {}, // Callback for Product Scanner page
     onNotificationClick: () -> Unit = {},
     onProfileClick: () -> Unit = {}
 ) {
@@ -2496,18 +2561,33 @@ fun TopBar(
 
                 Spacer(modifier = Modifier.width(tokens.screenPadding * 0.9f))
 
-                // Calendar icon to open Business Agenda page
-                Icon(
-                    imageVector = Icons.Default.CalendarMonth,
-                    contentDescription = "Business Agenda",
-                    tint = mutedText, // Uses Color.kt theme token
-                    modifier = Modifier
-                        .size(tokens.iconSize * 1.3f)
-                        .clickable(
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() }
-                        ) { onCalendarClick() }
-                )
+                if (showQrScanner) {
+                    // QR Scanner icon shown when organization segment includes B2B or Both
+                    Icon(
+                        painter = painterResource(R.drawable.ic_qr),
+                        contentDescription = "Product Scanner",
+                        tint = mutedText, // Uses Color.kt theme token
+                        modifier = Modifier
+                            .size(tokens.iconSize * 1.3f)
+                            .clickable(
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() }
+                            ) { onQrScannerClick() }
+                    )
+                } else {
+                    // Calendar icon to open Business Agenda page
+                    Icon(
+                        imageVector = Icons.Default.CalendarMonth,
+                        contentDescription = "Business Agenda",
+                        tint = mutedText, // Uses Color.kt theme token
+                        modifier = Modifier
+                            .size(tokens.iconSize * 1.3f)
+                            .clickable(
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() }
+                            ) { onCalendarClick() }
+                    )
+                }
 
                 Spacer(modifier = Modifier.width(tokens.screenPadding * 0.9f))
 
@@ -3019,6 +3099,7 @@ fun normalizeRoute(rawKey: String): String {
         "sales_customer" -> "sales_customers"
         "sales_measurements" -> "sales_measurements"
         "sales_batch_measurements", "sales_batch_measurement" -> "sales_batch_measurements"
+        "sales_batch_measurement_details" -> "sales_batch_measurement_details"
         "sales_batch_measurement_overview" -> "sales_batch_measurement_overview"
         "sales_batch_measurement_detail" -> "sales_batch_measurement_detail"
         "sales_sales_&_orders", "sales_sales_and_orders" -> "sales_sales_orders"
@@ -3028,6 +3109,7 @@ fun normalizeRoute(rawKey: String): String {
         "sales_opportunity_pipeline" -> "sales_opportunity_pipeline"
         "sales_opportunities" -> "sales_opportunities"
         "sales_opportunity" -> "sales_opportunities"
+        "sales_product_scanner", "product_scanner" -> "sales_product_scanner"
 
         "finance_bank_statements", "finance_bank_statement" -> "finance_bank_statements"
         "finance_import_bank_statement" -> "finance_import_bank_statement"
@@ -3275,6 +3357,7 @@ fun menuForScreen(screen: String): String = when {
         "opportunity_detail",
         "convert_lead_to_opportunity",
         "sales_batch_measurements",
+        "sales_batch_measurement_details",
         "sales_batch_measurement_overview",
         "sales_batch_measurement_detail"
     ) -> "Sales"

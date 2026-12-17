@@ -15,7 +15,6 @@ import com.cuso.tailor.model.settings.WorkPricingTaxGroupDeserializer
 import com.cuso.tailor.network.AuthInterceptor
 import com.cuso.tailor.network.NetworkMessageInterceptor
 import com.cuso.tailor.network.SafeListTypeAdapterFactory
-import com.cuso.tailor.network.TokenAuthenticator
 import com.cuso.tailor.network.auth.AuthApiService
 import com.cuso.tailor.network.finance.FinanceApiService
 import com.cuso.tailor.network.generic.GenericApi

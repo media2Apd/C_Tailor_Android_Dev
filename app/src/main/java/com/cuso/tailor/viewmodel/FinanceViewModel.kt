@@ -105,6 +105,11 @@ private const val ADDITIONAL_ACCOUNTS_RECEIVABLE_URL = "/api/finance/reports/add
 private const val ADDITIONAL_ACCOUNTS_PAYABLE_URL = "/api/finance/reports/additional/accounts-payable"
 private const val ADDITIONAL_PAYMENT_MANAGEMENT_URL = "/api/finance/reports/additional/payment-management"
 private const val ADDITIONAL_PETTY_CASH_URL = "/api/finance/reports/additional/petty-cash"
+private const val BALANCE_SHEET_URL = "/api/finance/reports/additional/balance-sheet"
+private const val CASH_FLOW_URL = "/api/finance/reports/additional/cash-flow"
+private const val TRIAL_BALANCE_URL = "/api/finance/reports/additional/trial-balance"
+private const val AUDIT_TRAIL_URL = "/api/finance/reports/additional/audit-trail"
+private const val SALARY_PAYROLL_URL = "/api/finance/reports/additional/salary-payroll"
 
 sealed class CreateAccountState {
     object Idle : CreateAccountState()
@@ -1015,7 +1020,134 @@ class FinanceViewModel @Inject constructor(
             _isLoadingAdditionalPaymentManagement.value = false
         }
     }
+    // ── Additional Finance Reports StateFlows ──
+    private val _balanceSheetReport = MutableStateFlow<BalanceSheetResponse?>(null)
+    val balanceSheetReport: StateFlow<BalanceSheetResponse?> = _balanceSheetReport.asStateFlow()
 
+    private val _isLoadingBalanceSheet = MutableStateFlow(false)
+    val isLoadingBalanceSheet: StateFlow<Boolean> = _isLoadingBalanceSheet.asStateFlow()
+
+    private val _cashFlowReport = MutableStateFlow<CashFlowReportResponse?>(null)
+    val cashFlowReport: StateFlow<CashFlowReportResponse?> = _cashFlowReport.asStateFlow()
+
+    private val _isLoadingCashFlowReport = MutableStateFlow(false)
+    val isLoadingCashFlowReport: StateFlow<Boolean> = _isLoadingCashFlowReport.asStateFlow()
+
+    private val _trialBalanceReport = MutableStateFlow<TrialBalanceReportResponse?>(null)
+    val trialBalanceReport: StateFlow<TrialBalanceReportResponse?> = _trialBalanceReport.asStateFlow()
+
+    private val _isLoadingTrialBalanceReport = MutableStateFlow(false)
+    val isLoadingTrialBalanceReport: StateFlow<Boolean> = _isLoadingTrialBalanceReport.asStateFlow()
+
+    private val _salaryPayrollReport = MutableStateFlow<SalaryPayrollReportResponse?>(null)
+    val salaryPayrollReport: StateFlow<SalaryPayrollReportResponse?> = _salaryPayrollReport.asStateFlow()
+
+    private val _isLoadingSalaryPayroll = MutableStateFlow(false)
+    val isLoadingSalaryPayroll: StateFlow<Boolean> = _isLoadingSalaryPayroll.asStateFlow()
+
+    private val _auditTrailReport = MutableStateFlow<AuditTrailReportResponse?>(null)
+    val auditTrailReport: StateFlow<AuditTrailReportResponse?> = _auditTrailReport.asStateFlow()
+
+    private val _isLoadingAuditTrail = MutableStateFlow(false)
+    val isLoadingAuditTrail: StateFlow<Boolean> = _isLoadingAuditTrail.asStateFlow()
+
+    /**
+     * Fetch Balance Sheet Report
+     * Endpoint: GET /api/finance/reports/additional/balance-sheet
+     */
+    fun fetchBalanceSheetReport(asOfDate: String? = null) {
+        viewModelScope.launch {
+            _isLoadingBalanceSheet.value = true
+            val queryParams = mutableMapOf<String, Any>()
+            asOfDate?.takeIf { it.isNotBlank() }?.let { queryParams["asOfDate"] = it }
+
+            repo.request<BalanceSheetResponse> {
+                get(BALANCE_SHEET_URL, queryParams)
+            }.fold(
+                onSuccess = { res -> _balanceSheetReport.value = res },
+                onFailure = { _balanceSheetReport.value = null }
+            )
+            _isLoadingBalanceSheet.value = false
+        }
+    }
+
+    /**
+     * Fetch Cash Flow Statement Report
+     * Endpoint: GET /api/finance/reports/additional/cash-flow?page=1&limit=10
+     */
+    fun fetchCashFlowReport(page: Int = 1, limit: Int = 10) {
+        viewModelScope.launch {
+            _isLoadingCashFlowReport.value = true
+            repo.request<CashFlowReportResponse> {
+                get(CASH_FLOW_URL, mapOf("page" to page, "limit" to limit))
+            }.fold(
+                onSuccess = { res -> _cashFlowReport.value = res },
+                onFailure = { _cashFlowReport.value = null }
+            )
+            _isLoadingCashFlowReport.value = false
+        }
+    }
+
+    /**
+     * Fetch Ledger Trial Balance Report
+     * Endpoint: GET /api/finance/reports/additional/trial-balance?isPaginated=false&hideZeroBalances=true
+     */
+    fun fetchTrialBalanceReport(isPaginated: Boolean = false, hideZeroBalances: Boolean = true) {
+        viewModelScope.launch {
+            _isLoadingTrialBalanceReport.value = true
+            val queryParams = mapOf(
+                "isPaginated" to isPaginated,
+                "hideZeroBalances" to hideZeroBalances
+            )
+            repo.request<TrialBalanceReportResponse> {
+                get(TRIAL_BALANCE_URL, queryParams)
+            }.fold(
+                onSuccess = { res -> _trialBalanceReport.value = res },
+                onFailure = { _trialBalanceReport.value = null }
+            )
+            _isLoadingTrialBalanceReport.value = false
+        }
+    }
+
+    /**
+     * Fetch Salary & Payroll Report
+     * Endpoint: GET /api/finance/reports/additional/salary-payroll?page=1&limit=10
+     */
+    fun fetchSalaryPayrollReport(page: Int = 1, limit: Int = 10, search: String? = null) {
+        viewModelScope.launch {
+            _isLoadingSalaryPayroll.value = true
+            val queryParams = mutableMapOf<String, Any>("page" to page, "limit" to limit)
+            search?.takeIf { it.isNotBlank() }?.let { queryParams["search"] = it.trim() }
+
+            repo.request<SalaryPayrollReportResponse> {
+                get(SALARY_PAYROLL_URL, queryParams)
+            }.fold(
+                onSuccess = { res -> _salaryPayrollReport.value = res },
+                onFailure = { _salaryPayrollReport.value = null }
+            )
+            _isLoadingSalaryPayroll.value = false
+        }
+    }
+
+    /**
+     * Fetch Audit Trail Report
+     * Endpoint: GET /api/finance/reports/additional/audit-trail?page=1&limit=10
+     */
+    fun fetchAuditTrailReport(page: Int = 1, limit: Int = 10, search: String? = null) {
+        viewModelScope.launch {
+            _isLoadingAuditTrail.value = true
+            val queryParams = mutableMapOf<String, Any>("page" to page, "limit" to limit)
+            search?.takeIf { it.isNotBlank() }?.let { queryParams["search"] = it.trim() }
+
+            repo.request<AuditTrailReportResponse> {
+                get(AUDIT_TRAIL_URL, queryParams)
+            }.fold(
+                onSuccess = { res -> _auditTrailReport.value = res },
+                onFailure = { _auditTrailReport.value = null }
+            )
+            _isLoadingAuditTrail.value = false
+        }
+    }
     // 6. Petty Cash Management Report
     private val _additionalPettyCash = MutableStateFlow<AdditionalPettyCashResponse?>(null)
     val additionalPettyCash: StateFlow<AdditionalPettyCashResponse?> = _additionalPettyCash.asStateFlow()

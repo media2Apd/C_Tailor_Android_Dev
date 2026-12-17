@@ -28,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,7 +51,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,8 +65,6 @@ import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
 import com.cuso.tailor.ui.theme.light_grey
-import com.cuso.tailor.ui.theme.orangeBg
-import com.cuso.tailor.ui.theme.orangeText
 import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.redBg
 import com.cuso.tailor.ui.theme.redText
@@ -193,7 +189,7 @@ fun ProfileSettingsScreen(
             subtitle = "Sign out of your CUSO account",
             titleColor = redText,
             chevronTint = redText,
-            onClick = { showLogoutDialog = true }   // <- onLogout ku badhila idhu
+            onClick = { showLogoutDialog = true }
         )
     )
 

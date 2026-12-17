@@ -415,6 +415,11 @@ import com.cuso.tailor.view.home.reports.it.reports.ItSystemBackupHealthReportSc
 import com.cuso.tailor.view.home.reports.logistics.reports.*
 import com.cuso.tailor.view.home.reports.permissions.ReportPermissions
 import com.cuso.tailor.view.home.reports.service.reports.*
+import com.cuso.tailor.view.home.sales.batch_measurement.BatchMeasurementsListScreen
+import com.cuso.tailor.view.home.sales.batch_measurement.BatchMeasurementsScreen
+import com.cuso.tailor.view.home.sales.batch_measurement.StudentMeasurementDetailScreen
+import kotlin.collections.List
+
 private const val TEMP_PAYMENT_TERM_ID = "6ab206c595aeff058133df3d"
 
 data class HomeScreenViewModels(
@@ -782,10 +787,10 @@ fun HomeScreenRouter(
             )
         }
 
-        // In HomeScreenRouter: Add opportunity routes to SalesRouter block
-        "sales_dashboard", "sales_lead", "create_lead", "view_lead", "edit_lead", "convert_lead_to_opportunity", "sales_customers",
-        "create_customer", "view_customer", "edit_customer", "view_customer_recent",
-        "sales_measurements", "measurements_available_view", "measurement_management_view",
+            // In HomeScreenRouter: Add opportunity and batch measurement routes to SalesRouter block
+            "sales_dashboard", "sales_lead", "create_lead", "view_lead", "edit_lead", "convert_lead_to_opportunity", "sales_customers",
+            "create_customer", "view_customer", "edit_customer", "view_customer_recent",
+            "sales_measurements", "sales_batch_measurements", "sales_batch_measurement_overview", "sales_batch_measurement_detail", "measurements_available_view", "measurement_management_view",
         "measurement_fields_config", "sales_sales_orders", "create_order",
         "measurement_entry", "order_preview", "create_order_review", "order_overview",
         "sales_pricing_overview", "garment_pricing_list", "create_garment_pricing",
@@ -1256,6 +1261,8 @@ fun HomeScreenRouter(
             "reports_fin_additional_sales_collection", "reports_fin_additional_purchase_expenses",
             "reports_fin_additional_accounts_receivable", "reports_fin_additional_accounts_payable",
             "reports_fin_additional_payment_management", "reports_fin_additional_petty_cash",
+            "reports_fin_balance_sheet", "reports_fin_trial_balance",
+            "reports_fin_salary_payroll", "reports_fin_audit_trail",
                 // Inventory
             "reports_inv_stock_summary", "reports_inv_low_stock", "reports_inv_stock_movement",
             "reports_inv_material_consumption", "reports_inv_valuation",
@@ -2209,6 +2216,37 @@ private fun SalesRouter(
                     onSafeNavigate("measurements_available_view", PermissionAction.VIEW)
                 },
                 onBreadCrumbClick = { onOpenModulesPanel("Sales") }
+            )
+        }
+
+        // Step 1: Batch Measurements List -> Click item opens Batch Overview
+        "sales_batch_measurements" -> SalesGuard("measurements", PermissionAction.VIEW) {
+            BatchMeasurementsListScreen(
+                onClose = onGoBack,
+                onBatchClick = { _ ->
+                    onNavigate("sales_batch_measurement_overview")
+                }
+            )
+        }
+
+        // Step 2: Batch Overview -> Click student item opens Student Measurement Detail
+        "sales_batch_measurement_overview" -> SalesGuard("measurements", PermissionAction.VIEW) {
+            BatchMeasurementsScreen(
+                onClose = onGoBack,
+                onSaveDraft = { onGoBack() },
+                onSaveMeasurements = { onGoBack() },
+                onStudentClick = { _ ->
+                    onNavigate("sales_batch_measurement_detail")
+                }
+            )
+        }
+
+        // Step 3: Student Measurement Detail
+        "sales_batch_measurement_detail" -> SalesGuard("measurements", PermissionAction.VIEW) {
+            StudentMeasurementDetailScreen(
+                onBack = onGoBack,
+                onMarkUnavailable = { onGoBack() },
+                onSaveMeasurement = { onGoBack() }
             )
         }
 
@@ -6565,7 +6603,6 @@ private fun LegalRouter(
                     noticeId = validId,
                     viewModel = legalViewModel,
                     onNavigateBack = {
-                        onLegalNoticeIdSelected(null)
                         onGoBack()
                     },
                     onNavigateToEdit = { id ->
@@ -7753,6 +7790,10 @@ private fun ReportsRouter(
                         id == "accountspayable" || title == "accounts payable" -> onSafeNavigate("reports_fin_additional_accounts_payable", PermissionAction.VIEW)
                         id == "paymentmanagement" || title == "payment management" -> onSafeNavigate("reports_fin_additional_payment_management", PermissionAction.VIEW)
                         id == "pettycash" || title.contains("petty cash") -> onSafeNavigate("reports_fin_additional_petty_cash", PermissionAction.VIEW)
+                        id == "balancesheet" || id == "reports_fin_balance_sheet" || title.contains("balance sheet") -> onSafeNavigate("reports_fin_balance_sheet", PermissionAction.VIEW)
+                        id == "trialbalance" || id == "reports_fin_trial_balance" || title.contains("trial balance") -> onSafeNavigate("reports_fin_trial_balance", PermissionAction.VIEW)
+                        id == "salarypayroll" || id == "reports_fin_salary_payroll" || title.contains("salary") || title.contains("payroll") -> onSafeNavigate("reports_fin_salary_payroll", PermissionAction.VIEW)
+                        id == "audittrail" || id == "reports_fin_audit_trail" || title.contains("audit trail") -> onSafeNavigate("reports_fin_audit_trail", PermissionAction.VIEW)
                         id == "gstr1sales" || id == "fin_gstr1_sales" || id.contains("gstr1") || id.contains("gstr-1") || title.contains("gstr-1") -> onSafeNavigate("reports_fin_gstr1", PermissionAction.VIEW)
                         id == "gstr3bsummary" || id == "fin_gstr3b_summary" || id.contains("gstr3b") || id.contains("gstr-3b") || title.contains("gstr-3b") -> onSafeNavigate("reports_fin_gstr3b", PermissionAction.VIEW)
                         id == "inputgst" || id == "fin_input_gst" || id.contains("input") || title.contains("input gst") -> onSafeNavigate("reports_fin_input_gst", PermissionAction.VIEW)
@@ -7811,6 +7852,10 @@ private fun ReportsRouter(
         "reports_fin_additional_accounts_payable" -> ReportsGuard("accountsPayable", PermissionAction.VIEW) { AccountsPayableAdditionalReportScreen(onClose = onGoBack) }
         "reports_fin_additional_payment_management" -> ReportsGuard("paymentManagement", PermissionAction.VIEW) { PaymentManagementAdditionalReportScreen(onClose = onGoBack) }
         "reports_fin_additional_petty_cash" -> ReportsGuard("pettyCash", PermissionAction.VIEW) { PettyCashAdditionalReportScreen(onClose = onGoBack) }
+        "reports_fin_balance_sheet" -> ReportsGuard("balanceSheet", PermissionAction.VIEW) { BalanceSheetReportScreen(onClose = onGoBack) }
+        "reports_fin_trial_balance" -> ReportsGuard("trialBalance", PermissionAction.VIEW) { TrialBalanceReportScreen(onClose = onGoBack) }
+        "reports_fin_salary_payroll" -> ReportsGuard("salaryPayroll", PermissionAction.VIEW) { SalaryPayrollReportScreen(onClose = onGoBack) }
+        "reports_fin_audit_trail" -> ReportsGuard("auditTrail", PermissionAction.VIEW) { AuditTrailReportScreen(onClose = onGoBack) }
         "reports_fin_revenue_expense" -> ReportsGuard("revenueExpenseSummary", PermissionAction.VIEW) { RevenueExpenseSummaryReportScreen(onClose = onGoBack) }
         "reports_fin_receivables_aging" -> ReportsGuard("receivablesAging", PermissionAction.VIEW) { ReceivablesAgingReportScreen(onClose = onGoBack) }
         "reports_fin_payables_aging" -> ReportsGuard("payablesAging", PermissionAction.VIEW) { PayablesAgingReportScreen(onClose = onGoBack) }

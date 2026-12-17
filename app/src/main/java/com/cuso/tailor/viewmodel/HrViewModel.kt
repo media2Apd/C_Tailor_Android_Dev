@@ -1,4 +1,4 @@
-@file:Suppress(
+    @file:Suppress(
     "UNUSED_VALUE",
     "SpellCheckingInspection",
     "GrazieInspection",

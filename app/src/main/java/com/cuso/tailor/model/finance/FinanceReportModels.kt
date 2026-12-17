@@ -4,6 +4,7 @@ package com.cuso.tailor.model.finance
 
 import com.cuso.tailor.model.report.ReportPaginationDto
 import com.cuso.tailor.model.sales.PaginationInfo
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 // =============================================================================
@@ -1699,5 +1700,289 @@ data class AdditionalPettyCashResponse(
     val message: String = "",
     val kpis: AdditionalPettyCashKpisDto? = null,
     val data: List<AdditionalPettyCashItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// BALANCE SHEET MODEL
+// =============================================================================
+@Serializable
+data class BalanceSheetKpisDto(
+    val totalAssets: Double = 0.0,
+    val assetsGrowth: String = "0.0%",
+    val totalLiabilities: Double = 0.0,
+    val liabilitiesGrowth: String = "0.0%",
+    val totalCapital: Double = 0.0,
+    val capitalGrowth: String = "0.0%",
+    val balanceDifference: Double = 0.0,
+    val differenceGrowth: String = "0.0%"
+)
+
+@Serializable
+data class BalanceSheetLineItem(
+    val name: String = "",
+    val amount: Double = 0.0
+)
+
+@Serializable
+data class BalanceSheetSubGroup(
+    val title: String = "",
+    val total: Double = 0.0,
+    val items: List<BalanceSheetLineItem> = emptyList()
+)
+
+@Serializable
+data class BalanceSheetGroup(
+    val title: String = "",
+    val total: Double = 0.0,
+    val items: List<BalanceSheetLineItem> = emptyList(),
+    val subGroups: Map<String, BalanceSheetSubGroup>? = null
+)
+
+@Serializable
+data class BalanceSheetAssetsDto(
+    val fixedAssets: BalanceSheetGroup = BalanceSheetGroup(),
+    val currentAssets: BalanceSheetGroup = BalanceSheetGroup()
+)
+
+@Serializable
+data class BalanceSheetLiabilitiesDto(
+    val ownersCapital: BalanceSheetGroup = BalanceSheetGroup(),
+    val accountsPayable: BalanceSheetGroup = BalanceSheetGroup(),
+    val loansAndBorrowings: BalanceSheetGroup = BalanceSheetGroup(),
+    val outstandingExpenses: BalanceSheetGroup = BalanceSheetGroup(),
+    val otherLiabilities: BalanceSheetGroup = BalanceSheetGroup()
+)
+
+@Serializable
+data class BalanceSheetSummaryDto(
+    val totalAssets: Double = 0.0,
+    val totalLiabilities: Double = 0.0,
+    val totalEquity: Double = 0.0,
+    val totalLiabilitiesAndCapital: Double = 0.0,
+    val isBalanced: Boolean = true
+)
+
+@Serializable
+data class BalanceSheetResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val asOfDate: String = "",
+    val kpis: BalanceSheetKpisDto = BalanceSheetKpisDto(),
+    val assets: BalanceSheetAssetsDto = BalanceSheetAssetsDto(),
+    val liabilitiesAndCapital: BalanceSheetLiabilitiesDto = BalanceSheetLiabilitiesDto(),
+    val summary: BalanceSheetSummaryDto = BalanceSheetSummaryDto()
+)
+
+// =============================================================================
+// CASH FLOW REPORT MODEL
+// =============================================================================
+@Serializable
+data class CashFlowReportKpisDto(
+    val openingBalance: Double = 0.0,
+    val openingGrowth: String = "0.0%",
+    val netCashFlow: Double = 0.0,
+    val netGrowth: String = "0.0%",
+    val totalInflow: Double = 0.0,
+    val inflowGrowth: String = "0.0%",
+    val totalOutflow: Double = 0.0,
+    val outflowGrowth: String = "0.0%",
+    val closingBalance: Double = 0.0,
+    val closingGrowth: String = "0.0%"
+)
+
+@Serializable
+data class CashFlowActivityBreakdownDto(
+    val total: Double = 0.0,
+    val customerCollections: Double? = null,
+    val otherOperatingReceipts: Double? = null,
+    val supplierPayments: Double? = null,
+    val salaryPayments: Double? = null,
+    val operatingExpenses: Double? = null,
+    val assetPurchases: Double? = null,
+    val assetSales: Double? = null,
+    val capitalIntroduced: Double? = null,
+    val loanRepayment: Double? = null
+)
+
+@Serializable
+data class CashFlowBreakdownDto(
+    val operating: CashFlowActivityBreakdownDto = CashFlowActivityBreakdownDto(),
+    val investing: CashFlowActivityBreakdownDto = CashFlowActivityBreakdownDto(),
+    val financing: CashFlowActivityBreakdownDto = CashFlowActivityBreakdownDto()
+)
+
+@Serializable
+data class CashFlowMonthlyComparisonDto(
+    val month: String = "",
+    val inflow: Double = 0.0,
+    val outflow: Double = 0.0
+)
+
+@Serializable
+data class CashFlowEntry(
+    @SerialName("_id") val id: String = "",
+    val date: String = "",
+    val particulars: String = "",
+    val activityType: String = "",
+    val subCategory: String = "",
+    val transactionRefer: String = "",
+    val cashInflow: Double = 0.0,
+    val cashOutflow: Double = 0.0,
+    val netAmount: Double = 0.0,
+    val branchName: String = "",
+    val branchId: String? = null,
+    val rawDate: String = ""
+)
+
+@Serializable
+data class CashFlowReportResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: CashFlowReportKpisDto = CashFlowReportKpisDto(),
+    val breakdown: CashFlowBreakdownDto = CashFlowBreakdownDto(),
+    val monthlyComparison: List<CashFlowMonthlyComparisonDto> = emptyList(),
+    val data: List<CashFlowEntry> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// TRIAL BALANCE REPORT MODEL
+// =============================================================================
+@Serializable
+data class TrialBalanceReportKpisDto(
+    val totalDebit: Double = 0.0,
+    val debitGrowth: String = "0.0%",
+    val totalCredit: Double = 0.0,
+    val creditGrowth: String = "0.0%",
+    val difference: Double = 0.0,
+    val diffGrowth: String = "0.0%",
+    val totalLedgers: Int = 0,
+    val ledgersGrowth: String = "0.0%"
+)
+
+@Serializable
+data class TrialBalanceReportTotalsDto(
+    val totalOpeningDebit: Double = 0.0,
+    val totalOpeningCredit: Double = 0.0,
+    val totalPeriodDebit: Double = 0.0,
+    val totalPeriodCredit: Double = 0.0,
+    val totalClosingDebit: Double = 0.0,
+    val totalClosingCredit: Double = 0.0,
+    val difference: Double = 0.0
+)
+
+@Serializable
+data class TrialBalanceReportItemDto(
+    @SerialName("_id") val id: String = "",
+    val code: String = "",
+    val name: String = "",
+    val ledgerGroup: String = "",
+    val accountType: String = "",
+    val openingDebit: Double = 0.0,
+    val openingCredit: Double = 0.0,
+    val periodDebit: Double = 0.0,
+    val periodCredit: Double = 0.0,
+    val closingDebit: Double = 0.0,
+    val closingCredit: Double = 0.0
+)
+
+@Serializable
+data class TrialBalanceReportResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val baseCurrency: String = "INR",
+    val kpis: TrialBalanceReportKpisDto = TrialBalanceReportKpisDto(),
+    val totals: TrialBalanceReportTotalsDto = TrialBalanceReportTotalsDto(),
+    val data: List<TrialBalanceReportItemDto> = emptyList()
+)
+
+// =============================================================================
+// SALARY & PAYROLL MODEL
+// =============================================================================
+@Serializable
+data class SalaryPayrollReportKpisDto(
+    val totalSalary: Double = 0.0,
+    val salaryGrowth: String = "0.0%",
+    val totalAdvances: Double = 0.0,
+    val advancesGrowth: String = "0.0%",
+    val totalDeductions: Double = 0.0,
+    val deductionsGrowth: String = "0.0%",
+    val totalIncentives: Double = 0.0,
+    val incentivesGrowth: String = "0.0%",
+    val netSalaryPaid: Double = 0.0,
+    val paidGrowth: String = "0.0%",
+    val pendingSalary: Double = 0.0,
+    val pendingGrowth: String = "0.0%"
+)
+
+@Serializable
+data class SalaryPayrollItemDto(
+    @SerialName("_id") val id: String = "",
+    val employeeName: String = "",
+    val employeeCode: String = "",
+    val department: String = "",
+    val designation: String = "",
+    val month: String = "",
+    val basicSalary: Double = 0.0,
+    val allowances: Double = 0.0,
+    val deductions: Double = 0.0,
+    val advances: Double = 0.0,
+    val netSalary: Double = 0.0,
+    val paymentStatus: String = "Paid",
+    val paymentDate: String = ""
+)
+
+@Serializable
+data class SalaryPayrollReportResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val baseCurrency: String = "INR",
+    val kpis: SalaryPayrollReportKpisDto = SalaryPayrollReportKpisDto(),
+    val data: List<SalaryPayrollItemDto> = emptyList(),
+    val pagination: PaginationInfo? = null
+)
+
+// =============================================================================
+// AUDIT TRAIL MODEL
+// =============================================================================
+@Serializable
+data class AuditTrailReportKpisDto(
+    val totalActivities: Int = 0,
+    val activitiesGrowth: String = "0.0%",
+    val createdRecords: Int = 0,
+    val createdGrowth: String = "0.0%",
+    val updatedRecords: Int = 0,
+    val updatedGrowth: String = "0.0%",
+    val activeUsers: Int = 0,
+    val usersGrowth: String = "0.0%",
+    val deletedRecords: Int = 0,
+    val deletedGrowth: String = "0.0%"
+)
+
+@Serializable
+data class AuditTrailItemDto(
+    @SerialName("_id") val id: String = "",
+    val dateTime: String = "",
+    val rawDate: String = "",
+    val userName: String = "",
+    val userRole: String = "",
+    val moduleName: String = "",
+    val rawModule: String = "",
+    val recordId: String = "",
+    val actionType: String = "",
+    val description: String = "",
+    val previousValue: String = "—",
+    val updatedValue: String = "—",
+    val ipAddress: String = "",
+    val userAgent: String = ""
+)
+
+@Serializable
+data class AuditTrailReportResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val kpis: AuditTrailReportKpisDto = AuditTrailReportKpisDto(),
+    val data: List<AuditTrailItemDto> = emptyList(),
     val pagination: PaginationInfo? = null
 )

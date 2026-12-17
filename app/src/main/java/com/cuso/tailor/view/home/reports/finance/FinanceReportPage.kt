@@ -170,7 +170,7 @@ fun FinanceReportsScreen(
             // Category 4: Additional Finance Reports and Functionalities (6 Reports)
             ReportCategory(
                 id = "additional_finance_reports",
-                title = "Additional Finance Reports and Functionalities",
+                title = "Additional Finance Reports",
                 reports = listOf(
                     ReportItem(
                         id = "reports_fin_additional_sales_collection",
@@ -207,6 +207,30 @@ fun FinanceReportsScreen(
                         title = "Petty Cash",
                         description = "Petty cash transaction and branch-wise expense reports showing cash allocations, daily expenses, reimbursements, and available balances.",
                         isFavorite = false
+                    ),
+                    ReportItem(
+                        id = "reports_fin_balance_sheet",
+                        title = "Balance Sheet",
+                        description = "Financial position statement showing assets, liabilities, owner's capital, and equity with current and non-current financial balances.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_trial_balance",
+                        title = "Trial Balance",
+                        description = "Ledger-wise debit and credit summary showing opening balances, total debit, total credit, and closing balances for accounting verification.",
+                        isFavorite = true
+                    ),
+                    ReportItem(
+                        id = "reports_fin_salary_payroll",
+                        title = "Salary & Payroll",
+                        description = "Employee salary, salary advances, deductions, and incentive payment reports showing employee-wise earnings, recoveries, and payment status.",
+                        isFavorite = false
+                    ),
+                    ReportItem(
+                        id = "reports_fin_audit_trail",
+                        title = "Audit Trail",
+                        description = "User-wise financial transaction and modification history showing created, updated, deleted, and approved records with timestamps and change details.",
+                        isFavorite = true
                     )
                 )
             ),

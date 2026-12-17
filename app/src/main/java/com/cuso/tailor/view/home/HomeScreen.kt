@@ -18,7 +18,6 @@ package com.cuso.tailor.view.home
 
 import android.annotation.SuppressLint
 import android.os.Build
-
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
@@ -501,6 +500,9 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "edit_customer",
             "view_customer_recent",
             "sales_measurements",
+            "sales_batch_measurements",
+            "sales_batch_measurement_overview",
+            "sales_batch_measurement_detail",
             "sales_sales_orders",
             "create_order",
             "order_overview",
@@ -1013,6 +1015,10 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "reports_fin_additional_accounts_payable",
             "reports_fin_additional_payment_management",
             "reports_fin_additional_petty_cash",
+            "reports_fin_balance_sheet",
+            "reports_fin_trial_balance",
+            "reports_fin_salary_payroll",
+            "reports_fin_audit_trail",
 
             // ── Inventory report sub-screens ──
             "reports_inv_stock_summary",
@@ -1540,9 +1546,11 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                 onChoosePlanClick = {
                     val targetPortal = portalName.trim()
                     val pricingUrl = if (targetPortal.isNotEmpty()) {
-                        "http://tailor.cuso.in/$targetPortal/home/settings/pricing"
+//                        "http://tailor.cuso.in/$targetPortal/home/settings/pricing"
+                        "http://localhost:3000/$targetPortal/home/settings/pricing"
                     } else {
-                        "http://tailor.cuso.in/home/settings/pricing"
+//                        "http://tailor.cuso.in/home/settings/pricing"
+                        "http://localhost:3000/home/settings/pricing"
                     }
                     val browserIntent = Intent(Intent.ACTION_VIEW, pricingUrl.toUri()).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -3010,6 +3018,9 @@ fun normalizeRoute(rawKey: String): String {
         "sales_lead_management" -> "sales_lead"
         "sales_customer" -> "sales_customers"
         "sales_measurements" -> "sales_measurements"
+        "sales_batch_measurements", "sales_batch_measurement" -> "sales_batch_measurements"
+        "sales_batch_measurement_overview" -> "sales_batch_measurement_overview"
+        "sales_batch_measurement_detail" -> "sales_batch_measurement_detail"
         "sales_sales_&_orders", "sales_sales_and_orders" -> "sales_sales_orders"
         "sales_order_management" -> "sales_orders"
         "sales_pricing_overview" -> "sales_pricing_overview"
@@ -3262,7 +3273,10 @@ fun menuForScreen(screen: String): String = when {
         "measurement_fields_config",
         "create_opportunity",
         "opportunity_detail",
-        "convert_lead_to_opportunity"
+        "convert_lead_to_opportunity",
+        "sales_batch_measurements",
+        "sales_batch_measurement_overview",
+        "sales_batch_measurement_detail"
     ) -> "Sales"
     screen.startsWith("services_") || screen in setOf(
         "service_status_detail",

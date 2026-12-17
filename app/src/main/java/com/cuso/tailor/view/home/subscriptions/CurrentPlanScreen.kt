@@ -175,14 +175,18 @@ fun CurrentPlanScreen(
     val targetPortal = portalName.trim().trim('/')
     val encodedPortal = if (targetPortal.isNotEmpty()) Uri.encode(targetPortal) else ""
     val pricingUrl = if (encodedPortal.isNotEmpty()) {
-        "https://tailor.cuso.in/$encodedPortal/home/settings/pricing"
+//        "https://tailor.cuso.in/$encodedPortal/home/settings/pricing"
+        "http://192.168.88.14/$encodedPortal/home/settings/pricing"
     } else {
-        "https://tailor.cuso.in/home/settings/pricing"
+//        "https://tailor.cuso.in/home/settings/pricing"
+        "http://192.168.88.14/home/settings/pricing"
     }
     val billingUrl = if (encodedPortal.isNotEmpty()) {
-        "https://tailor.cuso.in/$encodedPortal/home/settings/billing"
+//        "https://tailor.cuso.in/$encodedPortal/home/settings/billing"
+        "http://192.168.88.14/$encodedPortal/home/settings/billing"
     } else {
-        "https://tailor.cuso.in/home/settings/billing"
+//        "https://tailor.cuso.in/home/settings/billing"
+        "http://192.168.88.14/home/settings/billing"
     }
 
     Column(
@@ -512,26 +516,26 @@ private fun CurrentPlanContent(
                         value = formatNumber(usage?.trackedStorageAssets ?: 0)
                     )
 
-                    HorizontalDivider(color = sectionBorder, thickness = 1.dp)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Unlocked Modules",
-                            fontSize = tokens.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = "${data.unlockedModules.size}",
-                            fontSize = tokens.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Primary
-                        )
-                    }
+//                    HorizontalDivider(color = sectionBorder, thickness = 1.dp)
+//
+//                    Row(
+//                        modifier = Modifier.fillMaxWidth(),
+//                        horizontalArrangement = Arrangement.SpaceBetween,
+//                        verticalAlignment = Alignment.CenterVertically
+//                    ) {
+//                        Text(
+//                            text = "Unlocked Modules",
+//                            fontSize = tokens.bodyMedium,
+//                            fontWeight = FontWeight.SemiBold,
+//                            color = TextPrimary
+//                        )
+//                        Text(
+//                            text = "${data.unlockedModules.size}",
+//                            fontSize = tokens.bodyLarge,
+//                            fontWeight = FontWeight.SemiBold,
+//                            color = Primary
+//                        )
+//                    }
 
                     Spacer(modifier = Modifier.height(tokens.extraPadding * 0.5f))
 

@@ -107,6 +107,7 @@ fun buildNavigationKey(menu: String, subItem: String, category: String? = null):
             "Lead Management"      -> "sales_lead"
             "Customer"             -> "sales_customers"
             "Measurements"         -> "sales_measurements"
+            "Batch Measurements"   -> "sales_batch_measurements"
             "Sales & Orders"       -> "sales_sales_orders"
             "Pricing Overview"     -> "sales_pricing_overview"
             "Quotation"            -> "sales_pricing_quotation"
@@ -412,6 +413,7 @@ object SidebarConfig {
                     "Customer",
                     "Opportunity",
                     "Measurements",
+                    "Batch Measurements",
                     "Sales & Orders",
                     "Quotation",
                     "Payment & Billing"

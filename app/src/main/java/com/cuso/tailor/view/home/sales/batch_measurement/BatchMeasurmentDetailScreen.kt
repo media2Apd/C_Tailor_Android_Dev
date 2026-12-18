@@ -1,7 +1,8 @@
-@file:Suppress("SpellCheckingInspection")
+@file:Suppress("SpellCheckingInspection","AssignedValueIsNeverRead")
 
 package com.cuso.tailor.view.home.sales.batch_measurement
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -56,6 +58,7 @@ private data class StudentFieldUiItem(
     val defaultValue: String
 )
 
+@SuppressLint("UnrememberedMutableState")
 @Composable
 fun StudentMeasurementDetailScreen(
     student: RosterBeneficiaryDto,
@@ -144,6 +147,23 @@ fun StudentMeasurementDetailScreen(
     val currentGarment: RosterAssignedGarmentDto? = garments.getOrNull(safeGarmentIndex)
     val garmentCategoryId = currentGarment?.garmentCategoryId.orEmpty()
 
+    // Check if the order roster or student is already in production
+    val isInProduction = remember(
+        rosterState.reconciliation?.rosterStatus,
+        batchSummary?.status,
+        activeStudent.status
+    ) {
+        val statuses = listOfNotNull(
+            rosterState.reconciliation?.rosterStatus,
+            batchSummary?.status,
+            activeStudent.status
+        )
+        statuses.any { rawStatus ->
+            val clean = rawStatus.replace("_", " ").trim()
+            clean.equals("In Production", ignoreCase = true) || clean.contains("Production", ignoreCase = true)
+        }
+    }
+
     // Observe garment category view-one detail from SettingsViewModel
     val styleDetail by settingsViewModel.selectedStyleDetail.collectAsStateWithLifecycle()
     val isLoadingStyleDetail by settingsViewModel.isLoadingStyleDetail.collectAsStateWithLifecycle()
@@ -175,7 +195,7 @@ fun StudentMeasurementDetailScreen(
         }
     }
 
-    // Build dynamic fields from garment-categories/view-one response without auto-prefilling values
+    // Build dynamic fields and match existing measurements from the order roster
     val activeFields = remember(styleDetail, currentGarment) {
         val savedMeasurements = currentGarment?.measurements.orEmpty()
         val apiEntries = styleDetail?.let { extractCategoryMeasurementFields(it) }.orEmpty()
@@ -189,38 +209,101 @@ fun StudentMeasurementDetailScreen(
                     ?: "Field ${entry.displayOrder}"
                 val fLabel = detail?.displayName?.takeIf { it.isNotBlank() } ?: fApiName
 
+                // Look up matching recorded measurement from current garment
+                val matchingSaved = savedMeasurements.find { s ->
+                    (s.fieldId.isNotBlank() && s.fieldId == fId) ||
+                            s.fieldName.equals(fApiName, ignoreCase = true) ||
+                            s.fieldName.equals(fLabel, ignoreCase = true)
+                }
+                val defaultVal = if (matchingSaved != null && matchingSaved.targetValue > 0.0) {
+                    if (matchingSaved.targetValue % 1.0 == 0.0) {
+                        matchingSaved.targetValue.toInt().toString()
+                    } else {
+                        matchingSaved.targetValue.toString()
+                    }
+                } else ""
+
                 StudentFieldUiItem(
                     fieldId = fId.ifBlank { fApiName },
                     fieldName = fApiName,
                     label = fLabel,
                     unit = detail?.unit?.takeIf { it.isNotBlank() } ?: "in",
                     isRequired = entry.isRequired,
-                    defaultValue = ""
+                    defaultValue = defaultVal
                 )
             }
         } else {
-            // Fallback to field metadata on the student garment without prefilling numeric values
+            // Fallback to recorded field measurements from the student garment
             savedMeasurements.map { saved ->
+                val defaultVal = if (saved.targetValue > 0.0) {
+                    if (saved.targetValue % 1.0 == 0.0) {
+                        saved.targetValue.toInt().toString()
+                    } else {
+                        saved.targetValue.toString()
+                    }
+                } else ""
+
                 StudentFieldUiItem(
                     fieldId = saved.fieldId.ifBlank { saved.fieldName },
                     fieldName = saved.fieldName,
                     label = saved.fieldName,
                     unit = "in",
                     isRequired = false,
-                    defaultValue = ""
+                    defaultValue = defaultVal
                 )
             }
         }
     }
 
-    // Store field definitions and initialize an empty input map for the active garment
+    val activeGarmentKey = remember(currentGarment?.id, garmentCategoryId, currentGarment?.salesOrderItemId) {
+        currentGarment?.id?.ifBlank { garmentCategoryId }
+            ?: garmentCategoryId.ifBlank { currentGarment?.salesOrderItemId.orEmpty() }
+    }
+
+    // Verify all required measurement fields are filled with valid positive numbers
+    val isSaveEnabled by remember(activeGarmentKey, measurementValuesByGarment, activeFields) {
+        derivedStateOf {
+            if (activeFields.isEmpty()) return@derivedStateOf false
+            val currentValues = measurementValuesByGarment[activeGarmentKey]
+            val requiredFields = activeFields.filter { it.isRequired }
+            val fieldsToCheck = if (requiredFields.isNotEmpty()) requiredFields else activeFields
+
+            fieldsToCheck.all { field: StudentFieldUiItem ->
+                val rawValue = currentValues?.get(field.fieldId)?.trim().orEmpty()
+                rawValue.isNotBlank() && (rawValue.toDoubleOrNull() ?: 0.0) > 0.0
+            }
+        }
+    }
+
+    // Store field definitions and prefill existing measurements for the active garment
     LaunchedEffect(currentGarment?.id, garmentCategoryId, activeFields) {
         val garmentKey = currentGarment?.id?.ifBlank { garmentCategoryId }
             ?: garmentCategoryId.ifBlank { currentGarment?.salesOrderItemId }
             ?: return@LaunchedEffect
         fieldsByGarmentKey[garmentKey] = activeFields
-        measurementValuesByGarment.getOrPut(garmentKey) {
+        val map = measurementValuesByGarment.getOrPut(garmentKey) {
             mutableStateMapOf<String, String>()
+        }
+
+        // Prefill measurement map with roster measurements or activeFields defaults
+        activeFields.forEach { field ->
+            if (map[field.fieldId].isNullOrBlank()) {
+                val matchingSaved = currentGarment?.measurements?.find { s ->
+                    (s.fieldId.isNotBlank() && s.fieldId == field.fieldId) ||
+                            s.fieldName.equals(field.fieldName, ignoreCase = true) ||
+                            s.fieldName.equals(field.label, ignoreCase = true)
+                }
+                if (matchingSaved != null && matchingSaved.targetValue > 0.0) {
+                    val formatted = if (matchingSaved.targetValue % 1.0 == 0.0) {
+                        matchingSaved.targetValue.toInt().toString()
+                    } else {
+                        matchingSaved.targetValue.toString()
+                    }
+                    map[field.fieldId] = formatted
+                } else if (field.defaultValue.isNotBlank()) {
+                    map[field.fieldId] = field.defaultValue
+                }
+            }
         }
     }
 
@@ -286,6 +369,39 @@ fun StudentMeasurementDetailScreen(
             contentPadding = PaddingValues(tokens.screenPadding),
             verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
         ) {
+            // Warning Banner when order is already in production
+            if (isInProduction) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
+                            .background(yellowBg)
+                            .border(
+                                1.dp,
+                                orangeText.copy(alpha = 0.5f),
+                                RoundedCornerShape(tokens.cardCornerRadius * 0.6f)
+                            )
+                            .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.8f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = orangeText,
+                            modifier = Modifier.size(tokens.iconSize)
+                        )
+                        Text(
+                            text = "Measurement already in production. You can't edit it.",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = orangeText
+                        )
+                    }
+                }
+            }
+
             // 1. Student Identity Card
             item {
                 Card(
@@ -328,17 +444,20 @@ fun StudentMeasurementDetailScreen(
                             )
                         }
 
-                        // Mark As Unavailable Button
+                        // Mark As Unavailable Button (disabled when in production)
                         OutlinedButton(
-                            onClick = { onMarkUnavailable(activeStudent) },
+                            onClick = { if (!isInProduction) onMarkUnavailable(activeStudent) },
+                            enabled = !isInProduction,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(tokens.buttonHeight),
                             shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                            border = BorderStroke(1.dp, redBg),
+                            border = BorderStroke(1.dp, if (isInProduction) disabled else redBg),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = redBg.copy(alpha = 0.5f),
-                                contentColor = redText
+                                containerColor = if (isInProduction) light_grey else redBg.copy(alpha = 0.5f),
+                                contentColor = if (isInProduction) mutedText else redText,
+                                disabledContainerColor = light_grey,
+                                disabledContentColor = mutedText
                             )
                         ) {
                             Row(
@@ -400,12 +519,8 @@ fun StudentMeasurementDetailScreen(
 
             // 3. Garment Measurements Dynamic Form Card
             item {
-                val activeGarmentKey = currentGarment?.id?.ifBlank { garmentCategoryId }
-                    ?: garmentCategoryId.ifBlank { currentGarment?.salesOrderItemId.orEmpty() }
-                val activeValuesMap = remember(activeGarmentKey) {
-                    measurementValuesByGarment.getOrPut(activeGarmentKey) {
-                        mutableStateMapOf<String, String>()
-                    }
+                val activeValuesMap = measurementValuesByGarment.getOrPut(activeGarmentKey) {
+                    mutableStateMapOf()
                 }
 
                 // Use garment name from fetchOrderRoster first, falling back to category detail
@@ -502,16 +617,19 @@ fun StudentMeasurementDetailScreen(
                                         Column(modifier = Modifier.fillMaxWidth()) {
                                             FormLabel(
                                                 text = field.label,
-                                                isRequired = field.isRequired
+                                                isRequired = field.isRequired && !isInProduction
                                             )
                                             FormTextField(
                                                 value = activeValuesMap[field.fieldId] ?: "",
                                                 onValueChange = { nextValue ->
-                                                    activeValuesMap[field.fieldId] = nextValue
+                                                    if (!isInProduction) {
+                                                        activeValuesMap[field.fieldId] = nextValue
+                                                    }
                                                 },
                                                 placeholder = "0.0",
                                                 trailingText = field.unit,
-                                                keyboardType = KeyboardType.Decimal
+                                                keyboardType = KeyboardType.Decimal,
+                                                enabled = !isInProduction
                                             )
                                         }
                                     }
@@ -522,23 +640,24 @@ fun StudentMeasurementDetailScreen(
                 }
             }
 
-            // 4. Measurement Remarks
+            // 4. Measurement Remarks (disabled when in production)
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     FormLabel(text = "Measurement Remarks (Optional)")
                     FormTextField(
                         value = remarks,
-                        onValueChange = { remarks = it },
-                        placeholder = "Enter any remarks"
+                        onValueChange = { if (!isInProduction) remarks = it },
+                        placeholder = "Enter any remarks",
+                        enabled = !isInProduction
                     )
                 }
             }
 
-            // 5. Save Measurement Primary Action Button
+            // 5. Save Measurement Primary Action Button (disabled when in production)
             item {
                 Button(
                     onClick = {
-                        if (isSavingMeasurements) return@Button
+                        if (isSavingMeasurements || isInProduction) return@Button
 
                         // Build bulk measurement entries for all garments that have entered values
                         val entries = garments.mapNotNull { garment ->
@@ -597,10 +716,12 @@ fun StudentMeasurementDetailScreen(
                             request = BulkMeasurementsRequest(entries = entries)
                         )
                     },
-                    enabled = currentGarment != null && !isSavingMeasurements,
+                    enabled = currentGarment != null && !isSavingMeasurements && isSaveEnabled && !isInProduction,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Primary,
-                        disabledContainerColor = disabled
+                        disabledContainerColor = disabled,
+                        contentColor = whiteBg,
+                        disabledContentColor = whiteBg.copy(alpha = 0.6f)
                     ),
                     shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
                     modifier = Modifier
@@ -621,14 +742,14 @@ fun StudentMeasurementDetailScreen(
                             Icon(
                                 imageVector = Icons.Default.Bookmark,
                                 contentDescription = null,
-                                tint = whiteBg,
+                                tint = if (isSaveEnabled) whiteBg else whiteBg.copy(alpha = 0.6f),
                                 modifier = Modifier.size(tokens.iconSize)
                             )
                             Text(
                                 text = "Save Measurement",
                                 fontSize = tokens.bodySmall,
                                 fontWeight = FontWeight.Medium,
-                                color = whiteBg
+                                color = if (isSaveEnabled) whiteBg else whiteBg.copy(alpha = 0.6f)
                             )
                         }
                     }

@@ -1,6 +1,7 @@
 [versions]
 accompanistPermissions = "0.37.3"
 appUpdate = "2.1.0"
+#noinspection GradleDependency
 playIntegrity = "1.4.0"
 browser = "1.10.0"
 colorpickerCompose = "1.3.0"
@@ -13,53 +14,78 @@ googleid = "1.2.1"
 junitVersion = "1.3.0"
 print = "1.1.0"
 runner = "1.7.0"
+#noinspection NewerVersionAvailable
 sqlcipherAndroid = "4.20.0"
 sqliteKtx = "2.7.1"
 transition = "1.7.2"
 ucrop = "2.2.11-native"
+#noinspection GradleDependency
 uiVersion = "1.12.1"
 appcompat = "1.8.0"
+#noinspection GradleDependency
 runtimeLivedata = "1.12.1"
+#noinspection GradleDependency
 foundationLayout = "1.12.1"
+#noinspection GradleDependency
 foundation = "1.12.1"
+#noinspection GradleDependency
 animation = "1.12.1"
 
 firebasePerfPlugin = "2.0.2"
 
 
 agp = "9.2.1"
+#noinspection NewerVersionAvailable
 kotlin = "2.4.21"
 ksp = "2.3.12"
 
+#noinspection GradleDependency
 composeBom = "2026.09.00"
 
+#noinspection GradleDependency
 coreKtx = "1.19.1"
+#noinspection NewerVersionAvailable
 hilt = "2.60.1"
+#noinspection GradleDependency
 firebaseAi = "18.0.0"
+#noinspection GradleDependency
 material3 = "1.4.0"
 
 activityCompose = "1.13.0"
+#noinspection GradleDependency
 lifecycleRuntimeKtx = "2.11.0"
 navigationCompose = "2.10.2"
 coreSplashscreen = "1.2.0"
+#noinspection GradleDependency
 playServicesAuth = "21.3.0"
 kotlinxCoroutines = "1.11.0"
 room = "2.8.5"
+#noinspection GradleDependency
 firebaseBom = "35.0.1"
+#noinspection NewerVersionAvailable
 gson = "2.14.0"
 retrofit = "3.0.0"
+#noinspection NewerVersionAvailable
 okhttp = "5.5.0"
+#noinspection NewerVersionAvailable
 libphonenumber = "9.0.41"
 coil = "2.7.0"
+#noinspection NewerVersionAvailable
 vico = "3.3.1"
 room3CommonJvm = "3.0.3"
+#noinspection GradleDependency
 runtime = "1.12.1"
+#noinspection GradleDependency
 material3Lint = "1.4.0"
 crashlytics = "3.0.8"
+#noinspection GradleDependency
 uiText = "1.12.1"
 volley = "1.2.1"
+#noinspection GradleDependency
 uiUnit = "1.12.1"
+#noinspection GradleDependency
 litertApi = "2.3.0"
+#noinspection GradleDependency
 remoteCreationCore = "1.0.0-alpha25"
 
 
@@ -112,7 +138,6 @@ androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecyc
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
 junit = { module = "junit:junit", version.ref = "junit" }
-#noinspection LoginCredentials
 play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
@@ -144,6 +169,7 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+#noinspection GradleDependency
 google-services = { id = "com.google.gms.google-services", version = "4.5.0" }
 
 google-firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "crashlytics" }

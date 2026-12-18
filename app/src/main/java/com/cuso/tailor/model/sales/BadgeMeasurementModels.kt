@@ -349,6 +349,12 @@ data class PieceLookupData(
     val pieceBarcode: String = "",
     @SerializedName("garmentName")
     val garmentName: String = "",
+    @SerializedName("garmentCategoryId")
+    val garmentCategoryId: String = "",
+    @SerializedName("garmentId")
+    val garmentId: String = "",
+    @SerializedName("segmentId")
+    val segmentId: String = "",
     @SerializedName("size")
     val size: String = "",
     @SerializedName("sizingType")
@@ -363,16 +369,41 @@ data class PieceLookupData(
     val reworkCount: Int = 0,
     @SerializedName("isPackedInBag")
     val isPackedInBag: Boolean = false,
+    @SerializedName("bagBarcode")
+    val bagBarcode: String? = null,
+    @SerializedName("allStagesCompleted")
+    val allStagesCompleted: Boolean = false,
+    @SerializedName("readyForPacking")
+    val readyForPacking: Boolean = false,
+    @SerializedName("scanAction")
+    val scanAction: String? = null,
+    @SerializedName("statusMessage")
+    val statusMessage: String = "",
     @SerializedName("jobCardCode")
     val jobCardCode: String = "",
     @SerializedName("workOrderNumber")
     val workOrderNumber: String = "",
+    @SerializedName("orderCode")
+    val orderCode: String = "",
     @SerializedName("student")
     val student: PieceLookupStudent? = null,
+    @SerializedName("expectedMeasurements")
+    val expectedMeasurements: List<PieceLookupExpectedMeasurement> = emptyList(),
     @SerializedName("nextPendingStage")
     val nextPendingStage: PieceLookupStage? = null,
     @SerializedName("stages")
     val stages: List<PieceLookupStage> = emptyList()
+)
+
+data class PieceLookupExpectedMeasurement(
+    @SerializedName("fieldId")
+    val fieldId: String = "",
+    @SerializedName("fieldName")
+    val fieldName: String = "",
+    @SerializedName("targetValue")
+    val targetValue: Double = 0.0,
+    @SerializedName("inspectionStatus")
+    val inspectionStatus: String = ""
 )
 
 data class PieceLookupStudent(
@@ -490,4 +521,44 @@ data class SecureScanPieceRate(
     val amount: Double = 0.0,
     @SerializedName("rateType")
     val rateType: String = ""
+)
+
+/**
+ * Request payload for /api/services/production/floor/pack-bag-scan.
+ */
+data class PackBagScanRequest(
+    @SerializedName("pieceBarcode")
+    val pieceBarcode: String? = null,
+    @SerializedName("bagBarcode")
+    val bagBarcode: String? = null,
+    @SerializedName("bagQrToken")
+    val bagQrToken: String? = null
+)
+
+/**
+ * Response root for bag packing scan API.
+ */
+data class PackBagScanResponse(
+    @SerializedName("success")
+    val success: Boolean = false,
+    @SerializedName("message")
+    val message: String? = null,
+    @SerializedName("data")
+    val data: PackBagScanData? = null
+)
+
+/**
+ * Data payload returned after packing a piece into a delivery bag.
+ */
+data class PackBagScanData(
+    @SerializedName("success")
+    val success: Boolean = false,
+    @SerializedName("bagBarcode")
+    val bagBarcode: String = "",
+    @SerializedName("pieceBarcode")
+    val pieceBarcode: String = "",
+    @SerializedName("studentPackingStatus")
+    val studentPackingStatus: String = "",
+    @SerializedName("message")
+    val message: String? = null
 )

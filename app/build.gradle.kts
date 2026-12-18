@@ -51,7 +51,7 @@ android {
             buildConfigField(
                 "String",
                 "BASE_URL",
-                "\"http://192.168.88.13:5000/\""
+                "\"http://192.168.88.27:5000/\""
             )
         }
 
@@ -238,6 +238,7 @@ dependencies {
     implementation(libs.androidx.sqlite.ktx)
 
     // Google ML Kit Barcode Scanning
+    //noinspection UseTomlInstead
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
 
 }

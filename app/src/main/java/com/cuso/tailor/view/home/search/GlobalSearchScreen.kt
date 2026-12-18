@@ -1,3 +1,4 @@
+@file:Suppress("unused","unusedVariable")
 package com.cuso.tailor.view.home.search
 
 import androidx.activity.compose.BackHandler
@@ -49,7 +50,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight

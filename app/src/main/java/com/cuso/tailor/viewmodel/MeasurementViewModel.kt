@@ -1,5 +1,5 @@
+@file:Suppress("unused")
 package com.cuso.tailor.viewmodel
-
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,6 +7,9 @@ import com.cuso.tailor.model.sales.CustomerMeasurementItem
 import com.cuso.tailor.model.sales.CustomerMeasurementRecord
 import com.cuso.tailor.model.sales.MeasurementDetailData
 import com.cuso.tailor.model.sales.MeasurementDetailResponse
+import com.cuso.tailor.database.AppDatabase
+import com.cuso.tailor.database.entities.PackedBarcodeEntity
+import com.cuso.tailor.database.entities.ScannedWorkerEntity
 import com.cuso.tailor.model.sales.MeasurementItem
 import com.cuso.tailor.repository.ApiRepository
 import com.cuso.tailor.repository.SalesRepository
@@ -26,6 +29,9 @@ import com.cuso.tailor.model.sales.BulkMeasurementsRequest
 import com.cuso.tailor.model.sales.BatchMeasurementTrackingResponse
 import com.cuso.tailor.model.sales.BulkMeasurementsResponse
 import com.cuso.tailor.model.sales.OrderRosterResponse
+import com.cuso.tailor.model.sales.PackBagScanData
+import com.cuso.tailor.model.sales.PackBagScanRequest
+import com.cuso.tailor.model.sales.PackBagScanResponse
 import com.cuso.tailor.model.sales.PieceLookupData
 import com.cuso.tailor.model.sales.PieceLookupResponse
 import com.cuso.tailor.model.sales.RosterBeneficiaryDto
@@ -35,6 +41,9 @@ import com.cuso.tailor.model.sales.SecureScanRequest
 import com.cuso.tailor.model.sales.SecureScanResponse
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.Serializable
 import java.net.URLEncoder
 sealed class MeasurementsUiState {
     data object Loading : MeasurementsUiState()
@@ -117,6 +126,41 @@ private const val BATCH_MEASUREMENT_TRACKING_URL = "/api/sales/orders/roster/mea
 private const val ORDER_ROSTER_BASE_URL = "/api/sales/orders"
 private const val SECURE_SCAN_URL = "/api/services/production/floor/piece/secure-scan"
 private const val QC_INSPECTION_SCAN_URL = "/api/services/production/floor/qc-inspection-scan"
+private const val WORKER_LOOKUP_URL = "/api/services/production/floor/workers/lookup"
+private const val PACK_BAG_SCAN_URL = "/api/services/production/floor/pack-bag-scan"
+
+sealed interface PackBagScanUiState {
+    data object Idle : PackBagScanUiState
+    data object Loading : PackBagScanUiState
+    data class Success(val data: PackBagScanData, val message: String) : PackBagScanUiState
+    data class Error(val message: String) : PackBagScanUiState
+}
+
+@Serializable
+data class WorkerLookupResponse(
+    val success: Boolean = false,
+    val message: String? = null,
+    val data: WorkerLookupData? = null
+)
+
+@Serializable
+data class WorkerLookupData(
+    val workerId: String = "",
+    val fullName: String = "",
+    val role: String = "",
+    val mobileNumber: String = "",
+    val memberId: String = "",
+    val employeeCode: String = "",
+    val department: String = "",
+    val workerQrToken: String = ""
+)
+
+sealed interface WorkerLookupUiState {
+    data object Idle : WorkerLookupUiState
+    data object Loading : WorkerLookupUiState
+    data class Success(val data: WorkerLookupData, val message: String? = null) : WorkerLookupUiState
+    data class Error(val message: String) : WorkerLookupUiState
+}
 
 sealed interface QcInspectionUiState {
     data object Idle : QcInspectionUiState
@@ -128,7 +172,8 @@ sealed interface QcInspectionUiState {
 @HiltViewModel
 class MeasurementsViewModel @Inject constructor(
     private val repository: SalesRepository,
-    private val apiRepository: ApiRepository
+    private val apiRepository: ApiRepository,
+    private val appDatabase: AppDatabase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<MeasurementsUiState>(MeasurementsUiState.Loading)
@@ -724,11 +769,33 @@ class MeasurementsViewModel @Inject constructor(
     private val _pieceLookupState = MutableStateFlow<PieceLookupUiState>(PieceLookupUiState.Idle)
     val pieceLookupState: StateFlow<PieceLookupUiState> = _pieceLookupState.asStateFlow()
 
+    private val _workerLookupState = MutableStateFlow<WorkerLookupUiState>(WorkerLookupUiState.Idle)
+    val workerLookupState: StateFlow<WorkerLookupUiState> = _workerLookupState.asStateFlow()
+
+    val savedWorker: StateFlow<ScannedWorkerEntity?> = appDatabase.scannedWorkerDao()
+        .observeSavedWorker()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = null
+        )
+
+    val savedPackedBarcode: StateFlow<PackedBarcodeEntity?> = appDatabase.packedBarcodeDao()
+        .observeSavedPackedBarcode()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = null
+        )
+
     private val _secureScanState = MutableStateFlow<SecureScanUiState>(SecureScanUiState.Idle)
     val secureScanState: StateFlow<SecureScanUiState> = _secureScanState.asStateFlow()
 
     private val _qcInspectionState = MutableStateFlow<QcInspectionUiState>(QcInspectionUiState.Idle)
     val qcInspectionState: StateFlow<QcInspectionUiState> = _qcInspectionState.asStateFlow()
+
+    private val _packBagScanState = MutableStateFlow<PackBagScanUiState>(PackBagScanUiState.Idle)
+    val packBagScanState: StateFlow<PackBagScanUiState> = _packBagScanState.asStateFlow()
 
     /**
      * Step 1: Look up piece details by barcode when scanned.
@@ -754,7 +821,26 @@ class MeasurementsViewModel @Inject constructor(
                 onSuccess = { response ->
                     val data = response.data
                     if (response.success && data != null) {
-                        _pieceLookupState.update { PieceLookupUiState.Success(data) }
+                        if (data.readyForPacking && !data.isPackedInBag) {
+                            val savedPackedBarcodeId = appDatabase.packedBarcodeDao()
+                                .getSavedPackedBarcode()
+                                ?.packedBarcodeId
+                                ?.trim()
+                                .orEmpty()
+                            if (savedPackedBarcodeId.isNotBlank()) {
+                                // Auto-submit pack-bag-scan using QR pieceBarcode and stored Room DB packedBarcodeId
+                                _pieceLookupState.update { PieceLookupUiState.Idle }
+                                performPackBagScan(
+                                    pieceBarcode = data.pieceBarcode.ifBlank { cleanBarcode },
+                                    scannedBagCode = savedPackedBarcodeId
+                                )
+                            } else {
+                                // No packing barcode saved yet; open bottom sheet to let user scan and save it
+                                _pieceLookupState.update { PieceLookupUiState.Success(data) }
+                            }
+                        } else {
+                            _pieceLookupState.update { PieceLookupUiState.Success(data) }
+                        }
                     } else {
                         _pieceLookupState.update {
                             PieceLookupUiState.Error(
@@ -780,6 +866,81 @@ class MeasurementsViewModel @Inject constructor(
     }
 
     /**
+     * Looks up worker details by scanned barcode using ApiRepository.
+     */
+    fun fetchWorkerLookup(barcode: String) {
+        if (barcode.isBlank()) {
+            _workerLookupState.update { WorkerLookupUiState.Error("Worker barcode is missing") }
+            return
+        }
+
+        viewModelScope.launch {
+            _workerLookupState.update { WorkerLookupUiState.Loading }
+
+            val cleanBarcode = barcode.trim()
+            val encodedBarcode = URLEncoder.encode(cleanBarcode, "UTF-8")
+
+            val result = apiRepository.request<WorkerLookupResponse> {
+                get("$WORKER_LOOKUP_URL/$encodedBarcode")
+            }
+
+            result.fold(
+                onSuccess = { response ->
+                    val data = response.data
+                    if (response.success && data != null) {
+                        // Save or replace the active worker and workerQrToken in Room DB
+                        appDatabase.scannedWorkerDao().upsertWorker(
+                            ScannedWorkerEntity(
+                                id = 1,
+                                workerId = data.workerId,
+                                fullName = data.fullName,
+                                role = data.role,
+                                mobileNumber = data.mobileNumber,
+                                memberId = data.memberId,
+                                employeeCode = data.employeeCode,
+                                department = data.department,
+                                workerQrToken = data.workerQrToken
+                            )
+                        )
+                        _workerLookupState.update {
+                            WorkerLookupUiState.Success(
+                                data = data,
+                                message = response.message
+                            )
+                        }
+                    } else {
+                        _workerLookupState.update {
+                            WorkerLookupUiState.Error(
+                                response.message?.ifBlank { "Worker not found" } ?: "Worker not found"
+                            )
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    _workerLookupState.update {
+                        WorkerLookupUiState.Error(error.message ?: "Failed to lookup worker")
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Resets worker lookup state back to Idle.
+     */
+    fun resetWorkerLookupState() {
+        _workerLookupState.update { WorkerLookupUiState.Idle }
+    }
+
+    /**
+     * Returns the saved workerQrToken from Room DB if available; otherwise falls back to organization memberId.
+     */
+    private suspend fun resolveEffectiveWorkerBarcode(fallbackWorkerBarcode: String): String {
+        val savedToken = appDatabase.scannedWorkerDao().getSavedWorker()?.workerQrToken
+        return savedToken?.takeIf { it.isNotBlank() } ?: fallbackWorkerBarcode.trim()
+    }
+
+    /**
      * Step 2: Commits the secure scan when Continue button is clicked.
      */
     fun performSecureScan(pieceBarcode: String, workerBarcode: String, targetStageId: String? = null) {
@@ -787,17 +948,19 @@ class MeasurementsViewModel @Inject constructor(
             _secureScanState.update { SecureScanUiState.Error("Piece barcode is missing") }
             return
         }
-        if (workerBarcode.isBlank()) {
-            _secureScanState.update { SecureScanUiState.Error("Worker barcode is missing") }
-            return
-        }
 
         viewModelScope.launch {
+            val effectiveWorkerBarcode = resolveEffectiveWorkerBarcode(workerBarcode)
+            if (effectiveWorkerBarcode.isBlank()) {
+                _secureScanState.update { SecureScanUiState.Error("Worker barcode is missing") }
+                return@launch
+            }
+
             _secureScanState.update { SecureScanUiState.Loading }
 
             val request = SecureScanRequest(
                 pieceBarcode = pieceBarcode.trim(),
-                workerBarcode = workerBarcode.trim(),
+                workerBarcode = effectiveWorkerBarcode,
                 targetStageId = targetStageId?.trim()?.takeIf { it.isNotBlank() }
             )
 
@@ -846,19 +1009,25 @@ class MeasurementsViewModel @Inject constructor(
         qcStatus: String = "Passed",
         qcNotes: String = "All checked OK"
     ) {
-        if (pieceBarcode.isBlank() || workerBarcode.isBlank()) {
-            _qcInspectionState.update { QcInspectionUiState.Error("Piece barcode or worker barcode is missing") }
+        if (pieceBarcode.isBlank()) {
+            _qcInspectionState.update { QcInspectionUiState.Error("Piece barcode is missing") }
             return
         }
 
         viewModelScope.launch {
+            val effectiveWorkerBarcode = resolveEffectiveWorkerBarcode(workerBarcode)
+            if (effectiveWorkerBarcode.isBlank()) {
+                _qcInspectionState.update { QcInspectionUiState.Error("Worker barcode is missing") }
+                return@launch
+            }
+
             _qcInspectionState.update { QcInspectionUiState.Loading }
 
             val request = com.cuso.tailor.model.sales.QcInspectionScanRequest(
                 pieceBarcode = pieceBarcode.trim(),
                 qcStatus = qcStatus.ifBlank { "Passed" },
                 qcNotes = qcNotes.ifBlank { "All checked OK" },
-                workerBarcode = workerBarcode.trim()
+                workerBarcode = effectiveWorkerBarcode
             )
 
             val result = apiRepository.request<com.cuso.tailor.model.sales.QcInspectionScanResponse> {
@@ -894,5 +1063,84 @@ class MeasurementsViewModel @Inject constructor(
 
     fun resetQcInspectionState() {
         _qcInspectionState.update { QcInspectionUiState.Idle }
+    }
+
+    /**
+     * Saves or replaces the packing barcode ID separately in Room DB (packed_barcode table).
+     */
+    fun savePackedBarcodeId(barcode: String) {
+        val cleanBarcode = barcode.trim()
+        if (cleanBarcode.isBlank()) return
+
+        viewModelScope.launch {
+            appDatabase.packedBarcodeDao().upsertPackedBarcode(
+                PackedBarcodeEntity(
+                    id = 1,
+                    packedBarcodeId = cleanBarcode
+                )
+            )
+        }
+    }
+
+    /**
+     * Packs a piece into a delivery bag using /api/services/production/floor/pack-bag-scan.
+     * Sends stored bagBarcode and looked-up pieceBarcode in the request payload.
+     */
+    fun performPackBagScan(pieceBarcode: String, scannedBagCode: String) {
+        val cleanBagCode = scannedBagCode.trim()
+        if (cleanBagCode.isBlank()) {
+            _packBagScanState.update { PackBagScanUiState.Error("Packing barcode is missing") }
+            return
+        }
+
+        viewModelScope.launch {
+            _packBagScanState.update { PackBagScanUiState.Loading }
+
+            val request = PackBagScanRequest(
+                pieceBarcode = pieceBarcode.trim().takeIf { it.isNotBlank() },
+                bagBarcode = cleanBagCode,
+                bagQrToken = null
+            )
+
+            // Change patch(...) to post(...) if your backend route expects HTTP POST
+            val result = apiRepository.request<PackBagScanResponse> {
+                patch(PACK_BAG_SCAN_URL, request)
+            }
+
+            result.fold(
+                onSuccess = { response ->
+                    val data = response.data
+                    if (response.success && data != null) {
+                        val successMsg = data.message?.takeIf { it.isNotBlank() }
+                            ?: response.message?.takeIf { it.isNotBlank() }
+                            ?: "Piece packed into bag successfully"
+                        _packBagScanState.update {
+                            PackBagScanUiState.Success(
+                                data = data,
+                                message = successMsg
+                            )
+                        }
+                    } else {
+                        _packBagScanState.update {
+                            PackBagScanUiState.Error(
+                                response.message?.ifBlank { "Bag packing failed" } ?: "Bag packing failed"
+                            )
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    _packBagScanState.update {
+                        PackBagScanUiState.Error(error.message ?: "Network error during bag packing")
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Resets bag packing scan state back to Idle.
+     */
+    fun resetPackBagScanState() {
+        _packBagScanState.update { PackBagScanUiState.Idle }
     }
 }

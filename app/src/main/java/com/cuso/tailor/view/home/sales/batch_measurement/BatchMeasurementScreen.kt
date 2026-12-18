@@ -1,3 +1,4 @@
+@file:Suppress("unused")
 package com.cuso.tailor.view.home.sales.batch_measurement
 
 import androidx.compose.foundation.BorderStroke
@@ -22,7 +23,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.sales.BatchMeasurementTrackingDto
@@ -115,36 +116,39 @@ fun BatchMeasurementsScreen(
         }
     }
 
-    // Compute garment-level and student-level progress metrics for this batch only
-    val batchGarments = remember(batchStudents) {
-        batchStudents.flatMap { it.assignedGarments }
+    // Total garments is based on the maximum garments assigned to any student in this batch
+    val requiredCount = remember(batchStudents) {
+        batchStudents.maxOfOrNull { it.assignedGarments.size } ?: 0
     }
-    val requiredCount = remember(batchGarments) {
-        batchGarments.sumOf { it.allocatedQuantity.coerceAtLeast(1) }
-    }
-    val measuredGarmentCount = remember(batchGarments, batchStudents) {
-        val completedFromGarments = batchGarments
-            .filter { it.status.equals("Completed", ignoreCase = true) }
-            .sumOf { it.allocatedQuantity.coerceAtLeast(1) }
-        if (completedFromGarments > 0) {
-            completedFromGarments
-        } else {
-            batchStudents.filter { it.isMeasured }
-                .flatMap { it.assignedGarments }
-                .sumOf { it.allocatedQuantity.coerceAtLeast(1) }
+    val measuredGarmentCount = remember(batchStudents, requiredCount) {
+        if (batchStudents.isEmpty() || requiredCount == 0) 0
+        else {
+            val allCompleted = batchStudents.all { s ->
+                s.assignedGarments.isNotEmpty() && s.assignedGarments.all { isGarmentMeasured(it) }
+            }
+            if (allCompleted) {
+                requiredCount
+            } else {
+                (0 until requiredCount).count { index ->
+                    batchStudents.all { s ->
+                        val garment = s.assignedGarments.getOrNull(index)
+                        garment != null && isGarmentMeasured(garment)
+                    }
+                }
+            }
         }
     }
-    val unavailableGarmentCount = remember(batchGarments) {
-        batchGarments
-            .filter { it.status.equals("Unavailable", ignoreCase = true) }
-            .sumOf { it.allocatedQuantity.coerceAtLeast(1) }
+    val unavailableGarmentCount = remember(batchStudents) {
+        batchStudents.maxOfOrNull { s ->
+            s.assignedGarments.count { it.status.equals("Unavailable", ignoreCase = true) }
+        } ?: 0
     }
     val pendingGarmentCount = remember(requiredCount, measuredGarmentCount, unavailableGarmentCount) {
         (requiredCount - measuredGarmentCount - unavailableGarmentCount).coerceAtLeast(0)
     }
     val partialStudentCount = remember(batchStudents) {
         batchStudents.count { student ->
-            val completed = student.assignedGarments.count { it.status.equals("Completed", ignoreCase = true) }
+            val completed = student.assignedGarments.count { isGarmentMeasured(it) }
             completed > 0 && completed < student.assignedGarments.size
         }
     }
@@ -153,7 +157,7 @@ fun BatchMeasurementsScreen(
         batchStudents.count { student ->
             student.isMeasured ||
                     (student.assignedGarments.isNotEmpty() &&
-                            student.assignedGarments.all { it.status.equals("Completed", ignoreCase = true) })
+                            student.assignedGarments.all { isGarmentMeasured(it) })
         }
     }
     val unavailableStudentCount = remember(batchStudents) {
@@ -180,6 +184,25 @@ fun BatchMeasurementsScreen(
             .ifBlank { "Selected Batch" }
     }
 
+    // Compute dynamic batch sequence number from the full roster grouping
+    val allBatchKeys = remember(rosterState.beneficiaries) {
+        rosterState.beneficiaries.groupBy { student ->
+            listOf(student.department, student.designationOrSection)
+                .filter { it.isNotBlank() }
+                .joinToString(" - ")
+                .ifBlank { "General Batch" }
+        }.keys.toList()
+    }
+
+    val currentBatchNumber = remember(allBatchKeys, batchDepartmentTitle, selectedDesignationOrSection) {
+        val matchedIndex = allBatchKeys.indexOfFirst { key ->
+            key.equals(batchDepartmentTitle, ignoreCase = true) ||
+                    (selectedDesignationOrSection.isNotBlank() && key.contains(selectedDesignationOrSection, ignoreCase = true))
+        }
+        if (matchedIndex >= 0) matchedIndex + 1 else 1
+    }
+    val batchNumberPrefix = "Batch ${currentBatchNumber.toString().padStart(2, '0')}"
+
     val formattedMeasDate = remember(activeOrder.measDate) {
         viewModel.formatMeasuredDate(activeOrder.measDate)
     }
@@ -193,60 +216,61 @@ fun BatchMeasurementsScreen(
                 title = "Measurements",
                 onClose = onClose
             )
-        },
-        bottomBar = {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = whiteBg,
-                shadowElevation = 8.dp,
-                border = BorderStroke(1.dp, sectionBorder)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
-                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                ) {
-                    OutlinedButton(
-                        onClick = onSaveDraft,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(tokens.buttonHeight),
-                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                        border = BorderStroke(1.dp, sectionBorder),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = whiteBg,
-                            contentColor = TextPrimary
-                        )
-                    ) {
-                        Text(
-                            text = "Save Draft",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-
-                    Button(
-                        onClick = onSaveMeasurements,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(tokens.buttonHeight),
-                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Primary,
-                            contentColor = whiteBg
-                        )
-                    ) {
-                        Text(
-                            text = "Save Measurements",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
         }
+//        },
+//        bottomBar = {
+//            Surface(
+//                modifier = Modifier.fillMaxWidth(),
+//                color = whiteBg,
+//                shadowElevation = 8.dp,
+//                border = BorderStroke(1.dp, sectionBorder)
+//            ) {
+//                Row(
+//                    modifier = Modifier
+//                        .fillMaxWidth()
+//                        .navigationBarsPadding()
+//                        .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
+//                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+//                ) {
+//                    OutlinedButton(
+//                        onClick = onSaveDraft,
+//                        modifier = Modifier
+//                            .weight(1f)
+//                            .height(tokens.buttonHeight),
+//                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+//                        border = BorderStroke(1.dp, sectionBorder),
+//                        colors = ButtonDefaults.outlinedButtonColors(
+//                            containerColor = whiteBg,
+//                            contentColor = TextPrimary
+//                        )
+//                    ) {
+//                        Text(
+//                            text = "Save Draft",
+//                            fontSize = tokens.bodySmall,
+//                            fontWeight = FontWeight.Medium
+//                        )
+//                    }
+//
+//                    Button(
+//                        onClick = onSaveMeasurements,
+//                        modifier = Modifier
+//                            .weight(1f)
+//                            .height(tokens.buttonHeight),
+//                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+//                        colors = ButtonDefaults.buttonColors(
+//                            containerColor = Primary,
+//                            contentColor = whiteBg
+//                        )
+//                    ) {
+//                        Text(
+//                            text = "Save Measurements",
+//                            fontSize = tokens.bodySmall,
+//                            fontWeight = FontWeight.Medium
+//                        )
+//                    }
+//                }
+//            }
+//        }
     ) { innerPadding ->
         LazyColumn(
             state = listState,
@@ -256,51 +280,51 @@ fun BatchMeasurementsScreen(
             contentPadding = PaddingValues(tokens.screenPadding),
             verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
         ) {
-            // Top Action Buttons Row
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                ) {
-                    OutlinedButton(
-                        onClick = onSaveDraft,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(tokens.buttonHeight),
-                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                        border = BorderStroke(1.dp, sectionBorder),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = whiteBg,
-                            contentColor = TextPrimary
-                        )
-                    ) {
-                        Text(
-                            text = "Save Draft",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onSaveMeasurements,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(tokens.buttonHeight),
-                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                        border = BorderStroke(1.dp, sectionBorder),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = whiteBg,
-                            contentColor = TextPrimary
-                        )
-                    ) {
-                        Text(
-                            text = "Save Measurements",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
+//            // Top Action Buttons Row
+//            item {
+//                Row(
+//                    modifier = Modifier.fillMaxWidth(),
+//                    horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+//                ) {
+//                    OutlinedButton(
+//                        onClick = onSaveDraft,
+//                        modifier = Modifier
+//                            .weight(1f)
+//                            .height(tokens.buttonHeight),
+//                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+//                        border = BorderStroke(1.dp, sectionBorder),
+//                        colors = ButtonDefaults.outlinedButtonColors(
+//                            containerColor = whiteBg,
+//                            contentColor = TextPrimary
+//                        )
+//                    ) {
+//                        Text(
+//                            text = "Save Draft",
+//                            fontSize = tokens.bodySmall,
+//                            fontWeight = FontWeight.Medium
+//                        )
+//                    }
+//
+//                    OutlinedButton(
+//                        onClick = onSaveMeasurements,
+//                        modifier = Modifier
+//                            .weight(1f)
+//                            .height(tokens.buttonHeight),
+//                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+//                        border = BorderStroke(1.dp, sectionBorder),
+//                        colors = ButtonDefaults.outlinedButtonColors(
+//                            containerColor = whiteBg,
+//                            contentColor = TextPrimary
+//                        )
+//                    ) {
+//                        Text(
+//                            text = "Save Measurements",
+//                            fontSize = tokens.bodySmall,
+//                            fontWeight = FontWeight.Medium
+//                        )
+//                    }
+//                }
+//            }
 
             // Sales Order Filter & Summary Card
             item {
@@ -316,15 +340,15 @@ fun BatchMeasurementsScreen(
                             .padding(tokens.screenPadding),
                         verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
                     ) {
-                        // Search Sales Order
-                        Column {
-                            FormLabel(text = "Search Sales Order")
-                            FormTextField(
-                                value = searchOrderQuery,
-                                onValueChange = { searchOrderQuery = it },
-                                placeholder = "Search by SO number or institution"
-                            )
-                        }
+//                        // Search Sales Order
+//                        Column {
+//                            FormLabel(text = "Search Sales Order")
+//                            FormTextField(
+//                                value = searchOrderQuery,
+//                                onValueChange = { searchOrderQuery = it },
+//                                placeholder = "Search by SO number or institution"
+//                            )
+//                        }
 
                         // Select Confirmed Sales Order Dropdown
                         Column {
@@ -619,12 +643,12 @@ fun BatchMeasurementsScreen(
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        text = "Batch 01 - $batchDepartmentTitle",
+                                        text = "$batchNumberPrefix - $batchDepartmentTitle",
                                         fontSize = tokens.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = title_color,
                                         modifier = Modifier.weight(1f),
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Box(
@@ -751,9 +775,7 @@ private fun StudentRowCard(
 ) {
     val tokens = LocalAppTokens.current
     val totalGarments = student.assignedGarments.size
-    val completedGarments = student.assignedGarments.count {
-        it.status.equals("Completed", ignoreCase = true)
-    }
+    val completedGarments = student.assignedGarments.count { isGarmentMeasured(it) }
     val hasPartial = completedGarments > 0 && completedGarments < totalGarments
     val isUnavailable = student.assignedGarments.isNotEmpty() &&
             student.assignedGarments.all { it.status.equals("Unavailable", ignoreCase = true) }
@@ -766,11 +788,7 @@ private fun StudentRowCard(
         else -> Triple("Pending", light_grey, TextSecondary)
     }
 
-    val progressText = if (isMeasured && completedGarments == 0 && totalGarments > 0) {
-        "$totalGarments/$totalGarments"
-    } else {
-        "$completedGarments/$totalGarments"
-    }
+    val progressText = "$completedGarments/$totalGarments"
 
     Card(
         modifier = Modifier

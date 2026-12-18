@@ -11,6 +11,8 @@ import com.cuso.tailor.database.dao.SalesSummaryDao
 import com.cuso.tailor.database.dao.SelectedGarmentDao
 import com.cuso.tailor.database.dao.SettingsDao
 import com.cuso.tailor.database.dao.SubscriptionDao
+import com.cuso.tailor.database.dao.PackedBarcodeDao
+import com.cuso.tailor.database.dao.ScannedWorkerDao
 import com.cuso.tailor.database.dao.TokensDao
 import com.cuso.tailor.database.dao.UserDao
 import com.cuso.tailor.database.entities.*
@@ -32,9 +34,11 @@ import com.cuso.tailor.database.entities.*
         LeadEntity::class,
         SelectedGarment::class,
         UserPermissionEntity::class,
-        PlanModuleEntity::class
+        PlanModuleEntity::class,
+        ScannedWorkerEntity::class,
+        PackedBarcodeEntity::class
     ],
-    version = 19,
+    version = 21,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -49,6 +53,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun leadDao(): LeadDao
     abstract fun selectedGarmentDao(): SelectedGarmentDao
     abstract fun permissionDao(): PermissionDao
+    abstract fun scannedWorkerDao(): ScannedWorkerDao
+    abstract fun packedBarcodeDao(): PackedBarcodeDao
 
     // Removed the duplicate nested "AppDatabase" class. It was unused and confusing.
 }

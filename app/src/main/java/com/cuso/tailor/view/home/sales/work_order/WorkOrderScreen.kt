@@ -31,15 +31,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -104,7 +101,11 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import androidx.compose.material.icons.filled.ViewWeek
+import androidx.compose.runtime.rememberUpdatedState
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.sales.PieceLookupData
@@ -129,6 +130,7 @@ import com.cuso.tailor.ui.theme.whiteBg
 import com.cuso.tailor.ui.theme.yellowBg
 import com.cuso.tailor.ui.theme.yellowText
 import com.cuso.tailor.utils.DynamicIslandManager
+import com.cuso.tailor.view.composable.AppButton
 import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FabScaffold
 import com.cuso.tailor.view.composable.FormLabel
@@ -136,9 +138,17 @@ import com.cuso.tailor.view.composable.FormTextField
 import com.cuso.tailor.view.composable.StatusBadge
 import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.MeasurementsViewModel
+import com.cuso.tailor.viewmodel.PackBagScanUiState
 import com.cuso.tailor.viewmodel.PieceLookupUiState
 import com.cuso.tailor.viewmodel.SecureScanUiState
+import com.cuso.tailor.viewmodel.WorkerLookupData
+import com.cuso.tailor.viewmodel.WorkerLookupUiState
 
+// Supported scan types
+enum class ScanType {
+    QR_CODE,
+    BARCODE
+}
 // ---------------------------------------------------------------------------
 // UI State Models
 // ---------------------------------------------------------------------------
@@ -194,25 +204,76 @@ fun WorkOrderScanScreen(
     val tokens = LocalAppTokens.current
     val scrollState = rememberScrollState()
 
+    // Clear any stale ViewModel states before collecting so messages do not auto-trigger on redirect
+    remember(measurementsViewModel) {
+        measurementsViewModel.resetPieceLookupState()
+        measurementsViewModel.resetWorkerLookupState()
+        measurementsViewModel.resetSecureScanState()
+        measurementsViewModel.resetQcInspectionState()
+        measurementsViewModel.resetPackBagScanState()
+        true
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            measurementsViewModel.resetPieceLookupState()
+            measurementsViewModel.resetWorkerLookupState()
+            measurementsViewModel.resetSecureScanState()
+            measurementsViewModel.resetQcInspectionState()
+            measurementsViewModel.resetPackBagScanState()
+        }
+    }
+
     var showManualEntryDialog by remember { mutableStateOf(false) }
     var showQrScannerDialog by remember { mutableStateOf(false) }
+    var isBagPackingScanMode by remember { mutableStateOf(false) }
+    var selectedScanType by remember { mutableStateOf(ScanType.QR_CODE) }
 
     val lookupState by measurementsViewModel.pieceLookupState.collectAsState()
+    val workerLookupState by measurementsViewModel.workerLookupState.collectAsState()
+    val savedWorker by measurementsViewModel.savedWorker.collectAsState()
     val scanState by measurementsViewModel.secureScanState.collectAsState()
     val qcState by measurementsViewModel.qcInspectionState.collectAsState()
+    val packBagScanState by measurementsViewModel.packBagScanState.collectAsState()
+
+    // Use saved workerQrToken from Room DB if available; otherwise fall back to organization memberId
+    val effectiveWorkerBarcode = savedWorker?.workerQrToken?.takeIf { it.isNotBlank() } ?: workerBarcode
+    val displayEmployeeName = savedWorker?.fullName?.takeIf { it.isNotBlank() } ?: operatorName
+    val displayEmployeeId = savedWorker?.memberId?.takeIf { it.isNotBlank() } ?: workerBarcode
 
     var lookupDetail by remember { mutableStateOf<PieceLookupData?>(null) }
     var showVerifiedSheet by remember { mutableStateOf(false) }
 
-    // Step 1: Open bottom sheet only when piece lookup succeeds
+    var workerDetail by remember { mutableStateOf<WorkerLookupData?>(null) }
+    var showWorkerSheet by remember { mutableStateOf(false) }
+
+    // Step 1A: Open piece bottom sheet when QR piece lookup succeeds
     LaunchedEffect(lookupState) {
         when (val state = lookupState) {
             is PieceLookupUiState.Success -> {
                 lookupDetail = state.data
                 showVerifiedSheet = true
+                measurementsViewModel.resetPieceLookupState()
             }
             is PieceLookupUiState.Error -> {
                 DynamicIslandManager.showError(state.message)
+                measurementsViewModel.resetPieceLookupState()
+            }
+            else -> Unit
+        }
+    }
+
+    // Step 1B: Open worker bottom sheet when barcode worker lookup succeeds
+    LaunchedEffect(workerLookupState) {
+        when (val state = workerLookupState) {
+            is WorkerLookupUiState.Success -> {
+                workerDetail = state.data
+                showWorkerSheet = true
+                measurementsViewModel.resetWorkerLookupState()
+            }
+            is WorkerLookupUiState.Error -> {
+                DynamicIslandManager.showError(state.message)
+                measurementsViewModel.resetWorkerLookupState()
             }
             else -> Unit
         }
@@ -230,6 +291,7 @@ fun WorkOrderScanScreen(
             }
             is SecureScanUiState.Error -> {
                 DynamicIslandManager.showError(state.message)
+                measurementsViewModel.resetSecureScanState()
             }
             else -> Unit
         }
@@ -247,6 +309,26 @@ fun WorkOrderScanScreen(
             }
             is com.cuso.tailor.viewmodel.QcInspectionUiState.Error -> {
                 DynamicIslandManager.showError(state.message)
+                measurementsViewModel.resetQcInspectionState()
+            }
+            else -> Unit
+        }
+    }
+
+    // Step 2C: Handle Bag Packing Scan Success
+    LaunchedEffect(packBagScanState) {
+        when (val state = packBagScanState) {
+            is PackBagScanUiState.Success -> {
+                DynamicIslandManager.showSuccess(state.message)
+                showVerifiedSheet = false
+                lookupDetail = null
+                isBagPackingScanMode = false
+                measurementsViewModel.resetPieceLookupState()
+                measurementsViewModel.resetPackBagScanState()
+            }
+            is PackBagScanUiState.Error -> {
+                DynamicIslandManager.showError(state.message)
+                measurementsViewModel.resetPackBagScanState()
             }
             else -> Unit
         }
@@ -272,17 +354,28 @@ fun WorkOrderScanScreen(
                     .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
                 verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
             ) {
-                // Header with logged-in operator details
+                val headerActiveStage = if ((lookupDetail?.readyForPacking == true || lookupDetail?.isPackedInBag == true) &&
+                    !lookupDetail?.scanAction.isNullOrBlank()
+                ) {
+                    lookupDetail?.scanAction.orEmpty().trim()
+                } else {
+                    lookupDetail?.nextPendingStage?.stageName ?: "Ready"
+                }
+
+                // Header with active scanned worker or logged-in operator details
                 OperatorHeaderCard(
                     operator = OperatorProfileUi(
-                        name = operatorName,
-                        employeeId = workerBarcode,
-                        activeStage = lookupDetail?.nextPendingStage?.stageName ?: "Ready"
+                        name = displayEmployeeName,
+                        employeeId = displayEmployeeId,
+                        roleTitle = savedWorker?.role?.takeIf { it.isNotBlank() } ?: "",
+                        activeStage = headerActiveStage
                     )
                 )
 
                 // Scan trigger card
                 ScanWorkOrderCard(
+                    selectedScanType = selectedScanType,
+                    onScanTypeChange = { selectedScanType = it },
                     onScanQrClick = { showQrScannerDialog = true },
                     onManualEntryClick = { showManualEntryDialog = true }
                 )
@@ -309,19 +402,41 @@ fun WorkOrderScanScreen(
         }
     }
 
-    // QR Camera Scanner Dialog
+    // QR and Barcode Camera Scanner Dialog
     if (showQrScannerDialog) {
         CompositionLocalProvider(LocalAppTokens provides tokens) {
             QrScannerCameraDialog(
                 workOrderNumber = "",
-                onBack = { showQrScannerDialog = false },
-                onQrDetected = { pieceBarcode ->
+                initialScanType = if (isBagPackingScanMode) ScanType.BARCODE else selectedScanType,
+                titleOverride = if (isBagPackingScanMode) "Scan Packing Barcode" else null,
+                onBack = {
                     showQrScannerDialog = false
-                    // Step 1: Call piece-lookup first on scan
-                    measurementsViewModel.fetchPieceLookup(pieceBarcode = pieceBarcode)
+                    isBagPackingScanMode = false
+                },
+                onQrDetected = { scannedCode, detectedScanType ->
+                    showQrScannerDialog = false
+                    if (isBagPackingScanMode) {
+                        isBagPackingScanMode = false
+                        showVerifiedSheet = false
+                        lookupDetail = null
+                        // Save scanned packing barcode separately in Room DB (packed_barcode table)
+                        measurementsViewModel.savePackedBarcodeId(scannedCode)
+                        DynamicIslandManager.showSuccess("Packing barcode saved: $scannedCode")
+                        measurementsViewModel.resetPieceLookupState()
+                    } else {
+                        selectedScanType = detectedScanType
+                        if (detectedScanType == ScanType.BARCODE) {
+                            // Call worker lookup API with the scanned barcode ID
+                            measurementsViewModel.fetchWorkerLookup(barcode = scannedCode)
+                        } else {
+                            // Step 1: Call piece-lookup first on QR scan
+                            measurementsViewModel.fetchPieceLookup(pieceBarcode = scannedCode)
+                        }
+                    }
                 },
                 onDetectValidWorkOrder = {
                     showQrScannerDialog = false
+                    isBagPackingScanMode = false
                 }
             )
         }
@@ -330,27 +445,65 @@ fun WorkOrderScanScreen(
     // Manual Entry Dialog
     if (showManualEntryDialog) {
         ManualWorkOrderDialog(
+            scanType = selectedScanType,
             onDismiss = { showManualEntryDialog = false },
-            onSubmit = { pieceBarcode ->
+            onSubmit = { enteredCode ->
                 showManualEntryDialog = false
-                // Step 1: Call piece-lookup first on manual submit
-                measurementsViewModel.fetchPieceLookup(pieceBarcode = pieceBarcode)
+                if (selectedScanType == ScanType.BARCODE) {
+                    // Call worker lookup API with the manually entered barcode ID
+                    measurementsViewModel.fetchWorkerLookup(barcode = enteredCode)
+                } else {
+                    // Step 1: Call piece-lookup first on manual submit
+                    measurementsViewModel.fetchPieceLookup(pieceBarcode = enteredCode)
+                }
             }
         )
     }
 
-    // Dynamic Bottom Sheet displaying piece-lookup response with QC Routing
+    // Worker Lookup Bottom Sheet displaying worker API response data
+    if (showWorkerSheet && workerDetail != null) {
+        val workerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+        ModalBottomSheet(
+            onDismissRequest = {
+                showWorkerSheet = false
+                workerDetail = null
+                measurementsViewModel.resetWorkerLookupState()
+            },
+            sheetState = workerSheetState,
+            containerColor = whiteBg,
+            shape = RoundedCornerShape(
+                topStart = tokens.cardCornerRadius,
+                topEnd = tokens.cardCornerRadius
+            ),
+            dragHandle = null
+        ) {
+            WorkerVerifiedSheetContent(
+                workerData = workerDetail!!,
+                onDismiss = {
+                    showWorkerSheet = false
+                    workerDetail = null
+                    measurementsViewModel.resetWorkerLookupState()
+                }
+            )
+        }
+    }
+
+    // Dynamic Bottom Sheet displaying piece-lookup response with QC & Bag Packing Routing
     if (showVerifiedSheet && lookupDetail != null) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val isSubmitting = scanState is SecureScanUiState.Loading ||
-                qcState is com.cuso.tailor.viewmodel.QcInspectionUiState.Loading
+                qcState is com.cuso.tailor.viewmodel.QcInspectionUiState.Loading ||
+                packBagScanState is PackBagScanUiState.Loading
 
         ModalBottomSheet(
             onDismissRequest = {
                 showVerifiedSheet = false
+                isBagPackingScanMode = false
                 measurementsViewModel.resetPieceLookupState()
                 measurementsViewModel.resetSecureScanState()
                 measurementsViewModel.resetQcInspectionState()
+                measurementsViewModel.resetPackBagScanState()
             },
             sheetState = sheetState,
             containerColor = whiteBg,
@@ -362,30 +515,37 @@ fun WorkOrderScanScreen(
         ) {
             WorkOrderVerifiedSheetContent(
                 scanData = lookupDetail!!,
-                operatorName = operatorName,
-                workerBarcode = workerBarcode,
+                operatorName = displayEmployeeName,
+                workerBarcode = displayEmployeeId,
                 isSubmitting = isSubmitting,
                 onDismiss = {
                     showVerifiedSheet = false
+                    isBagPackingScanMode = false
                     measurementsViewModel.resetPieceLookupState()
                     measurementsViewModel.resetSecureScanState()
                     measurementsViewModel.resetQcInspectionState()
+                    measurementsViewModel.resetPackBagScanState()
                 },
                 onCompleteStandardTask = {
                     measurementsViewModel.performSecureScan(
                         pieceBarcode = lookupDetail!!.pieceBarcode,
-                        workerBarcode = workerBarcode,
+                        workerBarcode = effectiveWorkerBarcode,
                         targetStageId = lookupDetail!!.nextPendingStage?.stageId
                     )
                 },
+                //QC COMMENTED API
                 onCompleteQcTask = {
-                    // Directly hits qc-inspection-scan with pieceBarcode, workerBarcode, Passed, All checked OK
+                    // Directly hits qc-inspection-scan with pieceBarcode, effective workerBarcode, Passed, All checked OK
                     measurementsViewModel.submitQcInspectionScan(
                         pieceBarcode = lookupDetail!!.pieceBarcode,
-                        workerBarcode = workerBarcode,
+                        workerBarcode = effectiveWorkerBarcode,
                         qcStatus = "Passed",
                         qcNotes = "All checked OK"
                     )
+                },
+                onStartBagPackingScan = {
+                    isBagPackingScanMode = true
+                    showQrScannerDialog = true
                 }
             )
         }
@@ -460,8 +620,11 @@ private fun OperatorHeaderCard(operator: OperatorProfileUi) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                val employeeSubtitle = listOf(operator.employeeId, operator.roleTitle)
+                    .filter { it.isNotBlank() }
+                    .joinToString("  •  ")
                 Text(
-                    text = "${operator.employeeId}  •  ${operator.roleTitle}",
+                    text = employeeSubtitle,
                     fontSize = tokens.caption,
                     color = TextSecondary,
                     maxLines = 1,
@@ -484,12 +647,15 @@ private fun OperatorHeaderCard(operator: OperatorProfileUi) {
 
 @Composable
 private fun ScanWorkOrderCard(
+    selectedScanType: ScanType = ScanType.QR_CODE,
+    onScanTypeChange: (ScanType) -> Unit = {},
     onScanQrClick: () -> Unit,
     onManualEntryClick: () -> Unit
 ) {
     val tokens = LocalAppTokens.current
     val cardShape = RoundedCornerShape(tokens.cardCornerRadius)
     val innerShape = RoundedCornerShape(tokens.cardCornerRadius * 0.75f)
+    val isBarcodeMode = selectedScanType == ScanType.BARCODE
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -520,12 +686,88 @@ private fun ScanWorkOrderCard(
             }
 
             Text(
-                text = "Scan the QR code attached to your Work Order to view your assigned production task.",
+                text = if (isBarcodeMode) {
+                    "Scan the barcode attached to your Work Order to view your assigned production task."
+                } else {
+                    "Scan the QR code attached to your Work Order to view your assigned production task."
+                },
                 fontSize = tokens.bodySmall,
                 color = TextSecondary
             )
 
-            // QR viewfinder frame container
+            // Scan type selector (QR Code or Barcode)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+            ) {
+                val qrSelected = selectedScanType == ScanType.QR_CODE
+                val barcodeSelected = selectedScanType == ScanType.BARCODE
+                val modeShape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f)
+
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(tokens.buttonHeight)
+                        .clip(modeShape)
+                        .clickable { onScanTypeChange(ScanType.QR_CODE) },
+                    shape = modeShape,
+                    color = if (qrSelected) Primary.copy(alpha = 0.1f) else badgeGrey,
+                    border = BorderStroke(1.dp, if (qrSelected) Primary else sectionBorder)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.QrCode2,
+                            contentDescription = "QR Code",
+                            tint = if (qrSelected) Primary else TextSecondary,
+                            modifier = Modifier.size(tokens.iconSize)
+                        )
+                        Spacer(modifier = Modifier.width(tokens.extraPadding * 0.5f))
+                        Text(
+                            text = "QR Code",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = if (qrSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (qrSelected) Primary else TextSecondary
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(tokens.buttonHeight)
+                        .clip(modeShape)
+                        .clickable { onScanTypeChange(ScanType.BARCODE) },
+                    shape = modeShape,
+                    color = if (barcodeSelected) Primary.copy(alpha = 0.1f) else badgeGrey,
+                    border = BorderStroke(1.dp, if (barcodeSelected) Primary else sectionBorder)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ViewWeek,
+                            contentDescription = "Barcode",
+                            tint = if (barcodeSelected) Primary else TextSecondary,
+                            modifier = Modifier.size(tokens.iconSize)
+                        )
+                        Spacer(modifier = Modifier.width(tokens.extraPadding * 0.5f))
+                        Text(
+                            text = "Barcode",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = if (barcodeSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (barcodeSelected) Primary else TextSecondary
+                        )
+                    }
+                }
+            }
+
+            // Viewfinder frame container
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -537,10 +779,16 @@ private fun ScanWorkOrderCard(
                 verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
             ) {
                 val frameSize = tokens.cardHeight * 1.45f
+                val previewModifier = if (isBarcodeMode) {
+                    Modifier
+                        .fillMaxWidth()
+                        .height(frameSize * 0.68f)
+                } else {
+                    Modifier.size(frameSize)
+                }
 
                 Box(
-                    modifier = Modifier
-                        .size(frameSize)
+                    modifier = previewModifier
                         .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.65f))
                         .background(whiteBg),
                     contentAlignment = Alignment.Center
@@ -556,13 +804,13 @@ private fun ScanWorkOrderCard(
                         verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.QrCode2,
-                            contentDescription = "Work Order QR",
+                            imageVector = if (isBarcodeMode) Icons.Default.ViewWeek else Icons.Default.QrCode2,
+                            contentDescription = if (isBarcodeMode) "Work Order Barcode" else "Work Order QR",
                             tint = title_color,
                             modifier = Modifier.size(tokens.imageDp * 0.9f)
                         )
                         Text(
-                            text = "Work Order QR",
+                            text = if (isBarcodeMode) "Work Order Barcode" else "Work Order QR",
                             fontSize = tokens.caption,
                             color = TextSecondary,
                             fontWeight = FontWeight.Medium
@@ -571,7 +819,11 @@ private fun ScanWorkOrderCard(
                 }
 
                 Text(
-                    text = "Position the Work Order QR inside the frame.",
+                    text = if (isBarcodeMode) {
+                        "Position the Work Order barcode inside the frame."
+                    } else {
+                        "Position the Work Order QR inside the frame."
+                    },
                     fontSize = tokens.caption,
                     color = TextSecondary
                 )
@@ -588,14 +840,14 @@ private fun ScanWorkOrderCard(
                     .height(tokens.buttonHeight * 1.15f)
             ) {
                 Icon(
-                    imageVector = Icons.Default.QrCodeScanner,
+                    imageVector = if (isBarcodeMode) Icons.Default.ViewWeek else Icons.Default.QrCodeScanner,
                     contentDescription = null,
                     tint = whiteBg,
                     modifier = Modifier.size(tokens.iconSize)
                 )
                 Spacer(modifier = Modifier.width(tokens.extraPadding * 0.8f))
                 Text(
-                    text = "Scan Work Order QR",
+                    text = if (isBarcodeMode) "Scan Work Order Barcode" else "Scan Work Order QR",
                     fontSize = tokens.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = whiteBg
@@ -621,7 +873,11 @@ private fun ScanWorkOrderCard(
                 )
                 Spacer(modifier = Modifier.width(tokens.extraPadding * 0.6f))
                 Text(
-                    text = "Can't scan? Enter Work Order # manually",
+                    text = if (isBarcodeMode) {
+                        "Can't scan? Enter Worker Barcode manually"
+                    } else {
+                        "Can't scan? Enter Work Order # manually"
+                    },
                     fontSize = tokens.bodySmall,
                     fontWeight = FontWeight.Medium,
                     color = TextSecondary
@@ -820,10 +1076,12 @@ private fun SecondaryActionTile(
 
 @Composable
 private fun ManualWorkOrderDialog(
+    scanType: ScanType = ScanType.QR_CODE,
     onDismiss: () -> Unit,
     onSubmit: (String) -> Unit
 ) {
     val tokens = LocalAppTokens.current
+    val isBarcodeMode = scanType == ScanType.BARCODE
     var workOrderInput by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
 
@@ -840,29 +1098,40 @@ private fun ManualWorkOrderDialog(
                     .padding(tokens.cardPadding)
             ) {
                 Text(
-                    text = "Enter Work Order #",
+                    text = if (isBarcodeMode) "Enter Worker Barcode" else "Enter Work Order #",
                     fontSize = tokens.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = title_color
                 )
                 Spacer(modifier = Modifier.height(tokens.extraPadding * 0.5f))
                 Text(
-                    text = "Type the Work Order number printed on the job card.",
+                    text = if (isBarcodeMode) {
+                        "Type the worker barcode printed on the ID card."
+                    } else {
+                        "Type the Work Order number printed on the job card."
+                    },
                     fontSize = tokens.caption,
                     color = TextSecondary
                 )
                 Spacer(modifier = Modifier.height(tokens.screenPadding))
 
-                FormLabel(text = "Work Order Number", isRequired = true)
+                FormLabel(
+                    text = if (isBarcodeMode) "Worker Barcode" else "Work Order Number",
+                    isRequired = true
+                )
                 FormTextField(
                     value = workOrderInput,
                     onValueChange = {
                         workOrderInput = it
                         if (isError && it.isNotBlank()) isError = false
                     },
-                    placeholder = "e.g. WO-2026-0045",
+                    placeholder = if (isBarcodeMode) "e.g. VEL-003" else "e.g. WO-2026-0045",
                     isError = isError,
-                    errorMessage = "Work Order number is required"
+                    errorMessage = if (isBarcodeMode) {
+                        "Worker barcode is required"
+                    } else {
+                        "Work Order number is required"
+                    }
                 )
 
                 Spacer(modifier = Modifier.height(tokens.screenPadding))
@@ -890,7 +1159,13 @@ private fun ManualWorkOrderDialog(
                         onClick = {
                             if (workOrderInput.isBlank()) {
                                 isError = true
-                                DynamicIslandManager.showError("Please enter a valid Work Order number")
+                                DynamicIslandManager.showError(
+                                    if (isBarcodeMode) {
+                                        "Please enter a valid worker barcode"
+                                    } else {
+                                        "Please enter a valid Work Order number"
+                                    }
+                                )
                             } else {
                                 onSubmit(workOrderInput.trim())
                             }
@@ -1387,17 +1662,17 @@ private fun IconPillBadge(
 // Full-Screen Camera QR Scanner Dialog
 // ---------------------------------------------------------------------------
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QrScannerCameraDialog(
     workOrderNumber: String,
+    initialScanType: ScanType = ScanType.QR_CODE,
+    titleOverride: String? = null,
     onBack: () -> Unit,
-    onQrDetected: (String) -> Unit,
+    onQrDetected: (String, ScanType) -> Unit,
     onDetectValidWorkOrder: () -> Unit
 ) {
     val tokens = LocalAppTokens.current
     val context = LocalContext.current
-
     var hasCameraPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -1461,15 +1736,17 @@ private fun QrScannerCameraDialog(
                 .fillMaxSize()
                 .background(blackTitle)
         ) {
-            // Live Camera2 preview with ML Kit QR detection
+            // Live Camera2 preview with ML Kit QR and barcode detection
             if (hasCameraPermission && !isNoCameraSimulated) {
                 CameraPreviewSurface(
+                    modifier = Modifier.fillMaxSize(),
+                    scanType = initialScanType,
                     isFlashOn = isFlashOn,
-                    onQrScanned = onQrDetected,
-                    modifier = Modifier.fillMaxSize()
+                    onQrScanned = { scannedValue ->
+                        onQrDetected(scannedValue, initialScanType)
+                    }
                 )
             }
-
             // Dark translucent overlay matching scanner design
             Box(
                 modifier = Modifier
@@ -1522,12 +1799,15 @@ private fun QrScannerCameraDialog(
                     }
 
                     Text(
-                        text = "Scan Work Order QR",
+                        text = titleOverride ?: if (initialScanType == ScanType.BARCODE) {
+                            "Scan Work Order Barcode"
+                        } else {
+                            "Scan Work Order QR"
+                        },
                         fontSize = tokens.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = whiteBg
                     )
-
                     Surface(
                         modifier = Modifier
                             .size(tokens.fieldHeight)
@@ -1561,11 +1841,18 @@ private fun QrScannerCameraDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
+                    val isBarcodeMode = initialScanType == ScanType.BARCODE
                     val frameSize = tokens.cardHeight * 2.1f
+                    val frameModifier = if (isBarcodeMode) {
+                        Modifier
+                            .fillMaxWidth()
+                            .height(frameSize * 0.65f)
+                    } else {
+                        Modifier.size(frameSize)
+                    }
 
                     Box(
-                        modifier = Modifier
-                            .size(frameSize)
+                        modifier = frameModifier
                             .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.75f))
                             .background(
                                 if (hasCameraPermission && !isNoCameraSimulated) {
@@ -1587,11 +1874,11 @@ private fun QrScannerCameraDialog(
                             strokeWidth = 3.dp
                         )
 
-                        // Centered QR icon shown when camera is unavailable or initializing
+                        // Centered icon shown when camera is unavailable or initializing
                         if (!hasCameraPermission || isNoCameraSimulated) {
                             Icon(
-                                imageVector = Icons.Default.QrCode2,
-                                contentDescription = "QR Frame",
+                                imageVector = if (isBarcodeMode) Icons.Default.ViewWeek else Icons.Default.QrCode2,
+                                contentDescription = if (isBarcodeMode) "Barcode Frame" else "QR Frame",
                                 tint = mutedText.copy(alpha = 0.7f),
                                 modifier = Modifier.size(tokens.imageDp * 0.9f)
                             )
@@ -1620,10 +1907,10 @@ private fun QrScannerCameraDialog(
                     Spacer(modifier = Modifier.height(tokens.screenPadding))
 
                     Text(
-                        text = if (isNoCameraSimulated) {
-                            "Camera unavailable. Use manual Work Order entry or simulate outcome below."
-                        } else {
-                            "Align the Work Order QR code inside the frame. Detection is automatic."
+                        text = when {
+                            isNoCameraSimulated -> "Camera unavailable. Use manual Work Order entry or simulate outcome below."
+                            isBarcodeMode -> "Align the Work Order barcode inside the frame. Detection is automatic."
+                            else -> "Align the Work Order QR code inside the frame. Detection is automatic."
                         },
                         fontSize = tokens.bodySmall,
                         color = whiteBg.copy(alpha = 0.9f),
@@ -1652,107 +1939,111 @@ private fun QrScannerCameraDialog(
                     }
                 }
 
-                // Bottom outcome simulation panel
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = title_color.copy(alpha = 0.92f),
-                    border = BorderStroke(1.dp, statLogoBg.copy(alpha = 0.6f))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-                    ) {
-                        Text(
-                            text = "SIMULATE QR SCAN OUTCOME",
-                            fontSize = tokens.label,
-                            fontWeight = FontWeight.Medium,
-                            color = mutedText
-                        )
-
-                        Button(
-                            onClick = {
-                                activeErrorMessage = null
-                                onDetectValidWorkOrder()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = chartAmber),
-                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.7f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(tokens.buttonHeight * 1.15f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
-                                contentDescription = null,
-                                tint = blackTitle,
-                                modifier = Modifier.size(tokens.iconSize)
-                            )
-                            Spacer(modifier = Modifier.width(tokens.extraPadding * 0.65f))
-                            Text(
-                                text = "Detect Valid Work Order ($workOrderNumber)",
-                                fontSize = tokens.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = blackTitle,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(
-                                tokens.extraPadding * 0.75f,
-                                Alignment.CenterHorizontally
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.75f)
-                        ) {
-                            outcomeOptions.forEach { (label, errorMessage) ->
-                                val isNoCameraChip = label == "No Camera"
-                                val isSelected = isNoCameraChip && isNoCameraSimulated
-
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
-                                        .clickable {
-                                            if (isNoCameraChip) {
-                                                isNoCameraSimulated = !isNoCameraSimulated
-                                                if (isNoCameraSimulated) {
-                                                    isFlashOn = false
-                                                    activeErrorMessage = errorMessage
-                                                    DynamicIslandManager.showError(errorMessage)
-                                                } else {
-                                                    activeErrorMessage = null
-                                                }
-                                            } else {
-                                                activeErrorMessage = errorMessage
-                                                DynamicIslandManager.showError(errorMessage)
-                                            }
-                                        },
-                                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                                    color = if (isSelected) redText.copy(alpha = 0.25f) else statLogoBg.copy(alpha = 0.45f),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isSelected) redText else statLogoBg
-                                    )
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontSize = tokens.caption,
-                                        fontWeight = FontWeight.Medium,
-                                        color = whiteBg.copy(alpha = 0.9f),
-                                        modifier = Modifier.padding(
-                                            horizontal = tokens.extraPadding,
-                                            vertical = tokens.extraPadding * 0.55f
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+//                // Bottom outcome simulation panel
+//                Surface(
+//                    modifier = Modifier.fillMaxWidth(),
+//                    color = title_color.copy(alpha = 0.92f),
+//                    border = BorderStroke(1.dp, statLogoBg.copy(alpha = 0.6f))
+//                ) {
+//                    Column(
+//                        modifier = Modifier
+//                            .fillMaxWidth()
+//                            .navigationBarsPadding()
+//                            .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
+//                        horizontalAlignment = Alignment.CenterHorizontally,
+//                        verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+//                    ) {
+//                        Text(
+//                            text = if (activeScanType == ScanType.BARCODE) {
+//                                "SIMULATE BARCODE SCAN OUTCOME"
+//                            } else {
+//                                "SIMULATE QR SCAN OUTCOME"
+//                            },
+//                            fontSize = tokens.label,
+//                            fontWeight = FontWeight.Medium,
+//                            color = mutedText
+//                        )
+//
+//                        Button(
+//                            onClick = {
+//                                activeErrorMessage = null
+//                                onDetectValidWorkOrder()
+//                            },
+//                            colors = ButtonDefaults.buttonColors(containerColor = chartAmber),
+//                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.7f),
+//                            modifier = Modifier
+//                                .fillMaxWidth()
+//                                .height(tokens.buttonHeight * 1.15f)
+//                        ) {
+//                            Icon(
+//                                imageVector = Icons.Outlined.CheckCircle,
+//                                contentDescription = null,
+//                                tint = blackTitle,
+//                                modifier = Modifier.size(tokens.iconSize)
+//                            )
+//                            Spacer(modifier = Modifier.width(tokens.extraPadding * 0.65f))
+//                            Text(
+//                                text = "Detect Valid Work Order ($workOrderNumber)",
+//                                fontSize = tokens.bodySmall,
+//                                fontWeight = FontWeight.SemiBold,
+//                                color = blackTitle,
+//                                maxLines = 1,
+//                                overflow = TextOverflow.Ellipsis
+//                            )
+//                        }
+//
+//                        FlowRow(
+//                            modifier = Modifier.fillMaxWidth(),
+//                            horizontalArrangement = Arrangement.spacedBy(
+//                                tokens.extraPadding * 0.75f,
+//                                Alignment.CenterHorizontally
+//                            ),
+//                            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.75f)
+//                        ) {
+//                            outcomeOptions.forEach { (label, errorMessage) ->
+//                                val isNoCameraChip = label == "No Camera"
+//                                val isSelected = isNoCameraChip && isNoCameraSimulated
+//
+//                                Surface(
+//                                    modifier = Modifier
+//                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+//                                        .clickable {
+//                                            if (isNoCameraChip) {
+//                                                isNoCameraSimulated = !isNoCameraSimulated
+//                                                if (isNoCameraSimulated) {
+//                                                    isFlashOn = false
+//                                                    activeErrorMessage = errorMessage
+//                                                    DynamicIslandManager.showError(errorMessage)
+//                                                } else {
+//                                                    activeErrorMessage = null
+//                                                }
+//                                            } else {
+//                                                activeErrorMessage = errorMessage
+//                                                DynamicIslandManager.showError(errorMessage)
+//                                            }
+//                                        },
+//                                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+//                                    color = if (isSelected) redText.copy(alpha = 0.25f) else statLogoBg.copy(alpha = 0.45f),
+//                                    border = BorderStroke(
+//                                        1.dp,
+//                                        if (isSelected) redText else statLogoBg
+//                                    )
+//                                ) {
+//                                    Text(
+//                                        text = label,
+//                                        fontSize = tokens.caption,
+//                                        fontWeight = FontWeight.Medium,
+//                                        color = whiteBg.copy(alpha = 0.9f),
+//                                        modifier = Modifier.padding(
+//                                            horizontal = tokens.extraPadding,
+//                                            vertical = tokens.extraPadding * 0.55f
+//                                        )
+//                                    )
+//                                }
+//                            }
+//                        }
+//                    }
+//                }
             }
         }
     }
@@ -1761,11 +2052,14 @@ private fun QrScannerCameraDialog(
 @SuppressLint("MissingPermission")
 @Composable
 private fun CameraPreviewSurface(
+    modifier: Modifier = Modifier,
+    scanType: ScanType = ScanType.QR_CODE,
     isFlashOn: Boolean,
-    onQrScanned: (String) -> Unit,
-    modifier: Modifier = Modifier
+    onQrScanned: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val currentScanType by rememberUpdatedState(scanType)
+    val currentOnQrScanned by rememberUpdatedState(onQrScanned)
     val cameraManager = remember(context) {
         context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     }
@@ -1823,8 +2117,37 @@ private fun CameraPreviewSurface(
         factory = { ctx ->
             TextureView(ctx).apply {
                 var isProcessing = false
+                var hasDetected = false
                 var lastAnalyzedTimestamp = 0L
-                val barcodeScanner = BarcodeScanning.getClient()
+
+                // Dedicated ML Kit scanner configured for QR and 2D matrix codes
+                val qrScanner = BarcodeScanning.getClient(
+                    BarcodeScannerOptions.Builder()
+                        .setBarcodeFormats(
+                            Barcode.FORMAT_QR_CODE,
+                            Barcode.FORMAT_AZTEC,
+                            Barcode.FORMAT_DATA_MATRIX
+                        )
+                        .build()
+                )
+
+                // Dedicated ML Kit scanner configured for 1D linear barcodes
+                val linearBarcodeScanner = BarcodeScanning.getClient(
+                    BarcodeScannerOptions.Builder()
+                        .setBarcodeFormats(
+                            Barcode.FORMAT_CODE_128,
+                            Barcode.FORMAT_CODE_39,
+                            Barcode.FORMAT_CODE_93,
+                            Barcode.FORMAT_CODABAR,
+                            Barcode.FORMAT_EAN_13,
+                            Barcode.FORMAT_EAN_8,
+                            Barcode.FORMAT_ITF,
+                            Barcode.FORMAT_UPC_A,
+                            Barcode.FORMAT_UPC_E,
+                            Barcode.FORMAT_PDF417
+                        )
+                        .build()
+                )
 
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(
@@ -1902,6 +2225,8 @@ private fun CameraPreviewSurface(
 
                     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
                         try {
+                            qrScanner.close()
+                            linearBarcodeScanner.close()
                             captureSessionRef?.close()
                             cameraDeviceRef?.close()
                         } catch (_: Exception) {
@@ -1912,19 +2237,26 @@ private fun CameraPreviewSurface(
                     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
                         val currentTime = System.currentTimeMillis()
                         // Throttle frame processing to every 250 milliseconds
-                        if (!isProcessing && currentTime - lastAnalyzedTimestamp > 250L) {
+                        if (!hasDetected && !isProcessing && currentTime - lastAnalyzedTimestamp > 250L) {
                             val frameBitmap = bitmap ?: return
                             isProcessing = true
                             lastAnalyzedTimestamp = currentTime
 
                             val inputImage = InputImage.fromBitmap(frameBitmap, 0)
-                            barcodeScanner.process(inputImage)
+                            val activeScanner = if (currentScanType == ScanType.BARCODE) {
+                                linearBarcodeScanner
+                            } else {
+                                qrScanner
+                            }
+
+                            activeScanner.process(inputImage)
                                 .addOnSuccessListener { barcodes ->
                                     for (barcode in barcodes) {
                                         val scannedValue = barcode.rawValue
                                         if (!scannedValue.isNullOrBlank()) {
-                                            // Real QR code ID detected
-                                            onQrScanned(scannedValue)
+                                            // Valid QR code or barcode detected
+                                            hasDetected = true
+                                            currentOnQrScanned(scannedValue)
                                             break
                                         }
                                     }
@@ -1969,20 +2301,40 @@ fun WorkOrderVerifiedSheetContent(
     isSubmitting: Boolean = false,
     onDismiss: () -> Unit,
     onCompleteStandardTask: () -> Unit,
-    onCompleteQcTask: () -> Unit
+    //QC COMMENTED API
+    onCompleteQcTask: () -> Unit,
+    onStartBagPackingScan: () -> Unit = {}
 ) {
     val tokens = LocalAppTokens.current
     val scrollState = rememberScrollState()
 
+    val scanActionText = scanData.scanAction.orEmpty().trim()
+    val useScanActionText = (scanData.readyForPacking || scanData.isPackedInBag) && scanActionText.isNotBlank()
+    val isReadyForPacking = scanData.readyForPacking && !scanData.isPackedInBag
+    val pendingStageName = scanData.nextPendingStage?.stageName?.takeIf { it.isNotBlank() }
+
     // Automatic check: If workType == "QC" or requiresQcScreen == true
-    val isQcStage = scanData.nextPendingStage?.workType.equals("QC", ignoreCase = true) ||
-            scanData.nextPendingStage?.requiresQcScreen == true
+    val isQcStage = !useScanActionText && (
+            scanData.nextPendingStage?.workType.equals("QC", ignoreCase = true) ||
+                    scanData.nextPendingStage?.requiresQcScreen == true
+            )
+
+    val hasActionableStage = isReadyForPacking || isQcStage || pendingStageName != null
 
     val completedStages = scanData.stages.count { it.isCompletedForPiece }
     val totalStages = scanData.stages.size
     val stageProgressText = if (totalStages > 0) "$completedStages/$totalStages" else "-"
 
-    val currentPendingStageName = scanData.nextPendingStage?.stageName?.ifBlank { "Ready" } ?: "Ready"
+    val currentPendingStageName = when {
+        useScanActionText -> scanActionText
+        pendingStageName != null -> pendingStageName
+        else -> "-"
+    }
+    val currentWorkType = when {
+        useScanActionText -> scanActionText
+        !scanData.nextPendingStage?.workType.isNullOrBlank() -> scanData.nextPendingStage.workType
+        else -> "-"
+    }
     val studentInfo = listOfNotNull(scanData.student?.name, scanData.student?.department)
         .filter { it.isNotBlank() }
         .joinToString(" • ")
@@ -2022,7 +2374,11 @@ fun WorkOrderVerifiedSheetContent(
                 verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.45f)
             ) {
                 IconPillBadge(
-                    text = if (isQcStage) "QC Stage Ready" else "Piece Verified",
+                    text = when {
+                        useScanActionText -> scanActionText
+                        isQcStage -> "QC Stage Ready"
+                        else -> "Piece Verified"
+                    },
                     icon = Icons.Outlined.Verified,
                     bgColor = if (isQcStage) yellowBg else greenBg,
                     textColor = if (isQcStage) yellowText else greentext,
@@ -2174,7 +2530,138 @@ fun WorkOrderVerifiedSheetContent(
                         leftLabel = "Assigned Stage",
                         leftValue = currentPendingStageName,
                         rightLabel = "Work Type",
-                        rightValue = scanData.nextPendingStage?.workType ?: "-"
+                        rightValue = currentWorkType
+                    )
+                }
+            }
+        }
+// Hide all action buttons once the piece is already packed in a delivery bag
+        if (!scanData.isPackedInBag) {
+            HorizontalDivider(thickness = 1.dp, color = grey_border)
+
+            // Action CTA
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(whiteBg)
+                    .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding)
+            ) {
+                AppButton(
+                    text = when {
+                        isSubmitting -> "Processing..."
+                        isReadyForPacking -> scanActionText.ifBlank { "READY_FOR_BAG_PACKING" }
+                        isQcStage -> "QC Completed"
+                        hasActionableStage -> "Complete $currentPendingStageName"
+                        else -> "Done"
+                    },
+                    onClick = {
+                        //QC COMMENTED API
+                        when {
+                            isReadyForPacking -> onStartBagPackingScan()
+                            isQcStage -> {
+                                // Automatically submits: pieceBarcode, qcStatus = "Passed", qcNotes = "All checked OK", workerBarcode
+                                onCompleteQcTask()
+                            }
+                            hasActionableStage -> onCompleteStandardTask()
+                            else -> onDismiss()
+                        }
+                    },
+                    isLoading = isSubmitting,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Bottom Sheet displaying dynamic worker details from workers/lookup/{barcode} API.
+ */
+@Composable
+fun WorkerVerifiedSheetContent(
+    workerData: WorkerLookupData,
+    onDismiss: () -> Unit
+) {
+    val tokens = LocalAppTokens.current
+    val scrollState = rememberScrollState()
+
+    val roleDepartmentSubtitle = listOf(workerData.role, workerData.department)
+        .filter { it.isNotBlank() }
+        .joinToString(" • ")
+        .ifBlank { "-" }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(whiteBg)
+    ) {
+        // Drag handle bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = tokens.extraPadding * 0.8f),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(tokens.screenPadding * 2.5f)
+                    .height(tokens.extraPadding * 0.35f)
+                    .clip(CircleShape)
+                    .background(sectionBorder)
+            )
+        }
+
+        // Header section
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.45f)
+            ) {
+                IconPillBadge(
+                    text = "Worker Verified",
+                    icon = Icons.Outlined.Verified,
+                    bgColor = greenBg,
+                    textColor = greentext,
+                    borderColor = greentext.copy(alpha = 0.25f)
+                )
+                Text(
+                    text = workerData.fullName.ifBlank { "-" },
+                    fontSize = tokens.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = roleDepartmentSubtitle,
+                    fontSize = tokens.bodySmall,
+                    color = TextSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Surface(
+                modifier = Modifier
+                    .size(tokens.fieldHeight * 0.9f)
+                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.65f))
+                    .clickable { onDismiss() },
+                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f),
+                color = badgeGrey,
+                border = BorderStroke(1.dp, sectionBorder)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = title_color,
+                        modifier = Modifier.size(tokens.iconSize)
                     )
                 }
             }
@@ -2182,58 +2669,72 @@ fun WorkOrderVerifiedSheetContent(
 
         HorizontalDivider(thickness = 1.dp, color = grey_border)
 
-        // Action CTA
+        // Worker details card
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(scrollState)
+                .padding(tokens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(tokens.cardCornerRadius),
+                color = whiteBg,
+                border = BorderStroke(1.dp, sectionBorder)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(tokens.screenPadding),
+                    verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                ) {
+                    Text(
+                        text = "WORKER INFORMATION",
+                        fontSize = tokens.caption,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextSecondary
+                    )
+
+                    InfoTwoColumnRow(
+                        leftLabel = "Member ID",
+                        leftValue = workerData.memberId.ifBlank { "-" },
+                        rightLabel = "Employee Code",
+                        rightValue = workerData.employeeCode.ifBlank { "-" }
+                    )
+
+                    InfoTwoColumnRow(
+                        leftLabel = "Role",
+                        leftValue = workerData.role.ifBlank { "-" },
+                        rightLabel = "Department",
+                        rightValue = workerData.department.ifBlank { "-" }
+                    )
+
+                    InfoTwoColumnRow(
+                        leftLabel = "Mobile Number",
+                        leftValue = workerData.mobileNumber.ifBlank { "-" },
+                        rightLabel = "Sync Status",
+                        rightValue = if (workerData.workerQrToken.isNotBlank()) "Saved for Scanning" else "Not Available"
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(thickness = 1.dp, color = grey_border)
+
+        // Bottom dismiss CTA
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(whiteBg)
                 .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding)
         ) {
-            Button(
-                onClick = {
-                    if (isQcStage) {
-                        // Automatically submits: pieceBarcode, qcStatus = "Passed", qcNotes = "All checked OK", workerBarcode
-                        onCompleteQcTask()
-                    } else {
-                        onCompleteStandardTask()
-                    }
-                },
-                enabled = !isSubmitting,
-                colors = ButtonDefaults.buttonColors(containerColor = Primary),
-                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.7f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(tokens.buttonHeight * 1.15f)
-            ) {
-                if (isSubmitting) {
-                    androidx.compose.material3.CircularProgressIndicator(
-                        color = whiteBg,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(tokens.iconSize)
-                    )
-                    Spacer(modifier = Modifier.width(tokens.extraPadding * 0.5f))
-                    Text(
-                        text = "Processing...",
-                        fontSize = tokens.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = whiteBg
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.CheckCircle,
-                        contentDescription = null,
-                        tint = whiteBg,
-                        modifier = Modifier.size(tokens.iconSize)
-                    )
-                    Spacer(modifier = Modifier.width(tokens.extraPadding * 0.75f))
-                    Text(
-                        text = if (isQcStage) "QC Completed" else "Complete $currentPendingStageName",
-                        fontSize = tokens.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = whiteBg
-                    )
-                }
-            }
+            AppButton(
+                text = "Done",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

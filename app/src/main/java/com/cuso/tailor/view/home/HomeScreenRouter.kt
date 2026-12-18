@@ -2267,16 +2267,18 @@ private fun SalesRouter(
                         onNavigate("sales_batch_measurement_overview")
                     },
                     onRemeasureStudentClick = { student ->
+                        // Select the clicked student so their specific batch fields load
+                        onRosterStudentSelected(student)
                         onBatchSectionSelected(student.designationOrSection)
-                        onNavigate("sales_batch_measurement_overview")
+                        onNavigate("sales_batch_measurement_detail")
                     },
                     onContinueMeasurementClick = { _, section ->
                         onBatchSectionSelected(section)
                         onNavigate("sales_batch_measurement_overview")
                     },
                     onViewStudentMeasurements = { student ->
+                        // Update selected student without navigating away from the details screen
                         onRosterStudentSelected(student)
-                        onNavigate("sales_batch_measurement_detail")
                     }
                 )
             } else {

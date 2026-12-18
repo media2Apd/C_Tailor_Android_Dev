@@ -1,3 +1,4 @@
+@file:Suppress("unused")
 package com.cuso.tailor.view.home.sales.batch_measurement
 
 import androidx.compose.animation.AnimatedVisibility
@@ -6,12 +7,16 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PlayArrow
@@ -28,13 +33,16 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.model.sales.BatchMeasurementTrackingDto
+import com.cuso.tailor.model.sales.RosterAssignedGarmentDto
 import com.cuso.tailor.model.sales.RosterBeneficiaryDto
 import com.cuso.tailor.ui.theme.*
 import com.cuso.tailor.view.composable.*
+import com.cuso.tailor.view.composable.SheetValue
 import com.cuso.tailor.viewmodel.MeasurementsViewModel
 
 @Composable
@@ -58,6 +66,10 @@ fun BatchMeasurementDetailsScreen(
 
     // Track expanded/collapsed state per batch group key
     val expandedBatches = remember { mutableStateMapOf<String, Boolean>() }
+
+    // Selected student for viewing measurements in bottom sheet
+    var selectedStudentForDetails by remember { mutableStateOf<RosterBeneficiaryDto?>(null) }
+    var sheetState by remember { mutableStateOf(SheetValue.Hidden) }
 
     // Load roster beneficiaries for the selected sales order
     LaunchedEffect(batchSummary.salesOrderId) {
@@ -91,19 +103,19 @@ fun BatchMeasurementDetailsScreen(
 
     // Build dynamic filter options from loaded beneficiaries
     val dynamicFilterSections = remember(rosterState.beneficiaries, filterSections) {
-        val departments = rosterState.beneficiaries
+        val departments: List<String> = rosterState.beneficiaries
             .mapNotNull { it.department.takeIf { d -> d.isNotBlank() } }
             .distinct()
-        val genders = rosterState.beneficiaries
+        val genders: List<String> = rosterState.beneficiaries
             .mapNotNull { it.gender.takeIf { g -> g.isNotBlank() } }
             .distinct()
 
-        val selectedDepts = filterSections.find { it.title == "Department" }
-            ?.options?.filter { it.isSelected }?.map { it.id }?.toSet().orEmpty()
-        val selectedStatuses = filterSections.find { it.title == "Status" }
-            ?.options?.filter { it.isSelected }?.map { it.id }?.toSet().orEmpty()
-        val selectedGenders = filterSections.find { it.title == "Gender" }
-            ?.options?.filter { it.isSelected }?.map { it.id }?.toSet().orEmpty()
+        val selectedDepartments: Set<String> = filterSections.find { it.title == "Department" }
+            ?.options?.filter { it.isSelected }?.map { it.id }?.toSet() ?: emptySet()
+        val selectedStatuses: Set<String> = filterSections.find { it.title == "Status" }
+            ?.options?.filter { it.isSelected }?.map { it.id }?.toSet() ?: emptySet()
+        val selectedGenders: Set<String> = filterSections.find { it.title == "Gender" }
+            ?.options?.filter { it.isSelected }?.map { it.id }?.toSet() ?: emptySet()
 
         listOf(
             FilterSection(
@@ -116,7 +128,7 @@ fun BatchMeasurementDetailsScreen(
             FilterSection(
                 title = "Department",
                 options = departments.map {
-                    FilterOption(id = it, label = it, isSelected = selectedDepts.contains(it))
+                    FilterOption(id = it, label = it, isSelected = selectedDepartments.contains(it))
                 },
                 isMultiSelect = true
             ),
@@ -136,17 +148,17 @@ fun BatchMeasurementDetailsScreen(
 
     // Apply local attribute filters on top of API search results
     val filteredBeneficiaries = remember(rosterState.beneficiaries, filterSections) {
-        val selectedStatuses = filterSections.find { it.title == "Status" }
-            ?.options?.filter { it.isSelected }?.map { it.id }.orEmpty()
-        val selectedDepts = filterSections.find { it.title == "Department" }
-            ?.options?.filter { it.isSelected }?.map { it.id }.orEmpty()
-        val selectedGenders = filterSections.find { it.title == "Gender" }
-            ?.options?.filter { it.isSelected }?.map { it.id }.orEmpty()
+        val selectedStatuses: List<String> = filterSections.find { it.title == "Status" }
+            ?.options?.filter { it.isSelected }?.map { it.id } ?: emptyList()
+        val selectedDepartments: List<String> = filterSections.find { it.title == "Department" }
+            ?.options?.filter { it.isSelected }?.map { it.id } ?: emptyList()
+        val selectedGenders: List<String> = filterSections.find { it.title == "Gender" }
+            ?.options?.filter { it.isSelected }?.map { it.id } ?: emptyList()
 
         rosterState.beneficiaries.filter { student ->
             val studentStatus = resolveStudentStatus(student).text
             val matchesStatus = selectedStatuses.isEmpty() || selectedStatuses.contains(studentStatus)
-            val matchesDept = selectedDepts.isEmpty() || selectedDepts.contains(student.department)
+            val matchesDept = selectedDepartments.isEmpty() || selectedDepartments.contains(student.department)
             val matchesGender = selectedGenders.isEmpty() || selectedGenders.contains(student.gender)
             matchesStatus && matchesDept && matchesGender
         }
@@ -163,7 +175,7 @@ fun BatchMeasurementDetailsScreen(
     }
 
     // Compute garment-level summary metrics from API responses
-    val allGarments = remember(rosterState.beneficiaries) {
+    val allGarments: List<RosterAssignedGarmentDto> = remember(rosterState.beneficiaries) {
         rosterState.beneficiaries.flatMap { it.assignedGarments }
     }
     val totalStudentsCount = if (rosterState.totalStudents > 0) {
@@ -171,27 +183,40 @@ fun BatchMeasurementDetailsScreen(
     } else {
         batchSummary.studentsCount
     }
-    val totalGarmentsCount = remember(rosterState.reconciliation, batchSummary.garmentsCount, allGarments) {
-        val reconciledTotal = rosterState.reconciliation?.lines?.sumOf { it.allocatedQuantity } ?: 0
+    // Use maximum garments assigned to a student instead of adding across students
+    val totalGarmentsCount = remember(rosterState.beneficiaries, batchSummary.garmentsCount) {
+        val maxGarmentsPerStudent = rosterState.beneficiaries.maxOfOrNull { it.assignedGarments.size } ?: 0
         when {
+            maxGarmentsPerStudent > 0 -> maxGarmentsPerStudent
             batchSummary.garmentsCount > 0 -> batchSummary.garmentsCount
-            reconciledTotal > 0 -> reconciledTotal
-            else -> allGarments.sumOf { it.allocatedQuantity }
+            else -> 0
         }
     }
-    val completedGarmentsCount = remember(allGarments) {
-        allGarments.filter { it.status.equals("Completed", ignoreCase = true) }
-            .sumOf { it.allocatedQuantity.coerceAtLeast(1) }
+    val completedGarmentsCount = remember(rosterState.beneficiaries, totalGarmentsCount) {
+        if (rosterState.beneficiaries.isEmpty() || totalGarmentsCount == 0) 0
+        else {
+            val allCompleted = rosterState.beneficiaries.all { s ->
+                s.assignedGarments.isNotEmpty() && s.assignedGarments.all { isGarmentMeasured(it) }
+            }
+            if (allCompleted) {
+                totalGarmentsCount
+            } else {
+                (0 until totalGarmentsCount).count { index ->
+                    rosterState.beneficiaries.all { s ->
+                        val garment = s.assignedGarments.getOrNull(index)
+                        garment != null && isGarmentMeasured(garment)
+                    }
+                }
+            }
+        }
     }
-    val pendingGarmentsCount = remember(allGarments, totalGarmentsCount, completedGarmentsCount) {
-        val pendingFromApi = allGarments.filter { it.status.equals("Pending", ignoreCase = true) }
-            .sumOf { it.allocatedQuantity.coerceAtLeast(1) }
-        if (allGarments.isNotEmpty()) pendingFromApi
-        else (totalGarmentsCount - completedGarmentsCount).coerceAtLeast(0)
+    val pendingGarmentsCount = remember(totalGarmentsCount, completedGarmentsCount) {
+        (totalGarmentsCount - completedGarmentsCount).coerceAtLeast(0)
     }
-    val unavailableGarmentsCount = remember(allGarments) {
-        allGarments.filter { it.status.equals("Unavailable", ignoreCase = true) }
-            .sumOf { it.allocatedQuantity.coerceAtLeast(1) }
+    val unavailableGarmentsCount = remember(rosterState.beneficiaries) {
+        rosterState.beneficiaries.maxOfOrNull { s ->
+            s.assignedGarments.count { it.status.equals("Unavailable", ignoreCase = true) }
+        } ?: 0
     }
     val remeasurementCount = remember(allGarments) {
         allGarments.count {
@@ -217,10 +242,12 @@ fun BatchMeasurementDetailsScreen(
         viewModel.formatMeasuredDate(latestUpdatedIso)
     }
     val (headerBadgeBg, headerBadgeText, overallProgressColor) = resolveOrderStatusStyle(batchSummary.status)
-
-    // Default section to open when tapping the order-level Measurement / Re-measurement button
+// Select the first pending/unmeasured batch so completing Batch 1 automatically targets Batch 2
     val defaultSection = remember(groupedBatches) {
-        groupedBatches.firstOrNull()?.value?.firstOrNull()?.designationOrSection.orEmpty()
+        val pendingBatch = groupedBatches.firstOrNull { (_, students) ->
+            students.any { s -> !s.isMeasured && s.assignedGarments.any { !isGarmentMeasured(it) } }
+        } ?: groupedBatches.firstOrNull()
+        pendingBatch?.value?.firstOrNull()?.designationOrSection.orEmpty()
     }
 
     // Show "Re-measurement" for Partial/Completed orders and "Measurement" for Pending orders
@@ -705,7 +732,11 @@ fun BatchMeasurementDetailsScreen(
                                 onOpenBatchClick = {
                                     onRemeasureOrderClick(batchSummary, batchSection)
                                 },
-                                onViewStudentMeasurements = onViewStudentMeasurements,
+                                onViewStudentMeasurements = { student ->
+                                    // Open bottom sheet only; do not navigate away
+                                    selectedStudentForDetails = student
+                                    sheetState = SheetValue.Expanded
+                                },
                                 onRemeasureStudentClick = onRemeasureStudentClick
                             )
                         }
@@ -783,6 +814,308 @@ fun BatchMeasurementDetailsScreen(
             onApply = { updatedSections -> filterSections = updatedSections },
             onClearAll = { filterSections = emptyList() }
         )
+
+        // SmoothBottomSheet for viewing student measurement details
+        if (selectedStudentForDetails != null) {
+            val student = selectedStudentForDetails!!
+            val (badgeText, badgeBg, badgeTextCol, _) = resolveStudentStatus(student)
+            val completedGarments = student.assignedGarments.count { isGarmentMeasured(it) }
+            val totalGarments = student.assignedGarments.size
+            var selectedGarmentFilterId by remember(student.id) { mutableStateOf<String?>(null) }
+
+            SmoothBottomSheet(
+                state = sheetState,
+                onStateChange = { sheetState = it },
+                onDismissRequest = {
+                    sheetState = SheetValue.Hidden
+                    selectedStudentForDetails = null
+                },
+                dragCloseEnabled = true,
+                scrollableContent = true,
+                expandedFraction = 0.70f,
+                collapsedFraction = 0.55f,
+                headerContent = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .border(1.dp, grey_border, RoundedCornerShape(6.dp))
+                                .background(Primary_background)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = student.beneficiaryCode.ifBlank { student.rollOrBadgeNumber.ifBlank { "STU" } },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = title_color
+                            )
+                        }
+
+                        Text(
+                            text = student.name.ifBlank { "Student Details" },
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = title_color,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
+                    verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                ) {
+                    // Status Badge and Garments count row
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                            .background(badgeBg)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = badgeTextCol,
+                            modifier = Modifier.size(tokens.iconSize * 0.8f)
+                        )
+                        Text(
+                            text = "$badgeText · $completedGarments/$totalGarments Garments",
+                            fontSize = tokens.caption,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeTextCol
+                        )
+                    }
+
+                    // Batch, Order & Section Subtitle
+                    val subtitleParts = listOfNotNull(
+                        student.department.takeIf { it.isNotBlank() },
+                        student.designationOrSection.takeIf { it.isNotBlank() },
+                        batchSummary.salesOrderCode.takeIf { it.isNotBlank() }
+                    )
+                    Text(
+                        text = subtitleParts.joinToString(" · "),
+                        fontSize = tokens.caption,
+                        color = TextSecondary
+                    )
+
+                    // Filter chips for garments
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val isAllSelected = selectedGarmentFilterId == null
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                .border(
+                                    1.dp,
+                                    if (isAllSelected) Primary else grey_border,
+                                    RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                                )
+                                .background(if (isAllSelected) primary_light else whiteBg)
+                                .clickable { selectedGarmentFilterId = null }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "All Garments ($totalGarments)",
+                                fontSize = tokens.caption,
+                                fontWeight = if (isAllSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isAllSelected) Primary else title_color
+                            )
+                        }
+
+                        student.assignedGarments.forEach { garment ->
+                            val isSelected = selectedGarmentFilterId == garment.id
+                            val garmentTitle = garment.garmentName.ifBlank { "Garment" }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                    .border(
+                                        1.dp,
+                                        if (isSelected) Primary else grey_border,
+                                        RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                                    )
+                                    .background(if (isSelected) primary_light else whiteBg)
+                                    .clickable { selectedGarmentFilterId = garment.id }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = garmentTitle,
+                                    fontSize = tokens.caption,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (isSelected) Primary else title_color,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    // List of Garment measurement cards
+                    val visibleGarments = if (selectedGarmentFilterId == null) {
+                        student.assignedGarments
+                    } else {
+                        student.assignedGarments.filter { it.id == selectedGarmentFilterId }
+                    }
+
+                    visibleGarments.forEach { garment ->
+                        val garmentCardShape = RoundedCornerShape(tokens.cardCornerRadius)
+                        val formattedDate = viewModel.formatMeasuredDate(
+                            student.measuredAt.takeIf { it.isNotBlank() } ?: student.updatedAt
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(garmentCardShape)
+                                .background(whiteBg)
+                                .border(1.dp, sectionBorder, garmentCardShape)
+                                .padding(tokens.screenPadding),
+                            verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                        ) {
+                            // Garment Header Info
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = garment.garmentName.ifBlank { "Garment" },
+                                        fontSize = tokens.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = title_color
+                                    )
+                                    Text(
+                                        text = "Qty: ${garment.allocatedQuantity.coerceAtLeast(1)} pcs",
+                                        fontSize = tokens.caption,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = "Recorded at $formattedDate",
+                                fontSize = tokens.caption,
+                                color = mutedText
+                            )
+
+                            // Sizing Badge
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.4f))
+                                    .background(yellowBg)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = if (!garment.standardSize.isNullOrBlank()) {
+                                        "Standard Size - ${garment.standardSize}"
+                                    } else {
+                                        "Individual Measurement"
+                                    },
+                                    fontSize = tokens.caption,
+                                    fontWeight = FontWeight.Medium,
+                                    color = yellowText
+                                )
+                            }
+
+                            // 2-Column Measurement Tiles Grid
+                            if (garment.measurements.isNotEmpty()) {
+                                garment.measurements.chunked(2).forEach { rowFields ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+                                    ) {
+                                        rowFields.forEach { field ->
+                                            MeasurementDetailTile(
+                                                modifier = Modifier.weight(1f),
+                                                label = field.fieldName,
+                                                value = field.targetValue
+
+                                            )
+                                        }
+                                        if (rowFields.size == 1) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            } else if (!garment.standardSize.isNullOrBlank()) {
+                                Text(
+                                    text = "Standard size template assigned: ${garment.standardSize}",
+                                    fontSize = tokens.caption,
+                                    color = TextSecondary
+                                )
+                            }
+
+                            // Notes Section
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                    .background(Primary_background)
+                                    .padding(tokens.extraPadding),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Notes,
+                                    contentDescription = null,
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(tokens.iconSize * 0.8f)
+                                )
+                                Text(
+                                    text = "Fit Note: Measurement recorded for ${garment.garmentName.ifBlank { "garment" }}.",
+                                    fontSize = tokens.caption,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    // Request Re-measurement CTA Button
+                    Button(
+                        onClick = {
+                            sheetState = SheetValue.Hidden
+                            selectedStudentForDetails = null
+                            onRemeasureStudentClick(student)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(tokens.buttonHeight),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Primary,
+                            contentColor = whiteBg
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(tokens.iconSize)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Request Re-measurement",
+                            fontSize = tokens.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+        }
     }
 }
 
@@ -804,14 +1137,26 @@ private fun BatchGroupAccordionCard(
         label = "batchChevronRotation"
     )
 
+    // Take the maximum garments a student has in this batch instead of adding across students
     val groupGarmentsTotal = remember(students) {
-        students.sumOf { s -> s.assignedGarments.sumOf { it.allocatedQuantity.coerceAtLeast(1) } }
+        students.maxOfOrNull { it.assignedGarments.size } ?: 0
     }
-    val groupCompletedTotal = remember(students) {
-        students.sumOf { s ->
-            s.assignedGarments
-                .filter { it.status.equals("Completed", ignoreCase = true) }
-                .sumOf { it.allocatedQuantity.coerceAtLeast(1) }
+    val groupCompletedTotal = remember(students, groupGarmentsTotal) {
+        if (students.isEmpty() || groupGarmentsTotal == 0) 0
+        else {
+            val allCompleted = students.all { s ->
+                s.assignedGarments.isNotEmpty() && s.assignedGarments.all { isGarmentMeasured(it) }
+            }
+            if (allCompleted) {
+                groupGarmentsTotal
+            } else {
+                (0 until groupGarmentsTotal).count { index ->
+                    students.all { s ->
+                        val garment = s.assignedGarments.getOrNull(index)
+                        garment != null && isGarmentMeasured(garment)
+                    }
+                }
+            }
         }
     }
 
@@ -865,7 +1210,9 @@ private fun BatchGroupAccordionCard(
                 verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
             ) {
                 // Button to open only this batch inside BatchMeasurementsScreen
-                val isBatchCompletedOrPartial = groupCompletedTotal > 0
+                val isBatchCompletedOrPartial = remember(students) {
+                    students.any { s -> s.assignedGarments.any { isGarmentMeasured(it) } }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -890,11 +1237,9 @@ private fun BatchGroupAccordionCard(
                 students.forEach { student ->
                     val studentShape = RoundedCornerShape(tokens.cardCornerRadius * 0.8f)
                     val totalGarments = student.assignedGarments.size
-                    val completedGarments = student.assignedGarments.count {
-                        it.status.equals("Completed", ignoreCase = true)
-                    }
+                    val completedGarments = student.assignedGarments.count { isGarmentMeasured(it) }
                     val progress = if (totalGarments > 0) {
-                        completedGarments.toFloat() / totalGarments.toFloat()
+                        (completedGarments.toFloat() / totalGarments.toFloat()).coerceIn(0f, 1f)
                     } else 0f
 
                     val (badgeText, badgeBg, badgeTextCol, barColor) = resolveStudentStatus(student)
@@ -1061,18 +1406,31 @@ private data class StudentBadgeStyle(
 )
 
 /**
+ * Checks whether an assigned garment has valid recorded measurements or a standard size assigned.
+ */
+fun isGarmentMeasured(garment: RosterAssignedGarmentDto): Boolean {
+    return garment.status.equals("Completed", ignoreCase = true) ||
+            garment.measurements.any { it.targetValue > 0.0 } ||
+            !garment.standardSize.isNullOrBlank()
+}
+
+/**
  * Resolves badge label and theme colors for a beneficiary based on assigned garment statuses.
  */
 private fun resolveStudentStatus(student: RosterBeneficiaryDto): StudentBadgeStyle {
     val garments = student.assignedGarments
     if (garments.isEmpty()) {
-        return StudentBadgeStyle("Pending", light_grey, TextSecondary, mutedText)
+        return if (student.isMeasured) {
+            StudentBadgeStyle("Completed", greenBg, greentext, complete_button_bg)
+        } else {
+            StudentBadgeStyle("Pending", light_grey, TextSecondary, mutedText)
+        }
     }
 
-    val allCompleted = garments.all { it.status.equals("Completed", ignoreCase = true) }
+    val allCompleted = garments.all { isGarmentMeasured(it) }
     val hasRemeasure = garments.any { it.hasAlteration || it.status.contains("Re-meas", ignoreCase = true) }
     val allUnavailable = garments.all { it.status.equals("Unavailable", ignoreCase = true) }
-    val someCompleted = garments.any { it.status.equals("Completed", ignoreCase = true) }
+    val someCompleted = garments.any { isGarmentMeasured(it) }
 
     return when {
         allCompleted || student.isMeasured ->
@@ -1085,6 +1443,39 @@ private fun resolveStudentStatus(student: RosterBeneficiaryDto): StudentBadgeSty
             StudentBadgeStyle("Partially Completed", yellowBg, yellowText, orangeText)
         else ->
             StudentBadgeStyle("Pending", light_grey, TextSecondary, mutedText)
+    }
+}
+
+@Composable
+private fun MeasurementDetailTile(
+    modifier: Modifier = Modifier,
+    label: String,
+    value: Double,
+    unit: String = "in"
+) {
+    val tokens = LocalAppTokens.current
+    val shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(Primary_background)
+            .border(1.dp, grey_border, shape)
+            .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding * 0.8f),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = tokens.caption,
+            color = TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = if (value % 1.0 == 0.0) "${value.toInt()}.0 $unit" else "$value $unit",
+            fontSize = tokens.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = title_color
+        )
     }
 }
 

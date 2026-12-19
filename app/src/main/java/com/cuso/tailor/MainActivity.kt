@@ -92,6 +92,8 @@ import com.google.android.play.core.install.model.AppUpdateType
 import com.google.android.play.core.install.model.UpdateAvailability
 import androidx.core.net.toUri
 import com.cuso.tailor.repository.AccountSetupRedirectManager
+import com.cuso.tailor.view.composable.DeveloperModeBlockScreen
+import com.cuso.tailor.view.composable.ForceUpdateBlockScreen
 import com.cuso.tailor.view.composable.SetNewPasswordScreen
 import com.cuso.tailor.view.composable.TwoFactorSetupScreen
 import kotlinx.coroutines.launch
@@ -233,7 +235,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Keep the default OS splash screen visible until login state is resolved to avoid a white flash
+        // Keep the OS splash screen visible only until local login state is resolved
         splashScreen.setKeepOnScreenCondition {
             !isDeveloperModeOn && !isForceUpdateBlocked && isLoggedInState == null
         }
@@ -265,110 +267,109 @@ class MainActivity : ComponentActivity() {
                     checkForForceUpdate()
                 }
             }
-//            if (isDeveloperModeOn) {
-//                // Developer mode has first priority
-//                CusoTailorTheme {
-//                    DeveloperModeBlockScreen()
-//                }
-//            } else if (isForceUpdateBlocked) {
-//                // New update available: show only the update block screen
-//                CusoTailorTheme {
-//                    ForceUpdateBlockScreen(
-//                        onUpdateClick = {
-//                            checkForForceUpdate(fallbackToPlayStore = true)
-//                        }
-//                    )
-//                }
-//            } else {
-//
-//            }
-            // Render UI once authentication check is complete (OS splash covers null state)
-            isLoggedInState?.let { isLoggedIn ->
-                val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
-                val tokens = getAdaptiveTokens(windowSizeClass.widthSizeClass)
-                val isAppBusy by AppLoadingManager.busyState.collectAsState()
-
-                var globalSuccessMessage by remember { mutableStateOf<String?>(null) }
-                var globalErrorMessage by remember { mutableStateOf<String?>(null) }
-
-                LaunchedEffect(Unit) {
-                    DynamicIslandManager.successMessage.collect { message ->
-                        globalErrorMessage = null
-                        globalSuccessMessage = message
-                    }
+            if (isDeveloperModeOn) {
+                // Developer mode has first priority
+                CusoTailorTheme {
+                    DeveloperModeBlockScreen()
                 }
-
-                LaunchedEffect(Unit) {
-                    DynamicIslandManager.errorMessage.collect { message ->
-                        globalSuccessMessage = null
-                        globalErrorMessage = message
-                    }
+            } else if (isForceUpdateBlocked) {
+                // New update available: show only the update block screen
+                CusoTailorTheme {
+                    ForceUpdateBlockScreen(
+                        onUpdateClick = {
+                            checkForForceUpdate(fallbackToPlayStore = true)
+                        }
+                    )
                 }
-                val activeCurrencySymbol by CurrencyHelper.symbolFlow.collectAsState()
+            } else {
+                // Render UI once authentication check is complete (OS splash covers null state)
+                isLoggedInState?.let { isLoggedIn ->
+                    val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
+                    val tokens = getAdaptiveTokens(windowSizeClass.widthSizeClass)
+                    val isAppBusy by AppLoadingManager.busyState.collectAsState()
 
-                CompositionLocalProvider(
-                    LocalAppTokens provides tokens,
-                    LocalIsAppBusy provides isAppBusy,
-                    LocalCurrencySymbol provides activeCurrencySymbol
-                ) {
-                    CusoTailorTheme {
-                        NoRippleProvider {
-                            val focusManager = LocalFocusManager.current
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .pointerInput(Unit) {
-                                        detectTapGestures(onTap = {
-                                            focusManager.clearFocus()
-                                        })
-                                    }
-                            ) {
+                    var globalSuccessMessage by remember { mutableStateOf<String?>(null) }
+                    var globalErrorMessage by remember { mutableStateOf<String?>(null) }
 
-                                Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
-                                    AppNav(
-                                        activity = this@MainActivity,
-                                        startLoggedIn = isLoggedIn,
-                                        widthSizeClass = windowSizeClass.widthSizeClass
-                                    )
-                                }
+                    LaunchedEffect(Unit) {
+                        DynamicIslandManager.successMessage.collect { message ->
+                            globalErrorMessage = null
+                            globalSuccessMessage = message
+                        }
+                    }
 
-                                // Global Overlay Window: floats above any Dialog or Screen without dimming background
-                                if (globalSuccessMessage != null || globalErrorMessage != null) {
-                                    Dialog(
-                                        onDismissRequest = {
-                                            globalSuccessMessage = null
-                                            globalErrorMessage = null
-                                        },
-                                        properties = DialogProperties(
-                                            usePlatformDefaultWidth = false,
-                                            dismissOnBackPress = false,
-                                            dismissOnClickOutside = false,
-                                            decorFitsSystemWindows = false
+                    LaunchedEffect(Unit) {
+                        DynamicIslandManager.errorMessage.collect { message ->
+                            globalSuccessMessage = null
+                            globalErrorMessage = message
+                        }
+                    }
+                    val activeCurrencySymbol by CurrencyHelper.symbolFlow.collectAsState()
+
+                    CompositionLocalProvider(
+                        LocalAppTokens provides tokens,
+                        LocalIsAppBusy provides isAppBusy,
+                        LocalCurrencySymbol provides activeCurrencySymbol
+                    ) {
+                        CusoTailorTheme {
+                            NoRippleProvider {
+                                val focusManager = LocalFocusManager.current
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .pointerInput(Unit) {
+                                            detectTapGestures(onTap = {
+                                                focusManager.clearFocus()
+                                            })
+                                        }
+                                ) {
+
+                                    Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
+                                        AppNav(
+                                            activity = this@MainActivity,
+                                            startLoggedIn = isLoggedIn,
+                                            widthSizeClass = windowSizeClass.widthSizeClass
                                         )
-                                    ) {
-                                        // Allow touches and focus to pass through to underlying screens and dialogs
-                                        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-                                        SideEffect {
-                                            dialogWindow?.let { window ->
-                                                window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                                                window.setDimAmount(0f)
-                                                window.addFlags(
-                                                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                                                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                                                            WindowManager.LayoutParams.FLAG_SECURE
+                                    }
+
+                                    // Global Overlay Window: floats above any Dialog or Screen without dimming background
+                                    if (globalSuccessMessage != null || globalErrorMessage != null) {
+                                        Dialog(
+                                            onDismissRequest = {
+                                                globalSuccessMessage = null
+                                                globalErrorMessage = null
+                                            },
+                                            properties = DialogProperties(
+                                                usePlatformDefaultWidth = false,
+                                                dismissOnBackPress = false,
+                                                dismissOnClickOutside = false,
+                                                decorFitsSystemWindows = false
+                                            )
+                                        ) {
+                                            // Allow touches and focus to pass through to underlying screens and dialogs
+                                            val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+                                            SideEffect {
+                                                dialogWindow?.let { window ->
+                                                    window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                                                    window.setDimAmount(0f)
+                                                    window.addFlags(
+                                                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                                                                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                                                                WindowManager.LayoutParams.FLAG_SECURE
+                                                    )
+                                                }
+                                            }
+                                            Box(modifier = Modifier.fillMaxSize()) {
+                                                DynamicIslandSuccess(
+                                                    message = globalSuccessMessage,
+                                                    onDismiss = { globalSuccessMessage = null }
+                                                )
+
+                                                DynamicIslandError(
+                                                    message = globalErrorMessage,
+                                                    onDismiss = { globalErrorMessage = null }
                                                 )
                                             }
-                                        }
-                                        Box(modifier = Modifier.fillMaxSize()) {
-                                            DynamicIslandSuccess(
-                                                message = globalSuccessMessage,
-                                                onDismiss = { globalSuccessMessage = null }
-                                            )
-
-                                            DynamicIslandError(
-                                                message = globalErrorMessage,
-                                                onDismiss = { globalErrorMessage = null }
-                                            )
                                         }
                                     }
                                 }
@@ -377,6 +378,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+
         }
     }
 }

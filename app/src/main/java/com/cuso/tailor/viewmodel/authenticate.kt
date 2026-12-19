@@ -4,7 +4,8 @@
     "GrazieInspection",
     "AssignedValueIsNeverRead",
     "unused_variable",
-    "unused_parameter"
+    "unused_parameter",
+    "deprecation"
 )
 package com.cuso.tailor.viewmodel
 
@@ -51,6 +52,9 @@ import com.cuso.tailor.utils.toformatCurrency
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,6 +147,9 @@ class Authenticate @Inject constructor(
 
     // In-memory holder for pending setup session data until password change and 2FA setup finish
     private var pendingSetupLoginData: LoginData? = null
+
+    // Background scope that survives LoginScreen disposal after immediate navigation to Home
+    private val postLoginSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // User State
     val user: StateFlow<UserEntity?> = loginRepository.getUserFlow()
@@ -473,39 +480,48 @@ class Authenticate @Inject constructor(
         }
     }
 
-    // Hits GET /api/two-factor/status on every login or 2FA challenge before completing the session
+    // Completes login immediately unless 2FA setup is explicitly required by the backend
     private suspend fun handlePostAuthSetupOrComplete(loginData: LoginData) {
+        val require2FASetup = loginData.setup?.require2FASetup == true
+        if (!require2FASetup) {
+            pendingSetupLoginData = null
+            completeLoginSession(loginData, alreadySaved = false)
+            return
+        }
+
         pendingSetupLoginData = loginData
         loginRepository.saveLoginData(loginData)
 
         checkTwoFactorStatusAndProceed(
             loginData = loginData,
-            require2FASetup = loginData.setup?.require2FASetup == true,
+            require2FASetup = true,
             fallbackSuccessMessage = "Please sign in to continue."
         )
     }
 
-    // Calls GET /api/two-factor/status and routes either to 2FA setup or post-login APIs
+    // Calls GET /api/two-factor/status only when 2FA setup may be required, otherwise completes immediately
     private suspend fun checkTwoFactorStatusAndProceed(
         loginData: LoginData?,
         require2FASetup: Boolean,
         fallbackSuccessMessage: String
     ) {
-        val statusResult = apiRepo.request<TwoFactorStatusResponse> {
-            get(TWO_FA_STATUS_URL)
-        }
-        val statusData = statusResult.getOrNull()?.data
-        val isTwoFactorEnabled = statusData?.enabled == true
+        if (require2FASetup) {
+            val statusResult = apiRepo.request<TwoFactorStatusResponse> {
+                get(TWO_FA_STATUS_URL)
+            }
+            val statusData = statusResult.getOrNull()?.data
+            val isTwoFactorEnabled = statusData?.enabled == true
 
-        if (require2FASetup && !isTwoFactorEnabled) {
-            // Show Authenticator / Email 2FA setup page and defer post-login APIs until Finish Setup
-            _accountState.value = UiState.TwoFactorSetupRequired(status = statusData)
-            return
+            if (!isTwoFactorEnabled) {
+                // Show Authenticator / Email 2FA setup page and defer post-login sync until Finish Setup
+                _accountState.value = UiState.TwoFactorSetupRequired(status = statusData)
+                return
+            }
         }
 
         if (loginData != null) {
             pendingSetupLoginData = null
-            completeLoginSession(loginData)
+            completeLoginSession(loginData, alreadySaved = true)
         } else if (tokensDao.getTokens() != null) {
             // Tokens already exist in Room from login; proceed directly without clearing session
             loadTokens()
@@ -517,7 +533,7 @@ class Authenticate @Inject constructor(
         }
     }
 
-    // Called when 2FA setup finishes (or is already enabled) to run post-login APIs and enter Home
+    // Called when 2FA setup finishes (or is already enabled) to enter Home immediately and sync in background
     fun finishAccountSetup() {
         val data = pendingSetupLoginData
         if (data == null) {
@@ -534,16 +550,21 @@ class Authenticate @Inject constructor(
         _accountState.value = UiState.Loading
         launchBusy {
             pendingSetupLoginData = null
-            completeLoginSession(data)
+            completeLoginSession(data, alreadySaved = true)
         }
     }
 
     /**
-     * Persists session tokens, organization details, and user permissions after authentication.
+     * Persists core session data locally, enters Home immediately, and syncs secondary data in the background.
      */
-    private suspend fun completeLoginSession(loginData: LoginData) {
-        // Save complete login state to repository and database
-        loginRepository.saveLoginData(loginData)
+    private suspend fun completeLoginSession(
+        loginData: LoginData,
+        alreadySaved: Boolean = false
+    ) {
+        if (!alreadySaved) {
+            // Save login state once to Room before navigating
+            loginRepository.saveLoginData(loginData)
+        }
         _loginData.value = loginData
 
         // Safety check: ensure TokensDao directly receives the refreshToken from LoginData
@@ -565,81 +586,15 @@ class Authenticate @Inject constructor(
             }
         }
 
-        val token = "Bearer ${loginData.tokens.accessToken}"
+        loadTokens()
 
-        coroutineScope {
-            val meDeferred = async { repository.getMe(token) }
-            val orgDeferred = async { repository.getMyOrganization(token) }
-
-            val mePermissionDeferred = async {
-                apiRepo.request<MyPermissionsResponse> {
-                    get(PERMISSIONS_ME_URL)
-                }
-            }
-
-            val modulePermissionDeferred = async {
-                apiRepo.request<ModulePermissionsResponse> {
-                    get(PLAN_MODULES_URL)
-                }
-            }
-
-            val meResult = meDeferred.await()
-            val orgResult = orgDeferred.await()
-            val mePermissionResult = mePermissionDeferred.await()
-            val modulePermissionResult = modulePermissionDeferred.await()
-
-            meResult.getOrNull()?.let { }
-
-            orgResult.getOrNull()?.let { orgResponse ->
-                try {
-                    val org = orgResponse.data?.organization?.toOrganization()
-                    if (org != null) {
-                        loginRepository.saveOrganizationData(org)
-                        loadOrganization()
-                        loadSettings()
-                    }
-                } catch (e: Exception) {
-                }
-            }
-
-            mePermissionResult.fold(
-                onSuccess = { res ->
-                    _myPermissions.value = res.data
-                    res.data?.let { data ->
-                        permissionDao.insertUserPermissions(
-                            UserPermissionEntity(
-                                id = 1,
-                                isOwner = data.isOwner,
-                                visiblePermissionsJson = gson.toJson(data.visible),
-                                rawPermissionsJson = gson.toJson(data.permissions)
-                            )
-                        )
-                    }
-                },
-                onFailure = { error ->
-                }
-            )
-
-            modulePermissionResult.fold(
-                onSuccess = { res ->
-                    _modulePermissions.value = res.data
-                    res.data?.let { data ->
-                        permissionDao.insertPlanModules(
-                            PlanModuleEntity(
-                                id = 1,
-                                modulesJson = gson.toJson(data)
-                            )
-                        )
-                    }
-                },
-                onFailure = { error ->
-                }
-            )
+        FirebaseCrashlytics.getInstance().apply {
+            setUserId(loginData.user.userId)
+            setCustomKey("user_email", loginData.user.email)
+            setCustomKey("user_name", "${loginData.user.firstName} ${loginData.user.lastName}")
         }
 
-        loadTokens()
-        registerFcmTokenOnServer()
-
+        // Emit LoginSuccess immediately once local session data is persisted
         _accountState.value = UiState.LoginSuccess(
             firstName = loginData.user.firstName,
             lastName = loginData.user.lastName,
@@ -647,10 +602,74 @@ class Authenticate @Inject constructor(
             organization = loginData.user.organizationId
         )
 
-        FirebaseCrashlytics.getInstance().apply {
-            setUserId(loginData.user.userId)
-            setCustomKey("user_email", loginData.user.email)
-            setCustomKey("user_name", "${loginData.user.firstName} ${loginData.user.lastName}")
+        // Sync organization details, permissions, and FCM token in background without blocking navigation
+        syncPostLoginDataInBackground(loginData)
+    }
+
+    // Runs non-blocking post-login sync after Home navigation starts
+    private fun syncPostLoginDataInBackground(loginData: LoginData) {
+        val token = "Bearer ${loginData.tokens.accessToken}"
+        postLoginSyncScope.launch {
+            try {
+                coroutineScope {
+                    val orgDeferred = async { repository.getMyOrganization(token) }
+                    val mePermissionDeferred = async {
+                        apiRepo.request<MyPermissionsResponse> {
+                            get(PERMISSIONS_ME_URL)
+                        }
+                    }
+                    val modulePermissionDeferred = async {
+                        apiRepo.request<ModulePermissionsResponse> {
+                            get(PLAN_MODULES_URL)
+                        }
+                    }
+
+                    orgDeferred.await().getOrNull()?.let { orgResponse ->
+                        try {
+                            val org = orgResponse.data?.organization?.toOrganization()
+                            if (org != null) {
+                                loginRepository.saveOrganizationData(org)
+                            }
+                        } catch (_: Exception) {
+                        }
+                    }
+
+                    mePermissionDeferred.await().fold(
+                        onSuccess = { res ->
+                            _myPermissions.value = res.data
+                            res.data?.let { data ->
+                                permissionDao.insertUserPermissions(
+                                    UserPermissionEntity(
+                                        id = 1,
+                                        isOwner = data.isOwner,
+                                        visiblePermissionsJson = gson.toJson(data.visible),
+                                        rawPermissionsJson = gson.toJson(data.permissions)
+                                    )
+                                )
+                            }
+                        },
+                        onFailure = { }
+                    )
+
+                    modulePermissionDeferred.await().fold(
+                        onSuccess = { res ->
+                            _modulePermissions.value = res.data
+                            res.data?.let { data ->
+                                permissionDao.insertPlanModules(
+                                    PlanModuleEntity(
+                                        id = 1,
+                                        modulesJson = gson.toJson(data)
+                                    )
+                                )
+                            }
+                        },
+                        onFailure = { }
+                    )
+                }
+
+                registerFcmTokenOnServer()
+            } catch (_: Exception) {
+            }
         }
     }
 

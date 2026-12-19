@@ -1,4 +1,4 @@
-@file:Suppress("unused", "AssignedValueIsNeverRead")
+@file:Suppress("unused", "AssignedValueIsNeverRead", "deprecation", "SameParameterValue")
 
 package com.cuso.tailor.view.composable
 
@@ -612,7 +612,8 @@ fun CardContentsLoginScreen(
                     twoFactorSetupViewModel.reset()
                     permissionViewModel.fetchPermissions()
                     navController.navigate("home") {
-                        popUpTo("login") { inclusive = true }
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
                     }
                 }
                 else -> {}

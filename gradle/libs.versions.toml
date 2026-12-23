@@ -34,7 +34,7 @@ animation = "1.12.1"
 firebasePerfPlugin = "2.0.2"
 
 
-agp = "9.2.1"
+agp = "9.5.3"
 #noinspection NewerVersionAvailable
 kotlin = "2.4.21"
 ksp = "2.3.12"

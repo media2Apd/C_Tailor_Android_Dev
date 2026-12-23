@@ -10,6 +10,8 @@ import com.cuso.tailor.model.login_forgotPassword_resetPassword.LoginData
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.Organization
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.Tokens
 import com.cuso.tailor.model.login_forgotPassword_resetPassword.User
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 class LoginRepository @Inject constructor(
@@ -33,7 +35,7 @@ class LoginRepository @Inject constructor(
         val org = rawOrg as? Organization
 
         db.withTransaction {
-            clearAll()
+            clearAuthAndOrgTables()
 
             // 1. Save User
             // orEmpty() protects against omitted or null JSON fields from partial setup responses
@@ -172,7 +174,15 @@ class LoginRepository @Inject constructor(
 
     fun getUserFlow() = db.userDao().getUserFlow()
 
+    // Clears every table in AppDatabase (all registered entities) safely on IO dispatcher
     suspend fun clearAll() {
+        withContext(Dispatchers.IO) {
+            db.clearAllTables()
+        }
+    }
+
+    // Clears auth and organization tables inside an active login transaction
+    private suspend fun clearAuthAndOrgTables() {
         db.userDao().clearUser()
         db.organizationDao().clearOrganization()
         db.organizationDao().clearDomains()
@@ -188,7 +198,7 @@ class LoginRepository @Inject constructor(
     @Suppress("unused")
     suspend fun saveGoogleLoginData(loginData: GoogleLoginData) {
         db.withTransaction {
-            clearAll()
+            clearAuthAndOrgTables()
             val user = loginData.user
             val org = user.organizationId
             val tokens = loginData.tokens

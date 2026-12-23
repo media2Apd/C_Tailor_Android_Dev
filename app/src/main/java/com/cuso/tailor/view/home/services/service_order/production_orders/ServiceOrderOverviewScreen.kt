@@ -2429,7 +2429,7 @@ private fun GarmentMeasurementsSheet(
     SmoothBottomSheet(
         state = sheetState,
         onStateChange = onStateChange,
-        collapsedFraction = 0.88f,
+        collapsedFraction = 0.55f,
         topInset = 16.dp,
         scrollableContent = false,
         onDismissRequest = onDismiss,
@@ -3801,7 +3801,7 @@ private fun AssignMethodSelectionSheet(
     SmoothBottomSheet(
         state = sheetState,
         onStateChange = onStateChange,
-        collapsedFraction = 0.65f,
+        collapsedFraction = 0.55f,
         topInset = topInset,
         scrollableContent = false,
         onDismissRequest = onDismiss,
@@ -3962,7 +3962,7 @@ private fun AssignServiceTailorsSheet(
     SmoothBottomSheet(
         state = sheetState,
         onStateChange = onStateChange,
-        collapsedFraction = 0.65f,
+        collapsedFraction = 0.55f,
         topInset = topInset,
         onDismissRequest = onDismiss,
         onBlurScrimChange = onBlurScrimChange
@@ -4085,7 +4085,7 @@ private fun ReceiveServicePaymentSheet(
     SmoothBottomSheet(
         state = sheetState,
         onStateChange = onStateChange,
-        collapsedFraction = 0.50f,
+        collapsedFraction = 0.55f,
         topInset = 5.dp,
         onDismissRequest = onDismiss,
         onBlurScrimChange = { r, _ -> onBlurChange(r) }

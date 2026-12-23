@@ -11,8 +11,11 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.view.Surface
 import android.view.TextureView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,7 +34,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,13 +50,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.QrCode2
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Info
@@ -103,6 +103,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.material.icons.filled.ViewWeek
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.res.painterResource
+import com.cuso.tailor.R
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -115,12 +117,16 @@ import com.cuso.tailor.ui.theme.TextPrimary
 import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.badgeGrey
 import com.cuso.tailor.ui.theme.blackTitle
-import com.cuso.tailor.ui.theme.chartAmber
+import com.cuso.tailor.ui.theme.chartViolet
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import com.cuso.tailor.ui.theme.greenBg
 import com.cuso.tailor.ui.theme.greentext
 import com.cuso.tailor.ui.theme.grey_border
 import com.cuso.tailor.ui.theme.light_grey
 import com.cuso.tailor.ui.theme.mutedText
+import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.redBg
 import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.sectionBorder
@@ -149,12 +155,46 @@ enum class ScanType {
     QR_CODE,
     BARCODE
 }
+private fun getStageDrawableRes(stageName: String): Int {
+    val cleanName = stageName.lowercase().trim()
+    return when {
+        cleanName.contains("cut") -> R.drawable.ic_cutting
+        cleanName.contains("trial") -> R.drawable.ic_trial
+        cleanName.contains("stitch") -> R.drawable.ic_stitching
+        cleanName.contains("qc") || cleanName.contains("quality") -> R.drawable.ic_qc
+        cleanName.contains("pack") -> R.drawable.ic_packing
+        else -> R.drawable.ic_tick_circle // fallback icon
+    }
+}
+
+// Plays distinct audio feedback for scan success or failure
+private fun playScanFeedbackSound(isSuccess: Boolean) {
+    try {
+        val toneGenerator = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+        val toneType = if (isSuccess) {
+            ToneGenerator.TONE_PROP_ACK
+        } else {
+            ToneGenerator.TONE_PROP_NACK
+        }
+        val durationMs = if (isSuccess) 200 else 350
+        toneGenerator.startTone(toneType, durationMs)
+
+        // Release ToneGenerator safely after playback completes
+        Handler(Looper.getMainLooper()).postDelayed({
+            try {
+                toneGenerator.release()
+            } catch (_: Exception) {
+            }
+        }, 500L)
+    } catch (_: Exception) {
+    }
+}
 // ---------------------------------------------------------------------------
 // UI State Models
 // ---------------------------------------------------------------------------
 
 data class OperatorProfileUi(
-    val greeting: String = "Good Morning, Ravi!",
+    val greeting: String = "Good Morning",
     val name: String = "Ravi Kumar",
     val employeeId: String = "EMP-00124",
     val roleTitle: String = "Cutting Operator",
@@ -171,19 +211,19 @@ data class RecentScanUi(
 )
 
 data class WorkOrderVerifiedUi(
-    val workOrderNumber: String = "WO-2026-0045",
-    val customerName: String = "ABC International School",
-    val linkedSalesOrder: String = "SO-2026-0082",
-    val customerPo: String = "PO-2026-019",
-    val deliveryDate: String = "28 Dec 2026",
-    val garmentName: String = "School Shirt",
-    val garmentCode: String = "FGST-000005",
-    val productionQuantity: String = "120 Pieces",
-    val assignedStage: String = "Cutting",
-    val taskStatus: String = "Pending",
-    val employeeName: String = "Ravi Kumar",
-    val employeeId: String = "EMP-00124",
-    val productionInstruction: String = "Follow approved garment measurements and fabric specifications."
+    val workOrderNumber: String = "",
+    val customerName: String = "",
+    val linkedSalesOrder: String = "",
+    val customerPo: String = "",
+    val deliveryDate: String = "",
+    val garmentName: String = "",
+    val garmentCode: String = "",
+    val productionQuantity: String = "",
+    val assignedStage: String = "",
+    val taskStatus: String = "",
+    val employeeName: String = "",
+    val employeeId: String = "",
+    val productionInstruction: String = ""
 )
 
 // ---------------------------------------------------------------------------
@@ -251,11 +291,13 @@ fun WorkOrderScanScreen(
     LaunchedEffect(lookupState) {
         when (val state = lookupState) {
             is PieceLookupUiState.Success -> {
+                playScanFeedbackSound(isSuccess = true)
                 lookupDetail = state.data
                 showVerifiedSheet = true
                 measurementsViewModel.resetPieceLookupState()
             }
             is PieceLookupUiState.Error -> {
+                playScanFeedbackSound(isSuccess = false)
                 DynamicIslandManager.showError(state.message)
                 measurementsViewModel.resetPieceLookupState()
             }
@@ -267,11 +309,13 @@ fun WorkOrderScanScreen(
     LaunchedEffect(workerLookupState) {
         when (val state = workerLookupState) {
             is WorkerLookupUiState.Success -> {
+                playScanFeedbackSound(isSuccess = true)
                 workerDetail = state.data
                 showWorkerSheet = true
                 measurementsViewModel.resetWorkerLookupState()
             }
             is WorkerLookupUiState.Error -> {
+                playScanFeedbackSound(isSuccess = false)
                 DynamicIslandManager.showError(state.message)
                 measurementsViewModel.resetWorkerLookupState()
             }
@@ -283,6 +327,7 @@ fun WorkOrderScanScreen(
     LaunchedEffect(scanState) {
         when (val state = scanState) {
             is SecureScanUiState.Success -> {
+                playScanFeedbackSound(isSuccess = true)
                 DynamicIslandManager.showSuccess(state.data.message ?: "Stage completed successfully")
                 showVerifiedSheet = false
                 lookupDetail = null
@@ -290,6 +335,7 @@ fun WorkOrderScanScreen(
                 measurementsViewModel.resetSecureScanState()
             }
             is SecureScanUiState.Error -> {
+                playScanFeedbackSound(isSuccess = false)
                 DynamicIslandManager.showError(state.message)
                 measurementsViewModel.resetSecureScanState()
             }
@@ -301,6 +347,7 @@ fun WorkOrderScanScreen(
     LaunchedEffect(qcState) {
         when (val state = qcState) {
             is com.cuso.tailor.viewmodel.QcInspectionUiState.Success -> {
+                playScanFeedbackSound(isSuccess = true)
                 DynamicIslandManager.showSuccess(state.message)
                 showVerifiedSheet = false
                 lookupDetail = null
@@ -308,6 +355,7 @@ fun WorkOrderScanScreen(
                 measurementsViewModel.resetQcInspectionState()
             }
             is com.cuso.tailor.viewmodel.QcInspectionUiState.Error -> {
+                playScanFeedbackSound(isSuccess = false)
                 DynamicIslandManager.showError(state.message)
                 measurementsViewModel.resetQcInspectionState()
             }
@@ -319,6 +367,7 @@ fun WorkOrderScanScreen(
     LaunchedEffect(packBagScanState) {
         when (val state = packBagScanState) {
             is PackBagScanUiState.Success -> {
+                playScanFeedbackSound(isSuccess = true)
                 DynamicIslandManager.showSuccess(state.message)
                 showVerifiedSheet = false
                 lookupDetail = null
@@ -327,6 +376,7 @@ fun WorkOrderScanScreen(
                 measurementsViewModel.resetPackBagScanState()
             }
             is PackBagScanUiState.Error -> {
+                playScanFeedbackSound(isSuccess = false)
                 DynamicIslandManager.showError(state.message)
                 measurementsViewModel.resetPackBagScanState()
             }
@@ -359,7 +409,7 @@ fun WorkOrderScanScreen(
                 ) {
                     lookupDetail?.scanAction.orEmpty().trim()
                 } else {
-                    lookupDetail?.nextPendingStage?.stageName ?: "Ready"
+                    lookupDetail?.nextPendingStage?.stageName ?: ""
                 }
 
                 // Header with active scanned worker or logged-in operator details
@@ -372,10 +422,13 @@ fun WorkOrderScanScreen(
                     )
                 )
 
+                val isScanningLoading = lookupState is PieceLookupUiState.Loading || workerLookupState is WorkerLookupUiState.Loading
+
                 // Scan trigger card
                 ScanWorkOrderCard(
                     selectedScanType = selectedScanType,
                     onScanTypeChange = { selectedScanType = it },
+                    isScanningLoading = isScanningLoading,
                     onScanQrClick = { showQrScannerDialog = true },
                     onManualEntryClick = { showManualEntryDialog = true }
                 )
@@ -421,9 +474,10 @@ fun WorkOrderScanScreen(
                         lookupDetail = null
                         // Save scanned packing barcode separately in Room DB (packed_barcode table)
                         measurementsViewModel.savePackedBarcodeId(scannedCode)
+                        playScanFeedbackSound(isSuccess = true)
                         DynamicIslandManager.showSuccess("Packing barcode saved: $scannedCode")
                         measurementsViewModel.resetPieceLookupState()
-                    } else {
+                    }else {
                         selectedScanType = detectedScanType
                         if (detectedScanType == ScanType.BARCODE) {
                             // Call worker lookup API with the scanned barcode ID
@@ -636,7 +690,6 @@ private fun OperatorHeaderCard(operator: OperatorProfileUi) {
 
             IconPillBadge(
                 text = operator.activeStage,
-                icon = Icons.Default.ContentCut,
                 bgColor = yellowBg,
                 textColor = yellowText,
                 borderColor = yellowText.copy(alpha = 0.35f)
@@ -649,6 +702,7 @@ private fun OperatorHeaderCard(operator: OperatorProfileUi) {
 private fun ScanWorkOrderCard(
     selectedScanType: ScanType = ScanType.QR_CODE,
     onScanTypeChange: (ScanType) -> Unit = {},
+    isScanningLoading: Boolean = false,
     onScanQrClick: () -> Unit,
     onManualEntryClick: () -> Unit
 ) {
@@ -778,45 +832,7 @@ private fun ScanWorkOrderCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(tokens.extraPadding)
             ) {
-                val frameSize = tokens.cardHeight * 1.45f
-                val previewModifier = if (isBarcodeMode) {
-                    Modifier
-                        .fillMaxWidth()
-                        .height(frameSize * 0.68f)
-                } else {
-                    Modifier.size(frameSize)
-                }
-
-                Box(
-                    modifier = previewModifier
-                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.65f))
-                        .background(whiteBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    QrScannerCornerBrackets(
-                        bracketColor = Primary,
-                        bracketLength = tokens.screenPadding * 1.25f,
-                        strokeWidth = 2.5.dp
-                    )
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.6f)
-                    ) {
-                        Icon(
-                            imageVector = if (isBarcodeMode) Icons.Default.ViewWeek else Icons.Default.QrCode2,
-                            contentDescription = if (isBarcodeMode) "Work Order Barcode" else "Work Order QR",
-                            tint = title_color,
-                            modifier = Modifier.size(tokens.imageDp * 0.9f)
-                        )
-                        Text(
-                            text = if (isBarcodeMode) "Work Order Barcode" else "Work Order QR",
-                            fontSize = tokens.caption,
-                            color = TextSecondary,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
+                ScanFramePreview(isBarcodeMode = isBarcodeMode)
 
                 Text(
                     text = if (isBarcodeMode) {
@@ -829,30 +845,13 @@ private fun ScanWorkOrderCard(
                 )
             }
 
-            // Primary scan CTA button
-            Button(
+            // Primary scan CTA button with loading support
+            AppButton(
+                text = if (isBarcodeMode) "Scan Work Order Barcode" else "Scan Work Order QR",
                 onClick = onScanQrClick,
-                colors = ButtonDefaults.buttonColors(containerColor = Primary),
-                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.7f),
-                contentPadding = PaddingValues(horizontal = tokens.screenPadding),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(tokens.buttonHeight * 1.15f)
-            ) {
-                Icon(
-                    imageVector = if (isBarcodeMode) Icons.Default.ViewWeek else Icons.Default.QrCodeScanner,
-                    contentDescription = null,
-                    tint = whiteBg,
-                    modifier = Modifier.size(tokens.iconSize)
-                )
-                Spacer(modifier = Modifier.width(tokens.extraPadding * 0.8f))
-                Text(
-                    text = if (isBarcodeMode) "Scan Work Order Barcode" else "Scan Work Order QR",
-                    fontSize = tokens.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = whiteBg
-                )
-            }
+                isLoading = isScanningLoading,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             HorizontalDivider(thickness = 1.dp, color = grey_border)
 
@@ -896,23 +895,136 @@ private fun QrScannerCornerBrackets(
     Canvas(modifier = Modifier.fillMaxSize()) {
         val len = bracketLength.toPx()
         val stroke = strokeWidth.toPx()
-        val inset = stroke / 2f
+        val offset = stroke / 2f
+        val cornerRadius = 12.dp.toPx()
 
-        // Top-left bracket
-        drawLine(bracketColor, Offset(inset, inset), Offset(len, inset), stroke, StrokeCap.Round)
-        drawLine(bracketColor, Offset(inset, inset), Offset(inset, len), stroke, StrokeCap.Round)
+        // Draw attractive glowing/styled L-shaped corner frames with padding inset
+        val w = size.width
+        val h = size.height
 
-        // Top-right bracket
-        drawLine(bracketColor, Offset(size.width - len, inset), Offset(size.width - inset, inset), stroke, StrokeCap.Round)
-        drawLine(bracketColor, Offset(size.width - inset, inset), Offset(size.width - inset, len), stroke, StrokeCap.Round)
+        // Top-Left Corner
+        drawLine(bracketColor, Offset(offset, offset + cornerRadius), Offset(offset, offset), stroke, StrokeCap.Round)
+        drawLine(bracketColor, Offset(offset, offset), Offset(offset + cornerRadius, offset), stroke, StrokeCap.Round)
 
-        // Bottom-left bracket
-        drawLine(bracketColor, Offset(inset, size.height - inset), Offset(len, size.height - inset), stroke, StrokeCap.Round)
-        drawLine(bracketColor, Offset(inset, size.height - len), Offset(inset, size.height - inset), stroke, StrokeCap.Round)
+        // Top-Right Corner
+        drawLine(bracketColor, Offset(w - offset - cornerRadius, offset), Offset(w - offset, offset), stroke, StrokeCap.Round)
+        drawLine(bracketColor, Offset(w - offset, offset), Offset(w - offset, offset + cornerRadius), stroke, StrokeCap.Round)
 
-        // Bottom-right bracket
-        drawLine(bracketColor, Offset(size.width - len, size.height - inset), Offset(size.width - inset, size.height - inset), stroke, StrokeCap.Round)
-        drawLine(bracketColor, Offset(size.width - inset, size.height - len), Offset(size.width - inset, size.height - inset), stroke, StrokeCap.Round)
+        // Bottom-Left Corner
+        drawLine(bracketColor, Offset(offset, h - offset - cornerRadius), Offset(offset, h - offset), stroke, StrokeCap.Round)
+        drawLine(bracketColor, Offset(offset, h - offset), Offset(offset + cornerRadius, h - offset), stroke, StrokeCap.Round)
+
+        // Bottom-Right Corner
+        drawLine(bracketColor, Offset(w - offset - cornerRadius, h - offset), Offset(w - offset, h - offset), stroke, StrokeCap.Round)
+        drawLine(bracketColor, Offset(w - offset, h - offset - cornerRadius), Offset(w - offset, h - offset), stroke, StrokeCap.Round)
+    }
+}
+@Composable
+private fun ScanFramePreview(isBarcodeMode: Boolean) {
+    val tokens = LocalAppTokens.current
+    val transition = rememberInfiniteTransition(label = "preview_line")
+    val progress by transition.animateFloat(
+        initialValue = 0.18f,
+        targetValue = 0.82f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "preview_line_progress"
+    )
+
+    // Tinted background tile
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(tokens.cardCornerRadius * 1.8f))
+            .background(primary_light)
+            .padding(tokens.screenPadding),
+        contentAlignment = Alignment.Center
+    ) {
+        val frameModifier = if (isBarcodeMode) {
+            Modifier
+                .fillMaxWidth()
+                .height(tokens.cardHeight * 1.5f)
+        } else {
+            Modifier.size(tokens.cardHeight * 2.2f)
+        }
+
+        Box(modifier = frameModifier, contentAlignment = Alignment.Center) {
+            val codeModifier = if (isBarcodeMode) {
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = tokens.screenPadding)
+                    .height(tokens.cardHeight * 0.95f)
+            } else {
+                Modifier.size(tokens.cardHeight * 1.35f)
+            }
+
+            // White tile holding the code image
+            Surface(
+                modifier = codeModifier,
+                shape = RoundedCornerShape(tokens.cardCornerRadius * 1.2f),
+                color = whiteBg
+            ) {
+                Icon(
+                    painter = painterResource(
+                        if (isBarcodeMode) R.drawable.ic_barcode else R.drawable.ic_qr
+                    ),
+                    contentDescription = if (isBarcodeMode) "Work Order Barcode" else "Work Order QR",
+                    tint = title_color,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(tokens.extraPadding)
+                )
+            }
+
+            // Corner brackets, glow and animated scan line
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val stroke = (tokens.extraPadding * 0.35f).toPx()
+                val inset = stroke
+                val arm = (tokens.cardCornerRadius * 2.1f).toPx()
+                val radius = (tokens.cardCornerRadius * 1.4f).toPx()
+
+                val corners = Path().apply {
+                    listOf(inset, size.width - inset).forEach { x ->
+                        val dirX = if (x == inset) 1f else -1f
+                        listOf(inset, size.height - inset).forEach { y ->
+                            val dirY = if (y == inset) 1f else -1f
+                            moveTo(x, y + arm * dirY)
+                            lineTo(x, y + radius * dirY)
+                            quadraticTo(x, y, x + radius * dirX, y)
+                            lineTo(x + arm * dirX, y)
+                        }
+                    }
+                }
+                val gradient = Brush.linearGradient(
+                    colors = listOf(Primary, chartViolet),
+                    start = Offset.Zero,
+                    end = Offset(size.width, size.height)
+                )
+                drawPath(corners, gradient, style = Stroke(stroke, cap = StrokeCap.Round))
+
+                val lineY = size.height * progress
+                val side = size.width * 0.1f
+                val trail = size.height * 0.12f
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Primary.copy(alpha = 0.22f)),
+                        startY = lineY - trail,
+                        endY = lineY
+                    ),
+                    topLeft = Offset(side, lineY - trail),
+                    size = Size(size.width - side * 2f, trail)
+                )
+                drawLine(
+                    color = Primary,
+                    start = Offset(side, lineY),
+                    end = Offset(size.width - side, lineY),
+                    strokeWidth = stroke * 0.5f,
+                    cap = StrokeCap.Round
+                )
+            }
+        }
     }
 }
 
@@ -1427,27 +1539,25 @@ private fun AssignedProductionTaskCard(workOrder: WorkOrderVerifiedUi) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = stageBoxShape,
-                color = yellowBg,
-                border = BorderStroke(1.dp, yellowText.copy(alpha = 0.25f))
+                color = primary_light
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(tokens.extraPadding),
+                        .padding(tokens.screenPadding),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        modifier = Modifier.size(tokens.fieldHeight * 0.95f),
+                        modifier = Modifier.size(tokens.fieldHeight * 2f),
                         shape = iconBoxShape,
-                        color = whiteBg,
-                        border = BorderStroke(1.dp, yellowText.copy(alpha = 0.25f))
+                        color = whiteBg
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.ContentCut,
+                                painter = painterResource(id = getStageDrawableRes(workOrder.assignedStage)),
                                 contentDescription = workOrder.assignedStage,
-                                tint = yellowText,
-                                modifier = Modifier.size(tokens.iconSize)
+                                tint = Primary,
+                                modifier = Modifier.size(tokens.iconSize*2)
                             )
                         }
                     }
@@ -1475,7 +1585,7 @@ private fun AssignedProductionTaskCard(workOrder: WorkOrderVerifiedUi) {
                         text = "Active Task",
                         fontSize = tokens.caption,
                         fontWeight = FontWeight.Medium,
-                        color = yellowText
+                        color = Primary
                     )
                 }
             }
@@ -1622,7 +1732,7 @@ private fun ReadyToScanBadge(text: String) {
 @Composable
 private fun IconPillBadge(
     text: String,
-    icon: ImageVector,
+    icon: ImageVector?=null,
     bgColor: Color,
     textColor: Color,
     borderColor: Color
@@ -1642,12 +1752,14 @@ private fun IconPillBadge(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.45f)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = textColor,
-            modifier = Modifier.size(tokens.iconSize * 0.78f)
-        )
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = textColor,
+                modifier = Modifier.size(tokens.iconSize * 0.78f)
+            )
+        }
         Text(
             text = text,
             fontSize = tokens.label,
@@ -1818,14 +1930,14 @@ private fun QrScannerCameraDialog(
                                 }
                             },
                         shape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f),
-                        color = if (isFlashOn) chartAmber else title_color,
-                        border = BorderStroke(1.dp, if (isFlashOn) chartAmber else statLogoBg)
+                        color = if (isFlashOn) Primary else title_color,
+                        border = BorderStroke(1.dp, if (isFlashOn) Primary else statLogoBg)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (isFlashOn) Icons.Default.FlashOn else Icons.Default.FlashOff,
                                 contentDescription = "Toggle Flashlight",
-                                tint = if (isFlashOn) blackTitle else whiteBg,
+                                tint = whiteBg,
                                 modifier = Modifier.size(tokens.iconSize)
                             )
                         }
@@ -1869,7 +1981,7 @@ private fun QrScannerCameraDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         QrScannerCornerBrackets(
-                            bracketColor = chartAmber,
+                            bracketColor = Primary,
                             bracketLength = tokens.screenPadding * 1.4f,
                             strokeWidth = 3.dp
                         )
@@ -1891,8 +2003,8 @@ private fun QrScannerCameraDialog(
                                 brush = Brush.horizontalGradient(
                                     colors = listOf(
                                         Color.Transparent,
-                                        chartAmber,
-                                        chartAmber,
+                                        Primary,
+                                        Primary,
                                         Color.Transparent
                                     )
                                 ),
@@ -2272,22 +2384,6 @@ private fun CameraPreviewSurface(
     )
 }
 
-private fun sampleRecentScans(): List<RecentScanUi> = listOf(
-    RecentScanUi(
-        workOrderNumber = "WO-2026-0041",
-        customerName = "St. Xavier High School",
-        stage = "Cutting",
-        status = "Completed",
-        scannedTime = "10:15 AM"
-    ),
-    RecentScanUi(
-        workOrderNumber = "WO-2026-0039",
-        customerName = "Greenfield Intl. School",
-        stage = "Cutting",
-        status = "Completed",
-        scannedTime = "09:05 AM"
-    )
-)
 
 /**
  * Bottom Sheet displaying dynamic response fields from piece-lookup API.
@@ -2518,12 +2614,69 @@ fun WorkOrderVerifiedSheetContent(
                         )
                     }
 
-                    // Logged-in employee details from current user session
+                    // Highlighted assigned stage box with dynamic stage icon
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(tokens.cardCornerRadius * 0.75f),
+                        color = primary_light
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(tokens.screenPadding),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(tokens.fieldHeight * 2f),
+                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+                                color = whiteBg
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        painter = painterResource(id = getStageDrawableRes(currentPendingStageName)),
+                                        contentDescription = currentPendingStageName,
+                                        tint = Primary,
+                                        modifier = Modifier.size(tokens.iconSize * 2)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(tokens.extraPadding))
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.15f)
+                            ) {
+                                Text(
+                                    text = "Assigned Stage (Auto-assigned)",
+                                    fontSize = tokens.caption,
+                                    color = TextSecondary
+                                )
+                                Text(
+                                    text = currentPendingStageName,
+                                    fontSize = tokens.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextPrimary
+                                )
+                            }
+
+                            Text(
+                                text = "Active Task",
+                                fontSize = tokens.caption,
+                                fontWeight = FontWeight.Medium,
+                                color = Primary
+                            )
+                        }
+                    }
+
+                    val activeOperatorName = operatorName.takeIf { it.isNotBlank() } ?: "-"
+                    val activeOperatorId = workerBarcode.takeIf { it.isNotBlank() } ?: "-"
+
                     InfoTwoColumnRow(
-                        leftLabel = "Logged-in Employee",
-                        leftValue = operatorName.ifBlank { "Operator" },
+                        leftLabel = "Operator Name",
+                        leftValue = activeOperatorName,
                         rightLabel = "Employee ID",
-                        rightValue = workerBarcode.ifBlank { "-" }
+                        rightValue = activeOperatorId
                     )
 
                     InfoTwoColumnRow(

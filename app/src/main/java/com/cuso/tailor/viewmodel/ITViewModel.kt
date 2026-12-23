@@ -79,7 +79,7 @@ private const val ALL_USERS_URL = "/api/users/view-all"
 
 // --- IT Service Desk Endpoints ---
 private const val IT_TICKET_DASHBOARD_URL = "/api/it/tickets/dashboard"
-private const val IT_TICKETS_URL = "/api/it/tickets/create"
+private const val IT_TICKETS_URL = "/api/it/tickets"
 
 
 @HiltViewModel

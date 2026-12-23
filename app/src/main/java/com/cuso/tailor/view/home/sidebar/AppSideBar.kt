@@ -1409,6 +1409,7 @@ fun QuickAccessPanel(
 
     val items = remember {
         listOf(
+            QuickAccessItem("Scanner", R.drawable.ic_qr, "sales_product_scanner"),
             QuickAccessItem("Create Order", R.drawable.ic_document, "create_order"),
             QuickAccessItem("Add Customer", R.drawable.ic_user, "create_customer"),
             QuickAccessItem("Receive Payment", R.drawable.ic_close_circle, "finance_payments_received"),
@@ -1416,8 +1417,7 @@ fun QuickAccessPanel(
             QuickAccessItem("Delivery", R.drawable.ic_delivery, "logistics_delivery"),
             QuickAccessItem("Employee ", R.drawable.ic_users, "hr_all_employees"),
             QuickAccessItem("Inventory", R.drawable.ic_clip_pad, "inventory_items"),
-            QuickAccessItem("View Reports", R.drawable.ic_report, "reports_sales"),
-            QuickAccessItem("Add", R.drawable.ic_add, "quick_add")
+            QuickAccessItem("View Reports", R.drawable.ic_report, "reports_sales")
         )
     }
 
@@ -1427,7 +1427,7 @@ fun QuickAccessPanel(
         state = sheetState,
         onStateChange = { sheetState = it },
         collapsedFraction = 0.55f,
-        expandedFraction = FULL_FRACTION,
+        expandedFraction = 0.70f,
         dragCloseEnabled = false,
         scrollableContent = false,
         sheetBackgroundColor = whiteBg,
@@ -1676,7 +1676,7 @@ private fun ModulesPanelContent(
         state = sheetState,
         onStateChange = { sheetState = it },
         collapsedFraction = 0.55f,
-        expandedFraction = FULL_FRACTION,
+        expandedFraction = 0.70f,
         dragCloseEnabled = false,
         scrollableContent = false,
         sheetBackgroundColor = Color(0xFFFAFAFB),

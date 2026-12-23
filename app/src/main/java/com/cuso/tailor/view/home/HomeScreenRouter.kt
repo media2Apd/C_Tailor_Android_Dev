@@ -7335,7 +7335,6 @@ private fun ItRouter(
                     assetId = validAssetId,
                     viewModel = itViewModel,
                     onNavigateBack = {
-                        onAssetIdSelected(null)
                         onGoBack()
                     },
                     onNavigateDevice = { deviceId ->

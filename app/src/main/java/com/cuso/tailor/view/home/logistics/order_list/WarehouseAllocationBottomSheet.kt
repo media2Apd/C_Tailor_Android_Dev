@@ -90,8 +90,8 @@ fun WarehouseAllocationBottomSheet(
     SmoothBottomSheet(
         state = sheetState,
         onStateChange = onStateChange,
-        collapsedFraction = 0.88f,
-        expandedFraction = 0.95f,
+        collapsedFraction = 0.55f,
+        expandedFraction = 0.70f,
         dragCloseEnabled = true,
         scrollableContent = true,
         sheetBackgroundColor = whiteBg,

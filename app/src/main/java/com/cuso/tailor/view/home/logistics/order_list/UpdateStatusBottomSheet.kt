@@ -86,8 +86,8 @@ fun UpdateOrderStatusBottomSheet(
     SmoothBottomSheet(
         state = sheetState,
         onStateChange = onStateChange,
-        collapsedFraction = 0.82f,
-        expandedFraction = 0.94f,
+        collapsedFraction = 0.55f,
+        expandedFraction = 0.70f,
         dragCloseEnabled = true,
         scrollableContent = true,
         sheetBackgroundColor = whiteBg,

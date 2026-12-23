@@ -717,7 +717,7 @@ fun ReceivePaymentSheet(
     SmoothBottomSheet(
         state = sheetState,
         onStateChange = onStateChange,
-        collapsedFraction = 0.60f,
+        collapsedFraction = 0.55f,
         topInset = 66.dp,
         onDismissRequest = onDismiss,
         onBlurScrimChange = onBlurScrimChange

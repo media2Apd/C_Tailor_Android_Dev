@@ -47,11 +47,14 @@ android {
         debug {
             isDebuggable = true
             isMinifyEnabled = false
+            configure<com.google.firebase.perf.plugin.FirebasePerfExtension> {
+                setInstrumentationEnabled(false)
+            }
 
             buildConfigField(
                 "String",
                 "BASE_URL",
-                "\"http://192.168.88.4:5000/\""
+                "\"http://192.168.88.20:5000/\""
             )
         }
 
@@ -69,6 +72,19 @@ android {
                 "String",
                 "BASE_URL",
                 "\"https://tailorapi.cusotechnologies.com/\""
+            )
+        }
+
+        // Local fast-startup test variant (R8 minified, no debug/studio agents, local BASE_URL)
+        create("fastLocal") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+
+            buildConfigField(
+                "String",
+                "BASE_URL",
+                "\"http://192.168.88.4:5000/\""
             )
         }
     }
@@ -100,8 +116,7 @@ dependencies {
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.foundation.layout)
     implementation(libs.androidx.compose.material)
-    implementation(libs.androidx.compose.material3.lint)
-    implementation(libs.androidx.compose.remote.creation.core)
+    lintChecks(libs.androidx.compose.material3.lint)
     implementation(libs.androidx.compose.runtime)
     implementation(libs.androidx.compose.runtime.livedata)
     implementation(libs.androidx.compose.ui)
@@ -119,8 +134,9 @@ dependencies {
     // Navigation
     implementation(libs.androidx.navigation.compose)
 
-    // Splash
+    // Splash & ART Baseline Profile Installer
     implementation(libs.androidx.core.splashscreen)
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation(libs.androidx.room3.common.jvm)
     implementation(libs.litert.api)
 

@@ -256,7 +256,7 @@ fun BatchMeasurementDetailsScreen(
                 batchSummary.status.equals("Partially Completed", ignoreCase = true) ||
                 batchSummary.status.equals("Completed", ignoreCase = true)
     }
-    val actionButtonLabel = if (isPartialOrCompleted) "Re-measurement" else "Measurement"
+    val actionButtonLabel = if (isPartialOrCompleted) "Edit measurement" else "Measurement"
     val actionButtonIcon = if (isPartialOrCompleted) Icons.Default.Refresh else Icons.Default.Straighten
 
     Box(
@@ -855,7 +855,7 @@ fun BatchMeasurementDetailsScreen(
                         }
 
                         Text(
-                            text = student.name.ifBlank { "Student Details" },
+                            text = student.name.ifBlank { "" },
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = title_color,
@@ -906,56 +906,64 @@ fun BatchMeasurementDetailsScreen(
                         color = TextSecondary
                     )
 
-                    // Filter chips for garments
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val isAllSelected = selectedGarmentFilterId == null
-                        Box(
+                    // Filter tabs for garments
+                    if (student.assignedGarments.isNotEmpty()) {
+                        Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
-                                .border(
-                                    1.dp,
-                                    if (isAllSelected) Primary else grey_border,
-                                    RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
-                                )
-                                .background(if (isAllSelected) primary_light else whiteBg)
-                                .clickable { selectedGarmentFilterId = null }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "All Garments ($totalGarments)",
-                                fontSize = tokens.caption,
-                                fontWeight = if (isAllSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (isAllSelected) Primary else title_color
-                            )
-                        }
-
-                        student.assignedGarments.forEach { garment ->
-                            val isSelected = selectedGarmentFilterId == garment.id
-                            val garmentTitle = garment.garmentName.ifBlank { "Garment" }
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) Primary else grey_border,
-                                        RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                            // Show "All Garments" tab only when more than 1 garment is assigned
+                            if (student.assignedGarments.size > 1) {
+                                val isAllSelected = selectedGarmentFilterId == null
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                        .border(
+                                            1.dp,
+                                            if (isAllSelected) Primary else grey_border,
+                                            RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                                        )
+                                        .background(if (isAllSelected) primary_light else whiteBg)
+                                        .clickable { selectedGarmentFilterId = null }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = "All Garments ($totalGarments)",
+                                        fontSize = tokens.caption,
+                                        fontWeight = if (isAllSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (isAllSelected) Primary else title_color
                                     )
-                                    .background(if (isSelected) primary_light else whiteBg)
-                                    .clickable { selectedGarmentFilterId = garment.id }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    text = garmentTitle,
-                                    fontSize = tokens.caption,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (isSelected) Primary else title_color,
-                                    maxLines = 1
-                                )
+                                }
+                            }
+
+                            // Show each assigned garment as an individual tab
+                            student.assignedGarments.forEach { garment ->
+                                // Highlight the single garment tab by default when only 1 garment exists
+                                val isSelected = selectedGarmentFilterId == garment.id ||
+                                        (student.assignedGarments.size == 1 && selectedGarmentFilterId == null)
+                                val garmentTitle = garment.garmentName.ifBlank { "Garment" }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
+                                        .border(
+                                            1.dp,
+                                            if (isSelected) Primary else grey_border,
+                                            RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
+                                        )
+                                        .background(if (isSelected) primary_light else whiteBg)
+                                        .clickable { selectedGarmentFilterId = garment.id }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = garmentTitle,
+                                        fontSize = tokens.caption,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (isSelected) Primary else title_color,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
@@ -1106,7 +1114,7 @@ fun BatchMeasurementDetailsScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Request Re-measurement",
+                            text = "Edit measurement",
                             fontSize = tokens.bodySmall,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1224,7 +1232,7 @@ private fun BatchGroupAccordionCard(
                 ) {
                     Text(
                         text = if (isBatchCompletedOrPartial) {
-                            "Re-measurement ($groupTitle)"
+                            "Edit measurement ($groupTitle)"
                         } else {
                             "Measurement ($groupTitle)"
                         },

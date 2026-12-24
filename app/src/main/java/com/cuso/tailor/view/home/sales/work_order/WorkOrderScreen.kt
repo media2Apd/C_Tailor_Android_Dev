@@ -28,6 +28,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -119,6 +120,7 @@ import com.cuso.tailor.ui.theme.badgeGrey
 import com.cuso.tailor.ui.theme.blackTitle
 import com.cuso.tailor.ui.theme.chartViolet
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.cuso.tailor.ui.theme.greenBg
@@ -963,19 +965,33 @@ private fun ScanFramePreview(isBarcodeMode: Boolean) {
             // White tile holding the code image
             Surface(
                 modifier = codeModifier,
-                shape = RoundedCornerShape(tokens.cardCornerRadius * 1.2f),
+                shape = RoundedCornerShape(tokens.cardCornerRadius),
                 color = whiteBg
             ) {
-                Icon(
-                    painter = painterResource(
-                        if (isBarcodeMode) R.drawable.ic_barcode else R.drawable.ic_qr
-                    ),
-                    contentDescription = if (isBarcodeMode) "Work Order Barcode" else "Work Order QR",
-                    tint = title_color,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(tokens.extraPadding)
-                )
+                if (isBarcodeMode) {
+                    // Fill horizontal bounds in barcode mode so start/end padding stays compact and uniform
+                    Image(
+                        painter = painterResource(R.drawable.ic_barcode),
+                        contentDescription = "Work Order Barcode",
+                        colorFilter = ColorFilter.tint(title_color),
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(
+                                horizontal = tokens.extraPadding * 0.7f,
+                                vertical = tokens.extraPadding * 0.85f
+                            )
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_qr),
+                        contentDescription = "Work Order QR",
+                        tint = title_color,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(tokens.extraPadding)
+                    )
+                }
             }
 
             // Corner brackets, glow and animated scan line

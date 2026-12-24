@@ -376,37 +376,38 @@ private fun OrderOverviewContent(
                     color = title_color
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val statusBg = if (isCancelled) redBg else greenBg
-                    val statusColor = if (isCancelled) redText else darkGreenBg
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(tokens.cardCornerRadius))
-                            .background(statusBg)
-                            .padding(horizontal = 12.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = status,
-                            fontSize = tokens.caption,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statusColor
-                        )
-                    }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val statusBg = if (isCancelled) redBg else greenBg
+                val statusColor = if (isCancelled) redText else darkGreenBg
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(tokens.cardCornerRadius))
-                            .background(primary_light)
-                            .padding(horizontal = 12.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = paymentType,
-                            fontSize = tokens.caption,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Primary
-                        )
-                    }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(tokens.cardCornerRadius))
+                        .background(statusBg)
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = status,
+                        fontSize = tokens.caption,
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusColor
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(tokens.cardCornerRadius))
+                        .background(primary_light)
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = paymentType,
+                        fontSize = tokens.caption,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Primary
+                    )
                 }
             }
 

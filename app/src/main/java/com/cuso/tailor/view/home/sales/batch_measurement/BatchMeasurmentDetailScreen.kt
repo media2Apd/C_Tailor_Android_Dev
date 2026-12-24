@@ -1,4 +1,4 @@
-@file:Suppress("SpellCheckingInspection","AssignedValueIsNeverRead")
+@file:Suppress("unused","SpellCheckingInspection","AssignedValueIsNeverRead")
 
 package com.cuso.tailor.view.home.sales.batch_measurement
 
@@ -15,8 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -24,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,7 +47,7 @@ import com.cuso.tailor.viewmodel.SettingsViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
-
+import com.cuso.tailor.R
 private data class StudentFieldUiItem(
     val fieldId: String,
     val fieldName: String,
@@ -376,10 +375,10 @@ fun StudentMeasurementDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.6f))
-                            .background(yellowBg)
+                            .background(redBg)
                             .border(
                                 1.dp,
-                                orangeText.copy(alpha = 0.5f),
+                                redText,
                                 RoundedCornerShape(tokens.cardCornerRadius * 0.6f)
                             )
                             .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding),
@@ -387,16 +386,16 @@ fun StudentMeasurementDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding * 0.8f)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Lock,
+                            painter = painterResource(R.drawable.ic_lock),
                             contentDescription = null,
-                            tint = orangeText,
+                            tint = redText,
                             modifier = Modifier.size(tokens.iconSize)
                         )
                         Text(
-                            text = "Measurement already in production. You can't edit it.",
+                            text = "Production locked. Measurements are Read only",
                             fontSize = tokens.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = orangeText
+                            color = redText
                         )
                     }
                 }
@@ -445,39 +444,39 @@ fun StudentMeasurementDetailScreen(
                         }
 
                         // Mark As Unavailable Button (disabled when in production)
-                        OutlinedButton(
-                            onClick = { if (!isInProduction) onMarkUnavailable(activeStudent) },
-                            enabled = !isInProduction,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(tokens.buttonHeight),
-                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
-                            border = BorderStroke(1.dp, if (isInProduction) disabled else redBg),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (isInProduction) light_grey else redBg.copy(alpha = 0.5f),
-                                contentColor = if (isInProduction) mutedText else redText,
-                                disabledContainerColor = light_grey,
-                                disabledContentColor = mutedText
-                            )
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = null,
-                                    tint = redText,
-                                    modifier = Modifier.size(tokens.iconSize)
-                                )
-                                Text(
-                                    text = "Mark As Unavailable",
-                                    fontSize = tokens.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = redText
-                                )
-                            }
-                        }
+//                        OutlinedButton(
+//                            onClick = { if (!isInProduction) onMarkUnavailable(activeStudent) },
+//                            enabled = !isInProduction,
+//                            modifier = Modifier
+//                                .fillMaxWidth()
+//                                .height(tokens.buttonHeight),
+//                            shape = RoundedCornerShape(tokens.cardCornerRadius * 0.5f),
+//                            border = BorderStroke(1.dp, if (isInProduction) disabled else redBg),
+//                            colors = ButtonDefaults.outlinedButtonColors(
+//                                containerColor = if (isInProduction) light_grey else redBg.copy(alpha = 0.5f),
+//                                contentColor = if (isInProduction) mutedText else redText,
+//                                disabledContainerColor = light_grey,
+//                                disabledContentColor = mutedText
+//                            )
+//                        ) {
+//                            Row(
+//                                verticalAlignment = Alignment.CenterVertically,
+//                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+//                            ) {
+//                                Icon(
+//                                    imageVector = Icons.Default.CheckCircle,
+//                                    contentDescription = null,
+//                                    tint = redText,
+//                                    modifier = Modifier.size(tokens.iconSize)
+//                                )
+//                                Text(
+//                                    text = "Mark As Unavailable",
+//                                    fontSize = tokens.bodySmall,
+//                                    fontWeight = FontWeight.Medium,
+//                                    color = redText
+//                                )
+//                            }
+//                        }
                     }
                 }
             }

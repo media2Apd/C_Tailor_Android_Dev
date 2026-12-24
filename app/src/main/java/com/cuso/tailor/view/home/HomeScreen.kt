@@ -166,6 +166,7 @@ import com.cuso.tailor.view.composable.DataCardProgressBar
 import com.cuso.tailor.view.home.subscriptions.TrialExpiredBlockScreen
 import com.cuso.tailor.view.home.subscriptions.formatTrialEndDate
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.yield
 import com.cuso.tailor.view.home.search.GlobalSearchScreen
 import com.cuso.tailor.view.home.topBarEvents.BusinessAgendaScreen
 import com.cuso.tailor.view.home.topBarEvents.NotificationsScreen
@@ -186,6 +187,7 @@ import com.cuso.tailor.model.sales.*
 import com.cuso.tailor.view.home.sales.work_order.WorkOrderScanScreen
 import com.cuso.tailor.viewmodel.MeasurementsViewModel
 import com.cuso.tailor.viewmodel.ProfileUiState
+import kotlin.time.Duration.Companion.milliseconds
 
 // EntryPoint to access Room AppDatabase
 @EntryPoint
@@ -198,10 +200,48 @@ val LeadPrimarySoft = light_blue_border
 val LeadmutedText = mutedText
 
 @RequiresApi(Build.VERSION_CODES.O)
+@Composable
+fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSizeClass) {
+    val tokens = getAdaptiveTokens(widthSizeClass)
+    var isHomeContentReady by remember { mutableStateOf(false) }
+
+    // Draw Frame 1 immediately so the OS splash screen dismisses under 2 seconds
+    LaunchedEffect(Unit) {
+        yield()
+        isHomeContentReady = true
+    }
+
+    if (!isHomeContentReady) {
+        CompositionLocalProvider(LocalAppTokens provides tokens) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Primary_background),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    color = Primary,
+                    modifier = Modifier.size(tokens.iconSize * 1.6f)
+                )
+            }
+        }
+        return
+    }
+
+    HomeScreenContentRoot(
+        navController = navController,
+        widthSizeClass = widthSizeClass
+    )
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
 @SuppressLint("UnrememberedGetBackStackEntry", "SuspiciousIndentation")
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
-fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSizeClass) {
+private fun HomeScreenContentRoot(
+    navController: NavHostController,
+    widthSizeClass: WindowWidthSizeClass
+) {
 
     val permissionViewModel: PermissionViewModel = hiltViewModel()
     val myPermissions by permissionViewModel.myPermissions.collectAsStateWithLifecycle()
@@ -616,10 +656,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "finance_tax_rates",
             "finance_add_tax_group",
             "finance_create_customer",
-            "finance_suppliers",
-            "finance_supplier_detail",
-            "finance_suppliers",
-            "finance_supplier_detail",
             "finance_create_supplier",
             "finance_create_sales_invoice",
             "finance_bank_accounts",
@@ -648,13 +684,10 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "finance_cash_book_detail",
             // ── Inventory ──
             "inventory_dashboard",
-            "inventory_suppliers",
-            "inventory_supplier_detail",
             "inventory_create_supplier",
 
             // ── Inventory Core & Structure ──
             "inventory_items",
-            "inventory_picklist_detail",
             "inventory_create_package",
             "inventory_all_items",
             "inventory_create_item",
@@ -671,8 +704,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "inventory_transfer_order",
             "inventory_transfer_stock",
             "inventory_items_transfer_stock",
-            "inventory_packages",
-            "inventory_create_package",
             "inventory_package_detail",
 
             // ── Inventory Billing & Bills ──
@@ -734,8 +765,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "inventory_auto_reorder",
             "inventory_auto_reorder_detail",
             "inventory_auto_reorder_settings",
-            "inventory_safety_stock",
-            "inventory_safety_stock",
             "inventory_allocation_rules",
             "inventory_create_allocation",
             "inventory_pdf_templates",
@@ -756,8 +785,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "inventory_payables_credits",
             "inventory_credits",
             "inventory_procurement_credits",
-            "inventory_returns",
-            "inventory_procurement_returns",
             "inventory_multichannel_category_listing",
             "inventory_category_listing",
             "inventory_create_category",
@@ -795,15 +822,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "hr_payroll_salary_structure",
             "hr_payroll_salary_components",
             "hr_payroll_salary_components_create",
-            // Training Management Routes
-            "hr_training_management",
-            "hr_add_edit_program",
-            "hr_training_assignment_list",
-            "hr_assign_training_form",
-            "hr_training_management",
-            "hr_add_edit_program",
-            "hr_training_assignment_list",
-            "hr_assign_training_form",
             "hr_organization_structure",
 
             // Salary Template Routes
@@ -828,8 +846,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "hr_view_leave_type",
             "hr_leave_policies",
             "hr_piece_rate_setup",
-
-            "hr_document_categories",
             "hr_add_document_category",
             // Exit Management, Clearance & Settlement routes
             "hr_exit_management",
@@ -845,8 +861,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
 
             // ── Logistics ──
             "logistics_dashboard",
-            "logistics_orders",
-            "logistics_order_detail",
             "logistics_delivery",
             "logistics_dispatched",
             "delivery_detail",
@@ -871,7 +885,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "security_create_user",
             "security_roles",
             "security_data_backup",
-            "security_recovery",
             "security_api_integration",
             "security_api_logs",
             "security_api_log_detail",
@@ -939,8 +952,6 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
             "service_order_overview",
             "services_customer_complaints",
             "complaint_detail",
-            "services_customer_feedback",
-            "feedback_detail",
             "services_production_pipeline",
             "services_qc_delivery",
             "services_assignment_mode",
@@ -1448,10 +1459,11 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
         roleName == "owner" || roleName == "admin" || roleName == "organization admin"
     }
 
-    // Clear cached subscription state on logout so the next login starts clean
+    // Clear cached fast-launch and subscription state on logout so the next login starts clean
     LaunchedEffect(isLoggedOut) {
         if (isLoggedOut) {
-            trialPrefs.edit {clear()}
+            context.getSharedPreferences("cuso_fast_launch", Context.MODE_PRIVATE).edit { clear() }
+            trialPrefs.edit { clear() }
         }
     }
 
@@ -1478,7 +1490,7 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
         if (trialEndEpochMs != null) {
             val remainingMs = trialEndEpochMs - System.currentTimeMillis()
             if (remainingMs > 0L) {
-                delay(remainingMs)
+                delay(remainingMs.milliseconds)
             }
             hasEndDateElapsed = true
             permissionViewModel.fetchPlanLimitsAndModules(forceRefreshModules = true)
@@ -1713,6 +1725,7 @@ fun HomeScreen(navController: NavHostController, widthSizeClass: WindowWidthSize
                             },
                             onAddClick = { showQuickAccessPanel = true },
                             onLogout = {
+                                context.getSharedPreferences("cuso_fast_launch", Context.MODE_PRIVATE).edit { clear() }
                                 navController.navigate("login") {
                                     popUpTo(0) { inclusive = true }
                                 }

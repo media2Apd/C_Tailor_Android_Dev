@@ -1185,7 +1185,7 @@ private fun StatusPill(text: String) {
             .border(1.dp, style.border, RoundedCornerShape(tokens.cardCornerRadius))
             .padding(horizontal = gap * 0.85f, vertical = gap * 0.25f)
     ) {
-        Text(text = text, fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = style.fg, maxLines = 1)
+        Text(text = text, fontSize = tokens.caption, fontWeight = FontWeight.Medium, color = style.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

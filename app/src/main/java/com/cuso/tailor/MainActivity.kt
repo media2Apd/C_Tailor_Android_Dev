@@ -11,14 +11,11 @@
 
 package com.cuso.tailor
 
-import android.Manifest
 import android.app.Activity
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
-import com.google.firebase.messaging.FirebaseMessaging
+import android.os.SystemClock
+import android.util.Log
+import androidx.core.view.doOnPreDraw
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -82,6 +79,7 @@ import androidx.lifecycle.lifecycleScope
 import com.cuso.tailor.database.AppDatabase
 import com.cuso.tailor.utils.CurrencyHelper
 import com.cuso.tailor.utils.LocalCurrencySymbol
+import android.content.Context
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.play.core.appupdate.AppUpdateInfo
@@ -92,21 +90,24 @@ import com.google.android.play.core.install.model.AppUpdateType
 import com.google.android.play.core.install.model.UpdateAvailability
 import androidx.core.net.toUri
 import com.cuso.tailor.repository.AccountSetupRedirectManager
-import com.cuso.tailor.view.composable.DeveloperModeBlockScreen
-import com.cuso.tailor.view.composable.ForceUpdateBlockScreen
+//import com.cuso.tailor.view.composable.DeveloperModeBlockScreen
+//import com.cuso.tailor.view.composable.ForceUpdateBlockScreen
 import com.cuso.tailor.view.composable.SetNewPasswordScreen
 import com.cuso.tailor.view.composable.TwoFactorSetupScreen
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.core.content.edit
+import kotlin.time.Duration.Companion.milliseconds
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     @Inject
-    lateinit var sessionManager: SessionManager
+    lateinit var sessionManager: dagger.Lazy<SessionManager>
 
-    // Inject AppDatabase to access SettingsDao for currency observation
+    // Inject AppDatabase lazily so Room is not opened synchronously on the Main Thread
     @Inject
-    lateinit var appDatabase: AppDatabase
+    lateinit var appDatabase: dagger.Lazy<AppDatabase>
 
     // Holds the authentication state
     private var isLoggedInState by mutableStateOf<Boolean?>(null)
@@ -212,38 +213,64 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        val tOnCreateStart = SystemClock.elapsedRealtime()
+        Log.d("SPLASH_TIMER", "1. onCreate start (process->Activity ms: ${tOnCreateStart - android.os.Process.getStartElapsedRealtime()})")
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-
-        // 1. Android 13+ (API 33+) Notification Runtime Permission Popup
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                ActivityCompat.requestPermissions(
-                    this,
-                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                    101
-                )
-            }
+        Log.d("SPLASH_TIMER", "2. after super.onCreate: +${SystemClock.elapsedRealtime() - tOnCreateStart}ms")
+        window.decorView.doOnPreDraw {
+            Log.d("SPLASH_TIMER", "4. first frame preDraw: +${SystemClock.elapsedRealtime() - tOnCreateStart}ms")
         }
 
-        // 2. Fetch FCM Token and Log it to Logcat
-        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-            if (task.isSuccessful) {
-                val token = task.result
-            }
+        // Read cached login flag synchronously (< 2ms) so subsequent launches exit splash immediately
+        val fastPrefs = getSharedPreferences("cuso_fast_launch", MODE_PRIVATE)
+        if (fastPrefs.getBoolean("has_cached", false)) {
+            isLoggedInState = fastPrefs.getBoolean("is_logged_in", false)
         }
 
         // Keep the OS splash screen visible only until local login state is resolved
+        var loggedKeepDone = false
         splashScreen.setKeepOnScreenCondition {
-            !isDeveloperModeOn && !isForceUpdateBlocked && isLoggedInState == null
+            val keep = !isDeveloperModeOn && !isForceUpdateBlocked && isLoggedInState == null
+            if (!keep && !loggedKeepDone) {
+                loggedKeepDone = true
+                Log.d("SPLASH_TIMER", "3. splash keepCondition=false: +${SystemClock.elapsedRealtime() - tOnCreateStart}ms")
+            }
+            keep
         }
 
-        // Resolve authentication state immediately on background thread
+        // Cap splash wait at 1400ms max, then reconcile actual session state in the background
         lifecycleScope.launch {
-            isLoggedInState = withContext(Dispatchers.IO) {
-                sessionManager.isLoggedIn()
+            val timedResult = withContext(Dispatchers.IO) {
+                withTimeoutOrNull(100L.milliseconds) {
+                    try {
+                        sessionManager.get().isLoggedIn()
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+            }
+            if (timedResult != null) {
+                fastPrefs.edit {
+                    putBoolean("has_cached", true)
+                        .putBoolean("is_logged_in", timedResult)
+                }
+                isLoggedInState = timedResult
+            } else {
+                // Release splash immediately using cached value, then finish real check in background
+                isLoggedInState = fastPrefs.getBoolean("is_logged_in", false)
+                val actualLoggedIn = withContext(Dispatchers.IO) {
+                    try {
+                        sessionManager.get().isLoggedIn()
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+                fastPrefs.edit {
+                    putBoolean("has_cached", true)
+                        .putBoolean("is_logged_in", actualLoggedIn)
+                }
+                isLoggedInState = actualLoggedIn
             }
         }
 
@@ -259,9 +286,13 @@ class MainActivity : ComponentActivity() {
         isDeveloperModeOn = checkDeveloperMode()
 
         setContent {
-            // Initialize observers and update check after first composition
+            // Initialize Room observers and defer Play Core update check off startup frames
             LaunchedEffect(Unit) {
-                CurrencyHelper.startObserving(appDatabase.settingsDao(), lifecycleScope)
+                val settingsDao = withContext(Dispatchers.IO) {
+                    appDatabase.get().settingsDao()
+                }
+                CurrencyHelper.startObserving(settingsDao, lifecycleScope)
+                kotlinx.coroutines.delay(1000L.milliseconds)
                 appUpdateManager = AppUpdateManagerFactory.create(this@MainActivity)
                 if (!isDeveloperModeOn) {
                     checkForForceUpdate()
@@ -393,8 +424,28 @@ fun AppNav(
     val startDestination = if (startLoggedIn) "home" else "login?message={message}"
     var sessionExpiredMessage by remember { mutableStateOf<String?>(null) }
 
+    // Sync route if background session check resolves differently from cached state
+    LaunchedEffect(startLoggedIn) {
+        val currentRoute = navController.currentDestination?.route.orEmpty()
+        if (startLoggedIn && currentRoute.startsWith("login")) {
+            navController.navigate("home") {
+                popUpTo(0) { inclusive = true }
+                launchSingleTop = true
+            }
+        } else if (!startLoggedIn && currentRoute == "home") {
+            navController.navigate("login?message=") {
+                popUpTo(0) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         AuthEventManager.sessionExpiredEvent.collect { message ->
+            activity.getSharedPreferences("cuso_fast_launch", Context.MODE_PRIVATE)
+                .edit {
+                    clear()
+                }
             sessionExpiredMessage = message.ifBlank { SESSION_EXPIRED_DEFAULT_MESSAGE }
         }
     }

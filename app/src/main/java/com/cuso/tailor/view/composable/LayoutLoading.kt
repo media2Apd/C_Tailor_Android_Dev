@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
@@ -301,7 +302,7 @@ private fun DrawScope.drawPathWithBlurShadow(
         drawIntoCanvas { canvas ->
             val paint = Paint().apply {
                 color = shadowColor
-                asFrameworkPaint().apply {
+                nativePaint.apply {
                     isAntiAlias = true
                     maskFilter = BlurMaskFilter(blur.coerceAtLeast(0.5f), BlurMaskFilter.Blur.NORMAL)
                 }

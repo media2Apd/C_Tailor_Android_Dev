@@ -57,8 +57,19 @@ import com.cuso.tailor.model.inventory.PoReceiveSummaryDto
 import com.cuso.tailor.model.inventory.PurchaseReceiveItem
 import com.cuso.tailor.model.inventory.ReceiveHistoryByPoResponse
 import com.cuso.tailor.ui.theme.Primary
+import com.cuso.tailor.ui.theme.Primary_background
+import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
+import com.cuso.tailor.ui.theme.greenBg
+import com.cuso.tailor.ui.theme.greentext
 import com.cuso.tailor.ui.theme.headerGrey
+import com.cuso.tailor.ui.theme.iconMuted
+import com.cuso.tailor.ui.theme.light_grey
+import com.cuso.tailor.ui.theme.mutedText
+import com.cuso.tailor.ui.theme.primary_light
 import com.cuso.tailor.ui.theme.sectionBorder
+import com.cuso.tailor.ui.theme.title_color
+import com.cuso.tailor.ui.theme.whiteBg
 import com.cuso.tailor.utils.formatCurrency
 import com.cuso.tailor.view.composable.ActionRowButtons
 import com.cuso.tailor.view.composable.TitleBar
@@ -152,11 +163,11 @@ fun PurchaseDetailScreen(
             ) {
                 Spacer(modifier = Modifier.height(10.dp).background(Color.Transparent))
 
-                // PO Header Summary
+                // PO header summary section
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White)
+                        .background(whiteBg)
                         .padding(16.dp)
                 ) {
                     Row(
@@ -169,17 +180,17 @@ fun PurchaseDetailScreen(
                                 text = poHeader?.poNumber?.takeIf { it.isNotBlank() } ?: "PO-88995",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1E2238)
+                                color = title_color
                             )
                             Spacer(Modifier.width(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFFE8FBF4),
-                                border = BorderStroke(1.dp, Color(0xFFA3EEDB))
+                                color = greenBg,
+                                border = BorderStroke(1.dp, greentext.copy(alpha = 0.25f))
                             ) {
                                 Text(
                                     text = "PAID",
-                                    color = Color(0xFF00B074),
+                                    color = greentext,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -191,7 +202,7 @@ fun PurchaseDetailScreen(
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
                                 contentDescription = "Options",
-                                tint = Color(0xFF94A3B8)
+                                tint = iconMuted
                             )
                         }
                     }
@@ -202,12 +213,12 @@ fun PurchaseDetailScreen(
                         text = "Purchase Orders / ${poHeader?.poNumber?.takeIf { it.isNotBlank() }?.let { "Bill-$it" } ?: "Bill-88995"}",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Normal,
-                        color = Color(0xFF8B95A5)
+                        color = mutedText
                     )
 
                     Spacer(Modifier.height(16.dp))
 
-                    // Buttons with Convert Action calling View Multiple API
+                    // Action buttons triggering Convert to Bill API
                     ActionRowButtons(
                         editText = "Edit",
                         previewPdfText = "Preview PDF",
@@ -229,53 +240,53 @@ fun PurchaseDetailScreen(
 
                 Spacer(modifier = Modifier.height(10.dp).background(Color.Transparent))
 
-                // Purchase Details
+                // Purchase details section
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White)
+                        .background(whiteBg)
                         .padding(16.dp)
                 ) {
                     Text(
                         text = "PURCHASE DETAILS",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1E2238)
+                        color = title_color
                     )
 
                     Spacer(Modifier.height(14.dp))
 
-                    Text(text = "Vendor", fontSize = 13.sp, color = Color(0xFF8C95A6))
+                    Text(text = "Vendor", fontSize = 13.sp, color = TextSecondary)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = poHeader?.supplierName?.takeIf { it.isNotBlank() } ?: "—",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Normal,
-                        color = Color(0xFF1E2238)
+                        color = title_color
                     )
 
                     Spacer(Modifier.height(16.dp))
 
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "Receive Date", fontSize = 13.sp, color = Color(0xFF8C95A6))
+                            Text(text = "Receive Date", fontSize = 13.sp, color = TextSecondary)
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = formatDisplayDate(poHeader?.poDate).ifBlank { "—" },
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Normal,
-                                color = Color(0xFF1E2238)
+                                color = title_color
                             )
                         }
 
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "Warehouse", fontSize = 13.sp, color = Color(0xFF8C95A6))
+                            Text(text = "Warehouse", fontSize = 13.sp, color = TextSecondary)
                             Spacer(Modifier.height(4.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = Icons.Outlined.LocationOn,
                                     contentDescription = null,
-                                    tint = Color(0xFF5B4DFF),
+                                    tint = Primary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(Modifier.width(4.dp))
@@ -283,7 +294,7 @@ fun PurchaseDetailScreen(
                                     text = poHeader?.warehouse?.takeIf { it.isNotBlank() } ?: "—",
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Normal,
-                                    color = Color(0xFF1E2238)
+                                    color = title_color
                                 )
                             }
                         }
@@ -292,11 +303,11 @@ fun PurchaseDetailScreen(
 
                 Spacer(modifier = Modifier.height(10.dp).background(Color.Transparent))
 
-                // Items Overview
+                // Items overview section
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White)
+                        .background(whiteBg)
                         .padding(16.dp)
                 ) {
                     Row(
@@ -308,12 +319,12 @@ fun PurchaseDetailScreen(
                             text = "Items Overview",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1E2238)
+                            color = title_color
                         )
                         Text(
                             text = "${itemsOverview.size} Products",
                             fontSize = 13.sp,
-                            color = Color(0xFF8C95A6)
+                            color = TextSecondary
                         )
                     }
 
@@ -329,11 +340,11 @@ fun PurchaseDetailScreen(
 
                 Spacer(modifier = Modifier.height(10.dp).background(Color.Transparent))
 
-                // Receive History
+                // Receive history section
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White)
+                        .background(whiteBg)
                         .padding(16.dp)
                 ) {
                     Row(
@@ -345,7 +356,7 @@ fun PurchaseDetailScreen(
                             Icon(
                                 imageVector = Icons.Outlined.AccessTime,
                                 contentDescription = null,
-                                tint = Color(0xFF4338CA),
+                                tint = Primary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(6.dp))
@@ -353,13 +364,13 @@ fun PurchaseDetailScreen(
                                 text = "Receive History",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1E2238)
+                                color = title_color
                             )
                         }
                         Text(
                             text = "${receives.size} Shipments recorded",
                             fontSize = 13.sp,
-                            color = Color(0xFF8C95A6)
+                            color = TextSecondary
                         )
                     }
 
@@ -388,7 +399,7 @@ fun ItemProgressCard(item: PoItemOverviewDto, isFirst: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.White)
+            .background(whiteBg)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -398,13 +409,13 @@ fun ItemProgressCard(item: PoItemOverviewDto, isFirst: Boolean) {
                 modifier = Modifier
                     .size(42.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFEEF2F6)),
+                    .background(light_grey),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (isFirst) Icons.Outlined.DesktopWindows else Icons.Outlined.Checkroom,
                     contentDescription = null,
-                    tint = Color(0xFF475569),
+                    tint = TextSecondary,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -416,13 +427,13 @@ fun ItemProgressCard(item: PoItemOverviewDto, isFirst: Boolean) {
                     text = item.name,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF1E2238)
+                    color = title_color
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = "SKU: ${item.sku}",
                     fontSize = 12.sp,
-                    color = Color(0xFF94A3B8)
+                    color = iconMuted
                 )
             }
 
@@ -430,7 +441,7 @@ fun ItemProgressCard(item: PoItemOverviewDto, isFirst: Boolean) {
                 text = String.format(Locale.US, "${formatCurrency()}%,.2f", item.rate),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF1E2238)
+                color = title_color
             )
         }
 
@@ -440,7 +451,7 @@ fun ItemProgressCard(item: PoItemOverviewDto, isFirst: Boolean) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFFF8FAFD))
+                .background(Primary_background)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Column {
@@ -451,13 +462,13 @@ fun ItemProgressCard(item: PoItemOverviewDto, isFirst: Boolean) {
                     Text(
                         text = "${item.totalReceivedQty.toInt()} / ${item.orderedQty.toInt()} Received",
                         fontSize = 13.sp,
-                        color = Color(0xFF4338CA),
+                        color = Primary,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = "${item.percent.toInt()}%",
                         fontSize = 13.sp,
-                        color = Color(0xFF475569),
+                        color = TextSecondary,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -470,7 +481,7 @@ fun ItemProgressCard(item: PoItemOverviewDto, isFirst: Boolean) {
                         .fillMaxWidth()
                         .height(5.dp)
                         .clip(RoundedCornerShape(3.dp)),
-                    color = Color(0xFF4338CA),
+                    color = Primary,
                     trackColor = sectionBorder
                 )
 
@@ -489,7 +500,7 @@ fun ItemProgressCard(item: PoItemOverviewDto, isFirst: Boolean) {
                         text = item.receiveStatus.takeIf { it.isNotBlank() } ?: item.totalReceivedQty.toInt().toString(),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A)
+                        color = TextPrimary
                     )
                 }
             }
@@ -509,7 +520,7 @@ fun ShipmentHistoryRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(if (isSelected) Color(0xFFF6F8FF) else Color.Transparent)
+            .background(if (isSelected) primary_light else Color.Transparent)
             .clickable { onSelect() }
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Top
@@ -519,13 +530,13 @@ fun ShipmentHistoryRow(
                 modifier = Modifier
                     .size(20.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF4338CA)),
+                    .background(Primary),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = whiteBg,
                     modifier = Modifier.size(13.dp)
                 )
             }
@@ -534,7 +545,7 @@ fun ShipmentHistoryRow(
                 modifier = Modifier
                     .size(20.dp)
                     .clip(CircleShape)
-                    .border(1.5.dp, Color(0xFFCBD5E1), CircleShape)
+                    .border(1.5.dp, sectionBorder, CircleShape)
             )
         }
 
@@ -545,22 +556,22 @@ fun ShipmentHistoryRow(
                 text = item.receiveNumber,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                color = Color(0xFF4338CA)
+                color = Primary
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = item.receiveDate.take(10),
                 fontSize = 13.sp,
-                color = Color(0xFF8C95A6)
+                color = TextSecondary
             )
             Spacer(Modifier.height(6.dp))
             Surface(
                 shape = RoundedCornerShape(4.dp),
-                color = if (isBilled) Color(0xFFE8FBF4) else Color(0xFFEEF0FF)
+                color = if (isBilled) greenBg else primary_light
             ) {
                 Text(
                     text = item.billingStatus,
-                    color = if (isBilled) Color(0xFF00B074) else Color(0xFF4338CA),
+                    color = if (isBilled) greentext else Primary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -573,13 +584,13 @@ fun ShipmentHistoryRow(
                 text = String.format(Locale.US, "${formatCurrency()}%,.2f", item.grandTotal),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF1E2238)
+                color = title_color
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = "${item.totalQty.toInt().toString().padStart(2, '0')} Units",
                 fontSize = 13.sp,
-                color = Color(0xFF8C95A6)
+                color = TextSecondary
             )
         }
     }

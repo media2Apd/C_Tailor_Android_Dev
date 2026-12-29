@@ -143,7 +143,9 @@ import com.cuso.tailor.view.composable.DataCard
 import com.cuso.tailor.view.composable.FabScaffold
 import com.cuso.tailor.view.composable.FormLabel
 import com.cuso.tailor.view.composable.FormTextField
+import com.cuso.tailor.view.composable.SettingsTabs
 import com.cuso.tailor.view.composable.StatusBadge
+import com.cuso.tailor.view.composable.TabItem
 import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.MeasurementsViewModel
 import com.cuso.tailor.viewmodel.PackBagScanUiState
@@ -688,14 +690,17 @@ private fun OperatorHeaderCard(operator: OperatorProfileUi) {
                 )
             }
 
-            Spacer(modifier = Modifier.width(tokens.extraPadding * 0.5f))
+            // Show stage badge only when an active stage is available
+            if (operator.activeStage.isNotBlank()) {
+                Spacer(modifier = Modifier.width(tokens.extraPadding * 0.5f))
 
-            IconPillBadge(
-                text = operator.activeStage,
-                bgColor = yellowBg,
-                textColor = yellowText,
-                borderColor = yellowText.copy(alpha = 0.35f)
-            )
+                IconPillBadge(
+                    text = operator.activeStage,
+                    bgColor = yellowBg,
+                    textColor = yellowText,
+                    borderColor = yellowText.copy(alpha = 0.35f)
+                )
+            }
         }
     }
 }
@@ -751,77 +756,23 @@ private fun ScanWorkOrderCard(
                 color = TextSecondary
             )
 
-            // Scan type selector (QR Code or Barcode)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
-            ) {
-                val qrSelected = selectedScanType == ScanType.QR_CODE
-                val barcodeSelected = selectedScanType == ScanType.BARCODE
-                val modeShape = RoundedCornerShape(tokens.cardCornerRadius * 0.65f)
-
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(tokens.buttonHeight)
-                        .clip(modeShape)
-                        .clickable { onScanTypeChange(ScanType.QR_CODE) },
-                    shape = modeShape,
-                    color = if (qrSelected) Primary.copy(alpha = 0.1f) else badgeGrey,
-                    border = BorderStroke(1.dp, if (qrSelected) Primary else sectionBorder)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.QrCode2,
-                            contentDescription = "QR Code",
-                            tint = if (qrSelected) Primary else TextSecondary,
-                            modifier = Modifier.size(tokens.iconSize)
-                        )
-                        Spacer(modifier = Modifier.width(tokens.extraPadding * 0.5f))
-                        Text(
-                            text = "QR Code",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = if (qrSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (qrSelected) Primary else TextSecondary
-                        )
-                    }
-                }
-
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(tokens.buttonHeight)
-                        .clip(modeShape)
-                        .clickable { onScanTypeChange(ScanType.BARCODE) },
-                    shape = modeShape,
-                    color = if (barcodeSelected) Primary.copy(alpha = 0.1f) else badgeGrey,
-                    border = BorderStroke(1.dp, if (barcodeSelected) Primary else sectionBorder)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ViewWeek,
-                            contentDescription = "Barcode",
-                            tint = if (barcodeSelected) Primary else TextSecondary,
-                            modifier = Modifier.size(tokens.iconSize)
-                        )
-                        Spacer(modifier = Modifier.width(tokens.extraPadding * 0.5f))
-                        Text(
-                            text = "Barcode",
-                            fontSize = tokens.bodySmall,
-                            fontWeight = if (barcodeSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (barcodeSelected) Primary else TextSecondary
-                        )
-                    }
-                }
+            // Scan type selector reusing SettingsTabs
+            val scanTabs = remember {
+                listOf(
+                    TabItem(label = "QR Code", icon = Icons.Default.QrCode2),
+                    TabItem(label = "Barcode", icon = Icons.Default.ViewWeek)
+                )
             }
+            val selectedTabIndex = if (selectedScanType == ScanType.QR_CODE) 0 else 1
+            val tabCornerRadius = tokens.cardCornerRadius * 0.45f
+
+            SettingsTabs(
+                tabs = scanTabs,
+                selectedIndex = selectedTabIndex,
+                onTabSelected = { index ->
+                    onScanTypeChange(if (index == 0) ScanType.QR_CODE else ScanType.BARCODE)
+                }
+            )
 
             // Viewfinder frame container
             Column(
@@ -1753,6 +1704,8 @@ private fun IconPillBadge(
     textColor: Color,
     borderColor: Color
 ) {
+    // Do not render an empty pill if there is no text or icon
+    if (text.isBlank() && icon == null) return
     val tokens = LocalAppTokens.current
     val shape = RoundedCornerShape(tokens.cardCornerRadius)
 

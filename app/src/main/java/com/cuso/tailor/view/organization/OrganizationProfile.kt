@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -60,10 +59,18 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.BorderStroke
+import com.cuso.tailor.ui.theme.Primary
+import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.TextSecondary
 import com.cuso.tailor.ui.theme.blackTitle
+import com.cuso.tailor.ui.theme.complete_button_bg
+import com.cuso.tailor.ui.theme.disabledbox
+import com.cuso.tailor.ui.theme.dividerColor
 import com.cuso.tailor.ui.theme.grey_border
 import com.cuso.tailor.ui.theme.light_grey
+import com.cuso.tailor.ui.theme.mutedText
 import com.cuso.tailor.ui.theme.redText
+import com.cuso.tailor.ui.theme.sectionBorder
 import com.cuso.tailor.ui.theme.whiteBg
 import com.cuso.tailor.view.composable.AppCheckbox
 import java.io.File
@@ -243,11 +250,11 @@ fun OrganizationProfile(
                 Icon(
                     Icons.Default.PhotoLibrary,
                     null,
-                    tint = Color(0xFF3B3BF9),
+                    tint = Primary,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(6.dp))
-                Text("Browse Files", fontSize = 13.sp, color = Color(0xFF374151))
+                Text("Browse Files", fontSize = 13.sp, color = TextPrimary)
             }
 
             OutlinedButton(
@@ -266,11 +273,11 @@ fun OrganizationProfile(
                 Icon(
                     Icons.Default.CameraAlt,
                     null,
-                    tint = Color(0xFF3B3BF9),
+                    tint = Primary,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(6.dp))
-                Text("Camera", fontSize = 13.sp, color = Color(0xFF374151))
+                Text("Camera", fontSize = 13.sp, color = TextPrimary)
             }
         }
 
@@ -322,13 +329,13 @@ fun OrganizationProfile(
                 Text(
                     "No logo added",
                     fontSize = 13.sp,
-                    color = Color(0xFF9CA3AF)
+                    color = mutedText
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(20.dp))
-        HorizontalDivider(color = Color(0xFFF2F2F2))
+        HorizontalDivider(color = dividerColor)
         Spacer(modifier = Modifier.height(16.dp))
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -397,10 +404,10 @@ fun OrganizationProfile(
             OrgTextField(value = pincode, onValueChange = { pincode = it })
 
             Spacer(modifier = Modifier.height(20.dp))
-            HorizontalDivider(color = Color(0xFFF2F2F2))
+            HorizontalDivider(color = dividerColor)
             Spacer(modifier = Modifier.height(16.dp))
 
-            // ── Regional Settings ──
+            // Regional Settings section
             Text(
                 "Regional Settings",
                 style = MaterialTheme.typography.titleMedium,
@@ -424,10 +431,10 @@ fun OrganizationProfile(
             OrganizationDropdown(timezones, timezone) { timezone = it }
 
             Spacer(modifier = Modifier.height(20.dp))
-            HorizontalDivider(color = Color(0xFFF2F2F2))
+            HorizontalDivider(color = dividerColor)
             Spacer(modifier = Modifier.height(16.dp))
 
-            // ── Tax Information ──
+            // Tax Information section
             Text(
                 "Tax Information",
                 style = MaterialTheme.typography.titleMedium,
@@ -441,7 +448,7 @@ fun OrganizationProfile(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Is this bussiness registered  for GST/VAT/TRN/Local Tax ?", color = Color.Gray, fontSize = 15.sp)
+                Text("Is this bussiness registered  for GST/VAT/TRN/Local Tax ?", color = TextSecondary, fontSize = 15.sp)
                 Spacer(modifier = Modifier.weight(1f))
                 Switch(
                     checked = taxEnabled,
@@ -449,7 +456,7 @@ fun OrganizationProfile(
                     modifier = Modifier.scale(0.8f),
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = whiteBg,
-                        checkedTrackColor = Color.Green
+                        checkedTrackColor = complete_button_bg
                     )
                 )
             }
@@ -459,13 +466,13 @@ fun OrganizationProfile(
                 OrgLabel("GST")
                 OrgTextField(value = gst, onValueChange = { gst = it })
 
-                HorizontalDivider(color = Color(0xFFF2F2F2))
+                HorizontalDivider(color = dividerColor)
                 Spacer(modifier = Modifier.height(15.dp))
             }
-            HorizontalDivider(color = Color(0xFFF2F2F2))
+            HorizontalDivider(color = dividerColor)
             Spacer(modifier = Modifier.height(12.dp))
 
-            // ← now driven by the outer isChecked, not its own private copy
+            // Driven by outer isChecked state
             TermsScreen(
                 isChecked = isChecked,
                 onCheckedChange = { isChecked = it }
@@ -473,7 +480,7 @@ fun OrganizationProfile(
 
             errorMessage?.let {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(it, color = Color.Red, fontSize = 13.sp)
+                Text(it, color = redText, fontSize = 13.sp)
             }
 
             Spacer(modifier = Modifier.height(30.dp))
@@ -525,7 +532,7 @@ fun OrganizationProfile(
                 enabled = !isSubmitting,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.Blue,
+                    containerColor = Primary,
                     contentColor = whiteBg
                 ),
                 shape = RoundedCornerShape(8.dp)
@@ -597,15 +604,15 @@ fun OrgTextField(
             lineHeight = 18.sp
         ),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.Blue,
+            focusedTextColor = Primary,
             unfocusedTextColor = blackTitle,
             disabledTextColor = blackTitle,
-            disabledBorderColor = Color.LightGray,
-            disabledContainerColor = Color(0xFFF2F2F2),
-            focusedBorderColor = Color.Blue,
-            unfocusedBorderColor = Color.LightGray,
+            disabledBorderColor = sectionBorder,
+            disabledContainerColor = light_grey,
+            focusedBorderColor = Primary,
+            unfocusedBorderColor = sectionBorder,
             cursorColor = blackTitle,
-            unfocusedContainerColor = Color(0xFFF2F2F2),
+            unfocusedContainerColor = light_grey,
             focusedContainerColor = whiteBg
         )
     )
@@ -648,15 +655,15 @@ fun OrganizationDropdown(
                 text = selected.ifEmpty { "Select an option" },
                 fontSize = 12.sp,
                 color = when {
-                    !enabled -> Color(0xFF9CA3AF)
-                    selected.isEmpty() -> Color(0xFF9CA3AF)
-                    else -> Color(0xFF374151)
+                    !enabled -> mutedText
+                    selected.isEmpty() -> mutedText
+                    else -> TextPrimary
                 }
             )
             Icon(
                 imageVector = Icons.Default.KeyboardArrowDown,
                 contentDescription = null,
-                tint = if (enabled) Color.Gray else Color(0xFFD1D5DB)
+                tint = if (enabled) TextSecondary else disabledbox
             )
         }
 
@@ -675,7 +682,7 @@ fun OrganizationDropdown(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         placeholder = {
-                            Text("Search...", color = Color.Gray, fontSize = 14.sp)
+                            Text("Search...", color = mutedText, fontSize = 14.sp)
                         },
                         singleLine = true,
                         modifier = Modifier
@@ -686,15 +693,15 @@ fun OrganizationDropdown(
                             Icon(
                                 Icons.Default.Search,
                                 contentDescription = null,
-                                tint = Color.Gray
+                                tint = mutedText
                             )
                         },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = blackTitle,
                             unfocusedTextColor = blackTitle,
-                            focusedBorderColor = Color.Blue,
-                            unfocusedBorderColor = Color.LightGray,
+                            focusedBorderColor = Primary,
+                            unfocusedBorderColor = sectionBorder,
                             focusedContainerColor = whiteBg,
                             unfocusedContainerColor = whiteBg,
                             cursorColor = blackTitle
@@ -702,14 +709,14 @@ fun OrganizationDropdown(
                         shape = RoundedCornerShape(8.dp)
                     )
 
-                    HorizontalDivider(color = Color.LightGray)
+                    HorizontalDivider(color = dividerColor)
 
                     LazyColumn {
                         if (filteredItems.isEmpty()) {
                             item {
                                 Text(
                                     "No results found",
-                                    color = Color.Gray,
+                                    color = TextSecondary,
                                     fontSize = 14.sp,
                                     modifier = Modifier.padding(16.dp)
                                 )
@@ -729,7 +736,7 @@ fun OrganizationDropdown(
                                         }
                                         .padding(horizontal = 16.dp, vertical = 12.dp)
                                 )
-                                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                HorizontalDivider(color = grey_border)
                             }
                         }
                     }

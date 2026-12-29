@@ -63,10 +63,22 @@ import androidx.compose.ui.unit.dp
 import com.cuso.tailor.adaptive_screen.LocalAppTokens
 import com.cuso.tailor.ui.theme.PrimaryBorder
 import com.cuso.tailor.ui.theme.Primary_background
+import com.cuso.tailor.ui.theme.blackTitle
+import com.cuso.tailor.ui.theme.chartAmber
+import com.cuso.tailor.ui.theme.chartBlue
+import com.cuso.tailor.ui.theme.chartEmerald
+import com.cuso.tailor.ui.theme.chartRose
+import com.cuso.tailor.ui.theme.darkPurple
+import com.cuso.tailor.ui.theme.greentext
 import com.cuso.tailor.ui.theme.grey_border
+import com.cuso.tailor.ui.theme.headerGrey
+import com.cuso.tailor.ui.theme.iconMuted
 import com.cuso.tailor.ui.theme.light_grey
+import com.cuso.tailor.ui.theme.redText
 import com.cuso.tailor.ui.theme.sectionBorder
+import com.cuso.tailor.ui.theme.title_color
 import com.cuso.tailor.ui.theme.whiteBg
+import com.cuso.tailor.ui.theme.yellowText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -129,12 +141,14 @@ private data class DiamondPieceSpec(
     val delayMs: Int
 )
 
-private val LOADER_PIECES = listOf(
-    DiamondPieceSpec("blue", 0f, -DIAMOND_D, 0f, Color(0xFF3D93E6), Color(0xFF1757A0), 0),
-    DiamondPieceSpec("yellow", -DIAMOND_D, 0f, 270f, Color(0xFFFFCF55), Color(0xFFE79709), 60),
-    DiamondPieceSpec("red", DIAMOND_D, 0f, 90f, Color(0xFFFF6259), Color(0xFFC41B22), 120),
-    DiamondPieceSpec("green", 0f, DIAMOND_D, 180f, Color(0xFF34A357), Color(0xFF1A5F2E), 180)
-)
+// Use theme tokens for brand diamond loader pieces
+private val LOADER_PIECES: List<DiamondPieceSpec>
+    get() = listOf(
+        DiamondPieceSpec("blue", 0f, -DIAMOND_D, 0f, chartBlue, darkPurple, 0),
+        DiamondPieceSpec("yellow", -DIAMOND_D, 0f, 270f, chartAmber, yellowText, 60),
+        DiamondPieceSpec("red", DIAMOND_D, 0f, 90f, chartRose, redText, 120),
+        DiamondPieceSpec("green", 0f, DIAMOND_D, 180f, chartEmerald, greentext, 180)
+    )
 
 private fun buildDiamondPiecePath(deg: Float): Path {
     val a = DIAMOND_R / sqrt(2f)
@@ -318,17 +332,18 @@ private fun DrawScope.drawScissorHalf(
     bevel2: Path,
     alpha: Float
 ) {
+    // Scissor drop shadow using theme dark title color
     drawPathWithBlurShadow(
         path = outlinePath,
         dx = 0f,
         dy = 7f,
         blur = 7.5f,
-        shadowColor = Color(0xFF0B1220).copy(alpha = 0.38f * alpha)
+        shadowColor = blackTitle.copy(alpha = 0.38f * alpha)
     )
 
     drawOval(
         brush = Brush.radialGradient(
-            colors = listOf(Color.White, Color(0xFFDFE4EC)),
+            colors = listOf(whiteBg, sectionBorder),
             center = Offset(0f, 132f - 6.8f),
             radius = 47.6f
         ),
@@ -340,11 +355,11 @@ private fun DrawScope.drawScissorHalf(
     drawPath(
         path = outlinePath,
         brush = Brush.horizontalGradient(
-            0.0f to Color(0xFFA9B2C0),
-            0.3f to Color(0xFFEEF2F7),
-            0.55f to Color.White,
-            0.8f to Color(0xFFDDE2EA),
-            1.0f to Color(0xFFA5AEBD),
+            0.0f to iconMuted,
+            0.3f to grey_border,
+            0.55f to whiteBg,
+            0.8f to sectionBorder,
+            1.0f to iconMuted,
             startX = -46f,
             endX = 46f
         ),
@@ -353,33 +368,33 @@ private fun DrawScope.drawScissorHalf(
 
     drawPath(
         path = outlinePath,
-        color = Color(0xFF1B2230),
+        color = title_color,
         alpha = alpha,
         style = Stroke(width = 2.2f, join = StrokeJoin.Round)
     )
 
     drawPath(
         path = bevel1,
-        color = Color.White.copy(alpha = 0.95f),
+        color = whiteBg.copy(alpha = 0.95f),
         alpha = alpha,
         style = Stroke(width = 1.6f, cap = StrokeCap.Round)
     )
     drawPath(
         path = bevel2,
-        color = Color(0xFF6F7A8D).copy(alpha = 0.32f),
+        color = headerGrey.copy(alpha = 0.32f),
         alpha = alpha,
         style = Stroke(width = 1f, cap = StrokeCap.Round)
     )
 
     drawOval(
-        color = Color(0xFF1B2230).copy(alpha = 0.5f),
+        color = title_color.copy(alpha = 0.5f),
         topLeft = Offset(-28f, 132f - 33f),
         size = Size(56f, 66f),
         alpha = alpha,
         style = Stroke(width = 1.4f)
     )
     drawOval(
-        color = Color.White.copy(alpha = 0.75f),
+        color = whiteBg.copy(alpha = 0.75f),
         topLeft = Offset(-38f, 132f - 44f),
         size = Size(76f, 88f),
         alpha = alpha,

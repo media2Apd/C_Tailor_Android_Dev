@@ -18,8 +18,10 @@ import android.util.Log
 import androidx.core.view.doOnPreDraw
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.cuso.tailor.ui.theme.AppThemeManager
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -217,6 +219,8 @@ class MainActivity : ComponentActivity() {
         Log.d("SPLASH_TIMER", "1. onCreate start (process->Activity ms: ${tOnCreateStart - android.os.Process.getStartElapsedRealtime()})")
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Load saved Light/Dark theme before the first frame renders
+        AppThemeManager.init(this)
         Log.d("SPLASH_TIMER", "2. after super.onCreate: +${SystemClock.elapsedRealtime() - tOnCreateStart}ms")
         window.decorView.doOnPreDraw {
             Log.d("SPLASH_TIMER", "4. first frame preDraw: +${SystemClock.elapsedRealtime() - tOnCreateStart}ms")
@@ -286,6 +290,28 @@ class MainActivity : ComponentActivity() {
         isDeveloperModeOn = checkDeveloperMode()
 
         setContent {
+            val isDarkTheme = AppThemeManager.isDarkTheme
+            LaunchedEffect(isDarkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isDarkTheme) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    },
+                    navigationBarStyle = if (isDarkTheme) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    }
+                )
+            }
+
             // Initialize Room observers and defer Play Core update check off startup frames
             LaunchedEffect(Unit) {
                 val settingsDao = withContext(Dispatchers.IO) {

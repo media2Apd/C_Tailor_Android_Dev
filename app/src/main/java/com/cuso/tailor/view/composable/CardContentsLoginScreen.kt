@@ -140,6 +140,7 @@ import java.util.Date
 import java.util.Locale
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.set
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun CardContentsLoginScreen(
@@ -196,6 +197,8 @@ fun CardContentsLoginScreen(
     // Local validation and OTP error message state
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
+    // Track API loading state to disable form fields and actions
+    val isLoading = accountState is UiState.Loading
     val lockedMessage = (accountState as? UiState.WorkspaceLocked)?.message
     val isError = accountState is UiState.Error ||
             accountState is UiState.EmailNotFound ||
@@ -398,16 +401,19 @@ fun CardContentsLoginScreen(
             CusoTextField(
                 value = email,
                 onValueChange = {
-                    email = it
-                    authViewModel.resetState()
-                    showEmailNotFound = false
-                    errorMessage = null
+                    if (!isLoading) {
+                        email = it
+                        authViewModel.resetState()
+                        showEmailNotFound = false
+                        errorMessage = null
+                    }
                 },
                 leadingIconPainter = painterResource(R.drawable.ic_mail),
                 label = "Email",
                 placeholder = "your@email.com",
                 isError = isError,
                 errorText = errorMsg,
+                readOnly = isLoading,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
             )
 
@@ -468,9 +474,12 @@ fun CardContentsLoginScreen(
                     Text(
                         text = "Change",
                         modifier = Modifier
-                            .clickable { navController.navigate("login") }
+                            .clickable(enabled = !isLoading) {
+                                navController.navigate("login")
+                            }
+                            .alpha(if (isLoading) 0.5f else 1f)
                             .padding(tokens.extraPadding * 0.8f),
-                        color = Primary,
+                        color = if (isLoading) mutedText else Primary,
                         fontSize = tokens.caption,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -482,9 +491,11 @@ fun CardContentsLoginScreen(
             CusoTextField(
                 value = password,
                 onValueChange = {
-                    password = it
-                    authViewModel.resetState()
-                    errorMessage = null
+                    if (!isLoading) {
+                        password = it
+                        authViewModel.resetState()
+                        errorMessage = null
+                    }
                 },
                 label = "Password",
                 placeholder = "Enter password",
@@ -492,6 +503,7 @@ fun CardContentsLoginScreen(
                 isPassword = true,
                 isError = isError,
                 errorText = errorMsg,
+                readOnly = isLoading,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
             )
 
@@ -506,7 +518,7 @@ fun CardContentsLoginScreen(
                 Text(
                     text = "Sign In with OTP",
                     modifier = Modifier
-                        .clickable {
+                        .clickable(enabled = !isLoading) {
                             if (email.isNotBlank()) {
                                 val formattedEmail = email.trim()
                                 authViewModel.sendOtp(
@@ -522,8 +534,9 @@ fun CardContentsLoginScreen(
                                 errorMessage = "Please enter your email"
                             }
                         }
+                        .alpha(if (isLoading) 0.5f else 1f)
                         .padding(vertical = tokens.extraPadding * 0.8f),
-                    color = Primary,
+                    color = if (isLoading) mutedText else Primary,
                     fontSize = tokens.caption,
                     fontWeight = FontWeight.Medium
                 )
@@ -531,9 +544,12 @@ fun CardContentsLoginScreen(
                 Text(
                     text = "Forgot Password?",
                     modifier = Modifier
-                        .clickable { navController.navigate("new-pass/${email.trim()}") }
+                        .clickable(enabled = !isLoading) {
+                            navController.navigate("new-pass/${email.trim()}")
+                        }
+                        .alpha(if (isLoading) 0.5f else 1f)
                         .padding(vertical = tokens.extraPadding * 0.8f),
-                    color = Primary,
+                    color = if (isLoading) mutedText else Primary,
                     fontSize = tokens.caption,
                     fontWeight = FontWeight.Medium
                 )
@@ -649,7 +665,8 @@ fun CardContentsLoginScreen(
                             else -> authViewModel.login(email, password)
                         }
                     },
-                    isLoading = accountState is UiState.Loading,
+                    isLoading = isLoading,
+                    enabled = !isLoading,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -664,9 +681,9 @@ fun CardContentsLoginScreen(
                         text = "Back to sign in",
                         fontSize = tokens.bodySmall,
                         fontWeight = FontWeight.Medium,
-                        color = Primary,
+                        color = if (isLoading) mutedText else Primary,
                         modifier = Modifier
-                            .clickable {
+                            .clickable(enabled = !isLoading) {
                                 isTwoFactorStep = false
                                 twoFactorChallengeToken = ""
                                 twoFactorCode = ""
@@ -674,6 +691,7 @@ fun CardContentsLoginScreen(
                                 errorMessage = null
                                 authViewModel.clearPendingAuthSession()
                             }
+                            .alpha(if (isLoading) 0.5f else 1f)
                             .padding(vertical = tokens.extraPadding * 0.4f)
                     )
                 }
@@ -1146,7 +1164,7 @@ private fun TwoFactorSetupWizardSection(
         if (state.step == TwoFactorSetupStep.VERIFY && state.activeMethod == "authenticator") {
             while (true) {
                 totpSecondsLeft = 30 - ((System.currentTimeMillis() / 1000L) % 30).toInt()
-                delay(1000L)
+                delay(1000L.milliseconds)
             }
         }
     }

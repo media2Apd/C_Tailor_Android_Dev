@@ -43,7 +43,6 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,11 +51,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.cuso.tailor.R
-import com.cuso.tailor.ui.theme.Primary
 import androidx.core.net.toUri
+import com.cuso.tailor.ui.theme.Primary
+import com.cuso.tailor.ui.theme.TextLog
+import com.cuso.tailor.ui.theme.TextSecondary
+import com.cuso.tailor.ui.theme.activity_purple_bg
 import com.cuso.tailor.ui.theme.blackTitle
+import com.cuso.tailor.ui.theme.blueText
 import com.cuso.tailor.ui.theme.grey_border
+import com.cuso.tailor.ui.theme.light_blue_border
+import com.cuso.tailor.ui.theme.mutedText
+import com.cuso.tailor.ui.theme.sectionBorder
+import com.cuso.tailor.ui.theme.title_color
 import com.cuso.tailor.ui.theme.whiteBg
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun OrganizationNotFoundScreen(navController: NavController) {
@@ -85,7 +93,7 @@ fun OrganizationNotFoundScreen(navController: NavController) {
 
     LaunchedEffect(isNavigating) {
         if (isNavigating) {
-            delay(3000)
+            delay(3000.milliseconds)
             isNavigating = false
         }
     }
@@ -116,13 +124,13 @@ fun OrganizationNotFoundScreen(navController: NavController) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = Color(0xFF374151),
+                        tint = TextLog,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Back",
-                        color = Color(0xFF374151),
+                        color = TextLog,
                         fontSize = 15.sp
                     )
                 }
@@ -137,7 +145,7 @@ fun OrganizationNotFoundScreen(navController: NavController) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Image(
-                    painter = painterResource(R.drawable.cuso_logo), // unga diamond logo drawable
+                    painter = painterResource(R.drawable.cuso_logo), // Brand diamond logo
                     contentDescription = "Tailor Logo",
                     modifier = Modifier.size(40.dp)
                 )
@@ -184,7 +192,7 @@ fun OrganizationNotFoundScreen(navController: NavController) {
             Text(
                 text = "It looks like your organization hasn't been set up yet. Please complete your organization setup from the Web Dashboard.",
                 fontSize = 14.sp,
-                color = Color(0xFF6B7280),
+                color = TextSecondary,
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp,
                 modifier = Modifier.fillMaxWidth()
@@ -271,7 +279,7 @@ fun OrganizationNotFoundScreen(navController: NavController) {
                 )
                 Text(
                     text = "OR",
-                    color = Color(0xFF9CA3AF),
+                    color = mutedText,
                     fontSize = 13.sp,
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
@@ -291,7 +299,7 @@ fun OrganizationNotFoundScreen(navController: NavController) {
                     .fillMaxWidth()
                     .height(40.dp)
                     .clip(RoundedCornerShape(5.dp))
-                    .border(1.dp, Color(0xFFDBEAFE), RoundedCornerShape(5.dp))
+                    .border(1.dp, light_blue_border, RoundedCornerShape(5.dp))
                     .clickable { }
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -324,9 +332,9 @@ fun NeedHelpCard() {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        shape = RoundedCornerShape(12.dp), // Card Corner Radius
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE5E7EB)), // Subtle smooth border
+        shape = RoundedCornerShape(12.dp), // Card corner radius
+        color = whiteBg,
+        border = BorderStroke(1.dp, sectionBorder), // Subtle smooth border
         shadowElevation = 2.dp // Clean modern elevation
     ) {
         Row(
@@ -335,12 +343,12 @@ fun NeedHelpCard() {
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 1. Icon Container
+            // 1. Icon container
             Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFEFF6FF)),
+                    .background(activity_purple_bg),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -352,41 +360,41 @@ fun NeedHelpCard() {
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // 2. Texts (Title & Subtitle)
+            // 2. Title and subtitle
             Column(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
                     text = "Need help?",
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium, // SemiBold looks better for titles
-                    color = Color(0xFF1F2937)
+                    fontWeight = FontWeight.Medium,
+                    color = title_color
                 )
                 Spacer(modifier = Modifier.height(2.dp)) // Spacing between texts
                 Text(
                     text = "Contact our support team and we'll help you get started.",
                     fontSize = 11.sp,
-                    color = Color(0xFF6B7280),
+                    color = TextSecondary,
                     lineHeight = 15.sp
                 )
             }
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            // 3. Contact Support Button (Proper Clickable Pill)
+            // 3. Contact Support clickable pill
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp)) // Smooth rounded button
-                    .background(Color(0xFFEFF6FF))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(activity_purple_bg)
                     .clickable {
                         /* Click action */
                     }
-                    .padding(horizontal = 10.dp, vertical = 8.dp), // Button touch target size
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "Contact Support",
-                    color = Color(0xFF2563EB), // Primary Blue
+                    color = blueText,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )

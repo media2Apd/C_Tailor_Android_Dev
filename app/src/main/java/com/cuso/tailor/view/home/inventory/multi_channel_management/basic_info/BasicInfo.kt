@@ -2161,7 +2161,7 @@ private fun StepPreview(
         Color(0xFF2F27CE),
         Color(0xFF1E293B),
         Color(0xFF000000),
-        Color(0xFF94A3B8)
+
     )
     val sizeOptions = listOf("XS", "S", "M", "L", "XL", "XXL")
 

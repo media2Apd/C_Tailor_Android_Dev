@@ -1,4 +1,4 @@
-@file:Suppress("unused")
+@file:Suppress("unused", "unusedVariable")
 package com.cuso.tailor.view.home.sales.batch_measurement
 
 import androidx.compose.animation.AnimatedVisibility
@@ -7,16 +7,15 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PlayArrow
@@ -30,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,14 +41,21 @@ import com.cuso.tailor.model.sales.BatchMeasurementTrackingDto
 import com.cuso.tailor.model.sales.RosterAssignedGarmentDto
 import com.cuso.tailor.model.sales.RosterBeneficiaryDto
 import com.cuso.tailor.ui.theme.*
+import com.cuso.tailor.utils.DynamicIslandManager
 import com.cuso.tailor.view.composable.*
 import com.cuso.tailor.view.composable.SheetValue
+import com.cuso.tailor.view.home.pdfgenerator.MeasurementReportPdfExporter
 import com.cuso.tailor.viewmodel.MeasurementsViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun BatchMeasurementDetailsScreen(
     batchSummary: BatchMeasurementTrackingDto,
     viewModel: MeasurementsViewModel = hiltViewModel(),
+    organizationName: String = "",
+    organizationAddress: String = "",
+    organizationPhone: String = "",
+    organizationLogoUrl: String? = null,
     onClose: () -> Unit = {},
     onExportClick: (BatchMeasurementTrackingDto) -> Unit = {},
     onRemeasureOrderClick: (BatchMeasurementTrackingDto, String) -> Unit = { _, _ -> },
@@ -57,8 +64,14 @@ fun BatchMeasurementDetailsScreen(
     onContinueMeasurementClick: (BatchMeasurementTrackingDto, String) -> Unit = { _, _ -> }
 ) {
     val tokens = LocalAppTokens.current
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val rosterState by viewModel.orderRosterState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+
+    // Export format menu and PDF generation state
+    var showExportOptionsMenu by remember { mutableStateOf(false) }
+    var isExportingPdf by remember { mutableStateOf(false) }
 
     var searchQuery by remember { mutableStateOf("") }
     val filterDrawerState = rememberFilterDrawerState()
@@ -174,7 +187,7 @@ fun BatchMeasurementDetailsScreen(
         }.entries.toList()
     }
 
-    // Compute garment-level summary metrics from API responses
+    // Compute quantity-level summary metrics from API responses
     val allGarments: List<RosterAssignedGarmentDto> = remember(rosterState.beneficiaries) {
         rosterState.beneficiaries.flatMap { it.assignedGarments }
     }
@@ -183,50 +196,36 @@ fun BatchMeasurementDetailsScreen(
     } else {
         batchSummary.studentsCount
     }
-    // Use maximum garments assigned to a student instead of adding across students
-    val totalGarmentsCount = remember(rosterState.beneficiaries, batchSummary.garmentsCount) {
-        val maxGarmentsPerStudent = rosterState.beneficiaries.maxOfOrNull { it.assignedGarments.size } ?: 0
-        when {
-            maxGarmentsPerStudent > 0 -> maxGarmentsPerStudent
-            batchSummary.garmentsCount > 0 -> batchSummary.garmentsCount
-            else -> 0
+    // Calculate total allocated quantity across all assigned garments
+    val totalQuantityCount = remember(allGarments, batchSummary.garmentsCount) {
+        if (allGarments.isNotEmpty()) {
+            allGarments.sumOf { it.allocatedQuantity.coerceAtLeast(1) }
+        } else {
+            batchSummary.garmentsCount.coerceAtLeast(0)
         }
     }
-    val completedGarmentsCount = remember(rosterState.beneficiaries, totalGarmentsCount) {
-        if (rosterState.beneficiaries.isEmpty() || totalGarmentsCount == 0) 0
-        else {
-            val allCompleted = rosterState.beneficiaries.all { s ->
-                s.assignedGarments.isNotEmpty() && s.assignedGarments.all { isGarmentMeasured(it) }
-            }
-            if (allCompleted) {
-                totalGarmentsCount
-            } else {
-                (0 until totalGarmentsCount).count { index ->
-                    rosterState.beneficiaries.all { s ->
-                        val garment = s.assignedGarments.getOrNull(index)
-                        garment != null && isGarmentMeasured(garment)
-                    }
-                }
-            }
-        }
+    val completedQuantityCount = remember(allGarments) {
+        allGarments
+            .filter { isGarmentMeasured(it) }
+            .sumOf { it.allocatedQuantity.coerceAtLeast(1) }
     }
-    val pendingGarmentsCount = remember(totalGarmentsCount, completedGarmentsCount) {
-        (totalGarmentsCount - completedGarmentsCount).coerceAtLeast(0)
+    val pendingQuantityCount = remember(totalQuantityCount, completedQuantityCount) {
+        (totalQuantityCount - completedQuantityCount).coerceAtLeast(0)
     }
-    val unavailableGarmentsCount = remember(rosterState.beneficiaries) {
-        rosterState.beneficiaries.maxOfOrNull { s ->
-            s.assignedGarments.count { it.status.equals("Unavailable", ignoreCase = true) }
-        } ?: 0
+    val unavailableQuantityCount = remember(allGarments) {
+        allGarments
+            .filter { it.status.equals("Unavailable", ignoreCase = true) }
+            .sumOf { it.allocatedQuantity.coerceAtLeast(1) }
     }
     val remeasurementCount = remember(allGarments) {
-        allGarments.count {
-            it.hasAlteration || it.status.contains("Re-meas", ignoreCase = true)
-        }
+        allGarments
+            .filter { it.hasAlteration || it.status.contains("Re-meas", ignoreCase = true) }
+            .sumOf { it.allocatedQuantity.coerceAtLeast(1) }
     }
 
-    val overallPercent = remember(completedGarmentsCount, totalGarmentsCount, batchSummary.progressPercentage) {
-        if (totalGarmentsCount > 0 && allGarments.isNotEmpty()) {
-            ((completedGarmentsCount.toFloat() / totalGarmentsCount.toFloat()) * 100f).toInt().coerceIn(0, 100)
+    val overallPercent = remember(completedQuantityCount, totalQuantityCount, batchSummary.progressPercentage) {
+        if (totalQuantityCount > 0 && allGarments.isNotEmpty()) {
+            ((completedQuantityCount.toFloat() / totalQuantityCount.toFloat()) * 100f).toInt().coerceIn(0, 100)
         } else {
             batchSummary.progressPercentage.coerceIn(0, 100)
         }
@@ -327,12 +326,41 @@ fun BatchMeasurementDetailsScreen(
                                     textColor = headerBadgeText,
                                     showDot = false
                                 )
+                                // Helper to trigger PDF export for With Fields or Without Fields
+                                val triggerPdfExport: (Boolean) -> Unit = { includeFields ->
+                                    showExportOptionsMenu = false
+                                    if (!isExportingPdf) {
+                                        isExportingPdf = true
+                                        coroutineScope.launch {
+                                            val result = MeasurementReportPdfExporter.exportToDownloads(
+                                                context = context,
+                                                includeFields = includeFields,
+                                                batchSummary = batchSummary,
+                                                beneficiaries = rosterState.beneficiaries,
+                                                formattedSoDate = formattedMeasDate,
+                                                organizationName = organizationName,
+                                                organizationAddress = organizationAddress,
+                                                organizationPhone = organizationPhone,
+                                                organizationLogoUrl = organizationLogoUrl
+                                            )
+                                            isExportingPdf = false
+                                            result.onSuccess { fileName ->
+                                                DynamicIslandManager.showSuccess("Saved PDF: $fileName")
+                                            }.onFailure { err ->
+                                                DynamicIslandManager.showError(
+                                                    err.message ?: "Failed to export measurement PDF"
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
                                 ActionDropdownMenu(
                                     actions = listOf(
                                         MenuAction(
                                             label = "Export",
                                             icon = Icons.Default.FileDownload,
-                                            onClick = { onExportClick(batchSummary) }
+                                            onClick = { showExportOptionsMenu = true }
                                         ),
                                         MenuAction(
                                             label = actionButtonLabel,
@@ -348,32 +376,161 @@ fun BatchMeasurementDetailsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
                         ) {
-                            OutlinedButton(
-                                onClick = { onExportClick(batchSummary) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(tokens.buttonHeight),
-                                shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
-                                border = BorderStroke(1.dp, sectionBorder),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = whiteBg,
-                                    contentColor = title_color
-                                ),
-                                contentPadding = PaddingValues(horizontal = tokens.extraPadding)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.FileDownload,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(tokens.iconSize)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "Export",
-                                    fontSize = tokens.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            Box(modifier = Modifier.weight(1f)) {
+                                // Keep existing Export button design unchanged
+                                OutlinedButton(
+                                    onClick = {
+                                        onExportClick(batchSummary)
+                                        showExportOptionsMenu = true
+                                    },
+                                    enabled = !isExportingPdf,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(tokens.buttonHeight),
+                                    shape = RoundedCornerShape(tokens.cardCornerRadius * 0.6f),
+                                    border = BorderStroke(1.dp, sectionBorder),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = whiteBg,
+                                        contentColor = title_color
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = tokens.extraPadding)
+                                ) {
+                                    if (isExportingPdf) {
+                                        CircularProgressIndicator(
+                                            color = Primary,
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(tokens.iconSize)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.FileDownload,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(tokens.iconSize)
+                                        )
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (isExportingPdf) "Exporting..." else "Export",
+                                        fontSize = tokens.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                // Export format selection popup matching the sheet format menu
+                                MaterialTheme(
+                                    shapes = MaterialTheme.shapes.copy(
+                                        extraSmall = RoundedCornerShape(tokens.cardCornerRadius)
+                                    )
+                                ) {
+                                    DropdownMenu(
+                                        expanded = showExportOptionsMenu,
+                                        onDismissRequest = { showExportOptionsMenu = false },
+                                        modifier = Modifier
+                                            .width(260.dp)
+                                            .background(whiteBg)
+                                            .border(
+                                                1.dp,
+                                                sectionBorder,
+                                                RoundedCornerShape(tokens.cardCornerRadius)
+                                            )
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(
+                                                    horizontal = tokens.screenPadding,
+                                                    vertical = tokens.extraPadding * 0.8f
+                                                ),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = "Export Measurement",
+                                                fontSize = tokens.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = title_color
+                                            )
+                                            Text(
+                                                text = "Choose your preferred sheet format",
+                                                fontSize = tokens.label,
+                                                color = TextSecondary
+                                            )
+                                        }
+
+                                        HorizontalDivider(thickness = 1.dp, color = grey_border)
+
+                                        ExportFormatOptionRow(
+                                            title = "With Fields",
+                                            subtitle = "Field names, Size & Used rows",
+                                            icon = Icons.Default.Description,
+                                            iconBgColor = yellowBg,
+                                            iconTint = yellowText,
+                                            onClick = {
+                                                showExportOptionsMenu = false
+                                                if (!isExportingPdf) {
+                                                    isExportingPdf = true
+                                                    coroutineScope.launch {
+                                                        val result = MeasurementReportPdfExporter.exportToDownloads(
+                                                            context = context,
+                                                            includeFields = true,
+                                                            batchSummary = batchSummary,
+                                                            beneficiaries = rosterState.beneficiaries,
+                                                            formattedSoDate = formattedMeasDate,
+                                                            organizationName = organizationName,
+                                                            organizationAddress = organizationAddress,
+                                                            organizationPhone = organizationPhone,
+                                                            organizationLogoUrl = organizationLogoUrl
+                                                        )
+                                                        isExportingPdf = false
+                                                        result.onSuccess { fileName ->
+                                                            DynamicIslandManager.showSuccess("Saved PDF: $fileName")
+                                                        }.onFailure { err ->
+                                                            DynamicIslandManager.showError(
+                                                                err.message ?: "Failed to export PDF"
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        )
+
+                                        ExportFormatOptionRow(
+                                            title = "Without Fields",
+                                            subtitle = "Only Size & Used rows",
+                                            icon = Icons.Default.FileDownload,
+                                            iconBgColor = Primary_background,
+                                            iconTint = TextSecondary,
+                                            onClick = {
+                                                showExportOptionsMenu = false
+                                                if (!isExportingPdf) {
+                                                    isExportingPdf = true
+                                                    coroutineScope.launch {
+                                                        val result = MeasurementReportPdfExporter.exportToDownloads(
+                                                            context = context,
+                                                            includeFields = false,
+                                                            batchSummary = batchSummary,
+                                                            beneficiaries = rosterState.beneficiaries,
+                                                            formattedSoDate = formattedMeasDate,
+                                                            organizationName = organizationName,
+                                                            organizationAddress = organizationAddress,
+                                                            organizationPhone = organizationPhone,
+                                                            organizationLogoUrl = organizationLogoUrl
+                                                        )
+                                                        isExportingPdf = false
+                                                        result.onSuccess { fileName ->
+                                                            DynamicIslandManager.showSuccess("Saved PDF: $fileName")
+                                                        }.onFailure { err ->
+                                                            DynamicIslandManager.showError(
+                                                                err.message ?: "Failed to export PDF"
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
                             }
 
                             // Primary action button: "Measurement" when Pending, "Re-measurement" when Partial/Completed
@@ -547,14 +704,14 @@ fun BatchMeasurementDetailsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             MetricTile(
-                                label = "Garments",
-                                value = totalGarmentsCount.toString(),
+                                label = "Quantity",
+                                value = totalQuantityCount.toString(),
                                 valueColor = title_color,
                                 modifier = Modifier.weight(1f)
                             )
                             MetricTile(
                                 label = "Completed",
-                                value = completedGarmentsCount.toString(),
+                                value = completedQuantityCount.toString(),
                                 valueColor = greentext,
                                 modifier = Modifier.weight(1f)
                             )
@@ -566,13 +723,13 @@ fun BatchMeasurementDetailsScreen(
                         ) {
                             MetricTile(
                                 label = "Pending",
-                                value = pendingGarmentsCount.toString(),
+                                value = pendingQuantityCount.toString(),
                                 valueColor = title_color,
                                 modifier = Modifier.weight(1f)
                             )
                             MetricTile(
                                 label = "Unavailable",
-                                value = unavailableGarmentsCount.toString(),
+                                value = unavailableQuantityCount.toString(),
                                 valueColor = redText,
                                 modifier = Modifier.weight(1f)
                             )
@@ -596,7 +753,7 @@ fun BatchMeasurementDetailsScreen(
                                     color = TextSecondary
                                 )
                                 Text(
-                                    text = "$completedGarmentsCount / $totalGarmentsCount ($overallPercent%)",
+                                    text = "$completedQuantityCount / $totalQuantityCount ($overallPercent%)",
                                     fontSize = tokens.caption,
                                     fontWeight = FontWeight.SemiBold,
                                     color = title_color
@@ -906,66 +1063,44 @@ fun BatchMeasurementDetailsScreen(
                         color = TextSecondary
                     )
 
-                    // Filter tabs for garments
+                    // Filter tabs for garments reusing SettingsTabs
                     if (student.assignedGarments.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Show "All Garments" tab only when more than 1 garment is assigned
-                            if (student.assignedGarments.size > 1) {
-                                val isAllSelected = selectedGarmentFilterId == null
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
-                                        .border(
-                                            1.dp,
-                                            if (isAllSelected) Primary else grey_border,
-                                            RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
-                                        )
-                                        .background(if (isAllSelected) primary_light else whiteBg)
-                                        .clickable { selectedGarmentFilterId = null }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = "All Garments ($totalGarments)",
-                                        fontSize = tokens.caption,
-                                        fontWeight = if (isAllSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (isAllSelected) Primary else title_color
-                                    )
+                        val hasMultipleGarments = student.assignedGarments.size > 1
+                        val garmentTabs = remember(student.assignedGarments, totalGarments) {
+                            buildList {
+                                // Show "All Garments" tab only when more than 1 garment is assigned
+                                if (hasMultipleGarments) {
+                                    add(TabItem(label = "All Garments", badge = totalGarments.toString()))
                                 }
-                            }
-
-                            // Show each assigned garment as an individual tab
-                            student.assignedGarments.forEach { garment ->
-                                // Highlight the single garment tab by default when only 1 garment exists
-                                val isSelected = selectedGarmentFilterId == garment.id ||
-                                        (student.assignedGarments.size == 1 && selectedGarmentFilterId == null)
-                                val garmentTitle = garment.garmentName.ifBlank { "Garment" }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(tokens.cardCornerRadius * 0.5f))
-                                        .border(
-                                            1.dp,
-                                            if (isSelected) Primary else grey_border,
-                                            RoundedCornerShape(tokens.cardCornerRadius * 0.5f)
-                                        )
-                                        .background(if (isSelected) primary_light else whiteBg)
-                                        .clickable { selectedGarmentFilterId = garment.id }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = garmentTitle,
-                                        fontSize = tokens.caption,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (isSelected) Primary else title_color,
-                                        maxLines = 1
-                                    )
+                                student.assignedGarments.forEach { garment ->
+                                    add(TabItem(label = garment.garmentName.ifBlank { "Garment" }))
                                 }
                             }
                         }
+
+                        val selectedTabIndex = if (hasMultipleGarments) {
+                            if (selectedGarmentFilterId == null) {
+                                0
+                            } else {
+                                val index = student.assignedGarments.indexOfFirst { it.id == selectedGarmentFilterId }
+                                if (index >= 0) index + 1 else 0
+                            }
+                        } else {
+                            0
+                        }
+
+                        val tabCornerRadius = tokens.cardCornerRadius * 0.45f
+                        SettingsTabs(
+                            tabs = garmentTabs,
+                            selectedIndex = selectedTabIndex,
+                            onTabSelected = { index ->
+                                selectedGarmentFilterId = if (hasMultipleGarments) {
+                                    if (index == 0) null else student.assignedGarments.getOrNull(index - 1)?.id
+                                } else {
+                                    student.assignedGarments.getOrNull(index)?.id
+                                }
+                            }
+                        )
                     }
 
                     // List of Garment measurement cards
@@ -1483,6 +1618,72 @@ private fun MeasurementDetailTile(
             fontSize = tokens.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             color = title_color
+        )
+    }
+}
+
+/**
+ * Renders a single export format option row inside the Export Measurement menu.
+ */
+@Composable
+private fun ExportFormatOptionRow(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconBgColor: Color,
+    iconTint: Color,
+    onClick: () -> Unit
+) {
+    val tokens = LocalAppTokens.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = tokens.screenPadding, vertical = tokens.extraPadding * 0.9f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(tokens.extraPadding)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(iconBgColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = iconTint,
+                modifier = Modifier.size(tokens.iconSize)
+            )
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                fontSize = tokens.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = title_color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                fontSize = tokens.label,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Icon(
+            imageVector = Icons.Default.FileDownload,
+            contentDescription = null,
+            tint = mutedText,
+            modifier = Modifier.size(tokens.iconSize * 0.9f)
         )
     }
 }

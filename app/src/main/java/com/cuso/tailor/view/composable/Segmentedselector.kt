@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cuso.tailor.ui.theme.Primary
+import com.cuso.tailor.ui.theme.TextPrimary
+import com.cuso.tailor.ui.theme.sectionBorder
 import com.cuso.tailor.ui.theme.whiteBg
 
 /**
@@ -43,10 +45,11 @@ fun <T> SegmentedSelector(
     onSelect: (T) -> Unit,
     label: (T) -> String,
     modifier: Modifier = Modifier,
-    accentColor: Color = Color(0xFF3B3BF9),
-    borderColor: Color = Color(0xFFE3E4E8),
+    // Use theme color tokens for light/dark theme support
+    accentColor: Color = Primary,
+    borderColor: Color = sectionBorder,
     selectedTextColor: Color = whiteBg,
-    unselectedTextColor: Color = Color(0xFF111827)
+    unselectedTextColor: Color = TextPrimary
 ) {
     Row(
         modifier = modifier

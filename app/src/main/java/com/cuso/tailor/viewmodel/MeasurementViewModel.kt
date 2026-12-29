@@ -130,6 +130,7 @@ private const val SECURE_SCAN_URL = "/api/services/production/floor/piece/secure
 private const val QC_INSPECTION_SCAN_URL = "/api/services/production/floor/qc-inspection-scan"
 private const val WORKER_LOOKUP_URL = "/api/services/production/floor/workers/lookup"
 private const val PACK_BAG_SCAN_URL = "/api/services/production/floor/pack-bag-scan"
+private const val RESOLVE_SCAN_URL = "/api/services/production/floor/resolve-scan"
 
 sealed interface PackBagScanUiState {
     data object Idle : PackBagScanUiState
@@ -169,6 +170,38 @@ sealed interface QcInspectionUiState {
     data object Loading : QcInspectionUiState
     data class Success(val message: String) : QcInspectionUiState
     data class Error(val message: String) : QcInspectionUiState
+}
+
+@Serializable
+data class ResolveScanRequest(
+    val scannedCode: String
+)
+
+@Serializable
+data class ResolveScanResponse(
+    val success: Boolean = false,
+    val message: String? = null,
+    val data: ResolveScanData? = null
+)
+
+@Serializable
+data class ResolveScanData(
+    val entityType: String = "",
+    val packingStatus: String = "",
+    val status: String = "",
+    val qrToken: String = "",
+    val bagQrToken: String = "",
+    val bagBarcode: String = "",
+    val barcode: String = "",
+    val message: String? = null
+)
+
+sealed interface ResolveScanUiState {
+    data object Idle : ResolveScanUiState
+    data object Loading : ResolveScanUiState
+    data class BagReadyForQr(val savedQrToken: String, val message: String) : ResolveScanUiState
+    data class BagFullyPacked(val message: String) : ResolveScanUiState
+    data class Error(val message: String) : ResolveScanUiState
 }
 
 @HiltViewModel
@@ -798,6 +831,119 @@ class MeasurementsViewModel @Inject constructor(
 
     private val _packBagScanState = MutableStateFlow<PackBagScanUiState>(PackBagScanUiState.Idle)
     val packBagScanState: StateFlow<PackBagScanUiState> = _packBagScanState.asStateFlow()
+
+    private val _resolveScanState = MutableStateFlow<ResolveScanUiState>(ResolveScanUiState.Idle)
+    val resolveScanState: StateFlow<ResolveScanUiState> = _resolveScanState.asStateFlow()
+
+    /**
+     * Resolves a scanned barcode entity type (WORKER or BAG) before routing to the next flow.
+     */
+    fun resolveScan(barcode: String) {
+        if (barcode.isBlank()) {
+            _resolveScanState.update { ResolveScanUiState.Error("Barcode is missing") }
+            return
+        }
+
+        viewModelScope.launch {
+            _resolveScanState.update { ResolveScanUiState.Loading }
+
+            val cleanBarcode = barcode.trim()
+            val request = ResolveScanRequest(
+                scannedCode = cleanBarcode
+            )
+
+            // Change post(...) to patch(...) if your backend route expects HTTP PATCH
+            val result = apiRepository.request<ResolveScanResponse> {
+                post(RESOLVE_SCAN_URL, request)
+            }
+
+            result.fold(
+                onSuccess = { response ->
+                    val data = response.data
+                    if (response.success && data != null) {
+                        val entityType = data.entityType.trim().uppercase()
+                        when {
+                            entityType == "WORKER" -> {
+                                // Clear resolve state and trigger existing worker lookup flow
+                                _resolveScanState.update { ResolveScanUiState.Idle }
+                                fetchWorkerLookup(barcode = cleanBarcode)
+                            }
+                            entityType == "BAG" ||
+                                    entityType == "PACKING_BAG" ||
+                                    entityType == "DELIVERY_BAG" -> {
+                                val effectiveStatus = data.packingStatus
+                                    .ifBlank { data.status }
+                                    .trim()
+                                    .uppercase()
+                                val isFullyPacked = effectiveStatus == "FULLY_PACKED" ||
+                                        effectiveStatus == "FULLY PACKED"
+
+                                if (isFullyPacked) {
+                                    // Stop flow and report Fully Packed status to UI
+                                    val packedMessage = data.message?.takeIf { it.isNotBlank() }
+                                        ?: response.message?.takeIf { it.isNotBlank() }
+                                        ?: "Fully Packed"
+                                    _resolveScanState.update {
+                                        ResolveScanUiState.BagFullyPacked(packedMessage)
+                                    }
+                                } else {
+                                    // Save bag QR token in Room DB (packed_barcode table) and navigate to QR scan
+                                    val tokenToSave = data.qrToken.ifBlank {
+                                        data.bagQrToken.ifBlank {
+                                            data.bagBarcode.ifBlank { cleanBarcode }
+                                        }
+                                    }.trim()
+
+                                    appDatabase.packedBarcodeDao().upsertPackedBarcode(
+                                        PackedBarcodeEntity(
+                                            id = 1,
+                                            packedBarcodeId = tokenToSave
+                                        )
+                                    )
+
+                                    val readyMessage = data.message?.takeIf { it.isNotBlank() }
+                                        ?: response.message?.takeIf { it.isNotBlank() }
+                                        ?: "Packing bag ready. Scan piece QR."
+                                    _resolveScanState.update {
+                                        ResolveScanUiState.BagReadyForQr(
+                                            savedQrToken = tokenToSave,
+                                            message = readyMessage
+                                        )
+                                    }
+                                }
+                            }
+                            else -> {
+                                _resolveScanState.update {
+                                    ResolveScanUiState.Error(
+                                        "Unsupported scan entity type: ${data.entityType.ifBlank { "Unknown" }}"
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        _resolveScanState.update {
+                            ResolveScanUiState.Error(
+                                response.message?.ifBlank { "Unable to resolve barcode" }
+                                    ?: "Unable to resolve barcode"
+                            )
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    _resolveScanState.update {
+                        ResolveScanUiState.Error(error.message ?: "Failed to resolve barcode")
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Resets resolve scan state back to Idle.
+     */
+    fun resetResolveScanState() {
+        _resolveScanState.update { ResolveScanUiState.Idle }
+    }
 
     /**
      * Step 1: Look up piece details by barcode when scanned.

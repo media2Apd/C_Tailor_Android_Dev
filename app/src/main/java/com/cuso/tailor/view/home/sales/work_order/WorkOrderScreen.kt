@@ -150,6 +150,7 @@ import com.cuso.tailor.view.composable.TitleBar
 import com.cuso.tailor.viewmodel.MeasurementsViewModel
 import com.cuso.tailor.viewmodel.PackBagScanUiState
 import com.cuso.tailor.viewmodel.PieceLookupUiState
+import com.cuso.tailor.viewmodel.ResolveScanUiState
 import com.cuso.tailor.viewmodel.SecureScanUiState
 import com.cuso.tailor.viewmodel.WorkerLookupData
 import com.cuso.tailor.viewmodel.WorkerLookupUiState
@@ -255,6 +256,7 @@ fun WorkOrderScanScreen(
         measurementsViewModel.resetSecureScanState()
         measurementsViewModel.resetQcInspectionState()
         measurementsViewModel.resetPackBagScanState()
+        measurementsViewModel.resetResolveScanState()
         true
     }
 
@@ -265,6 +267,7 @@ fun WorkOrderScanScreen(
             measurementsViewModel.resetSecureScanState()
             measurementsViewModel.resetQcInspectionState()
             measurementsViewModel.resetPackBagScanState()
+            measurementsViewModel.resetResolveScanState()
         }
     }
 
@@ -279,6 +282,7 @@ fun WorkOrderScanScreen(
     val scanState by measurementsViewModel.secureScanState.collectAsState()
     val qcState by measurementsViewModel.qcInspectionState.collectAsState()
     val packBagScanState by measurementsViewModel.packBagScanState.collectAsState()
+    val resolveScanState by measurementsViewModel.resolveScanState.collectAsState()
 
     // Use saved workerQrToken from Room DB if available; otherwise fall back to organization memberId
     val effectiveWorkerBarcode = savedWorker?.workerQrToken?.takeIf { it.isNotBlank() } ?: workerBarcode
@@ -388,6 +392,42 @@ fun WorkOrderScanScreen(
         }
     }
 
+    // Handle resolve-scan result for worker vs packing bag barcodes
+    LaunchedEffect(resolveScanState) {
+        when (val state = resolveScanState) {
+            is ResolveScanUiState.BagFullyPacked -> {
+                // Show Fully Packed status and return to main scanner screen
+                playScanFeedbackSound(isSuccess = false)
+                DynamicIslandManager.showError(state.message)
+                isBagPackingScanMode = false
+                showQrScannerDialog = false
+                showVerifiedSheet = false
+                lookupDetail = null
+                measurementsViewModel.resetPieceLookupState()
+                measurementsViewModel.resetResolveScanState()
+            }
+            is ResolveScanUiState.BagReadyForQr -> {
+                // Bag token is saved in Room DB; switch to QR mode and open QR scanner
+                playScanFeedbackSound(isSuccess = true)
+                DynamicIslandManager.showSuccess(state.message)
+                isBagPackingScanMode = false
+                showVerifiedSheet = false
+                lookupDetail = null
+                selectedScanType = ScanType.QR_CODE
+                showQrScannerDialog = true
+                measurementsViewModel.resetPieceLookupState()
+                measurementsViewModel.resetResolveScanState()
+            }
+            is ResolveScanUiState.Error -> {
+                playScanFeedbackSound(isSuccess = false)
+                DynamicIslandManager.showError(state.message)
+                isBagPackingScanMode = false
+                measurementsViewModel.resetResolveScanState()
+            }
+            else -> Unit
+        }
+    }
+
     FabScaffold(
         modifier = Modifier
             .fillMaxSize()
@@ -426,8 +466,9 @@ fun WorkOrderScanScreen(
                     )
                 )
 
-                val isScanningLoading = lookupState is PieceLookupUiState.Loading || workerLookupState is WorkerLookupUiState.Loading
-
+                val isScanningLoading = lookupState is PieceLookupUiState.Loading ||
+                        workerLookupState is WorkerLookupUiState.Loading ||
+                        resolveScanState is ResolveScanUiState.Loading
                 // Scan trigger card
                 ScanWorkOrderCard(
                     selectedScanType = selectedScanType,
@@ -472,24 +513,14 @@ fun WorkOrderScanScreen(
                 },
                 onQrDetected = { scannedCode, detectedScanType ->
                     showQrScannerDialog = false
-                    if (isBagPackingScanMode) {
+                    if (isBagPackingScanMode || detectedScanType == ScanType.BARCODE) {
                         isBagPackingScanMode = false
-                        showVerifiedSheet = false
-                        lookupDetail = null
-                        // Save scanned packing barcode separately in Room DB (packed_barcode table)
-                        measurementsViewModel.savePackedBarcodeId(scannedCode)
-                        playScanFeedbackSound(isSuccess = true)
-                        DynamicIslandManager.showSuccess("Packing barcode saved: $scannedCode")
-                        measurementsViewModel.resetPieceLookupState()
-                    }else {
+                        // Resolve barcode first to check entityType (WORKER or BAG)
+                        measurementsViewModel.resolveScan(barcode = scannedCode)
+                    } else {
                         selectedScanType = detectedScanType
-                        if (detectedScanType == ScanType.BARCODE) {
-                            // Call worker lookup API with the scanned barcode ID
-                            measurementsViewModel.fetchWorkerLookup(barcode = scannedCode)
-                        } else {
-                            // Step 1: Call piece-lookup first on QR scan
-                            measurementsViewModel.fetchPieceLookup(pieceBarcode = scannedCode)
-                        }
+                        // Step 1: Call piece-lookup first on QR scan
+                        measurementsViewModel.fetchPieceLookup(pieceBarcode = scannedCode)
                     }
                 },
                 onDetectValidWorkOrder = {
@@ -508,8 +539,8 @@ fun WorkOrderScanScreen(
             onSubmit = { enteredCode ->
                 showManualEntryDialog = false
                 if (selectedScanType == ScanType.BARCODE) {
-                    // Call worker lookup API with the manually entered barcode ID
-                    measurementsViewModel.fetchWorkerLookup(barcode = enteredCode)
+                    // Resolve manually entered barcode to check entityType (WORKER or BAG)
+                    measurementsViewModel.resolveScan(barcode = enteredCode)
                 } else {
                     // Step 1: Call piece-lookup first on manual submit
                     measurementsViewModel.fetchPieceLookup(pieceBarcode = enteredCode)

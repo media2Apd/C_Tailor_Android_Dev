@@ -146,21 +146,23 @@ fun StudentMeasurementDetailScreen(
     val currentGarment: RosterAssignedGarmentDto? = garments.getOrNull(safeGarmentIndex)
     val garmentCategoryId = currentGarment?.garmentCategoryId.orEmpty()
 
-    // Check if the order roster or student is already in production
+    // Lock measurements only when status is In Production and the student is already measured
     val isInProduction = remember(
         rosterState.reconciliation?.rosterStatus,
         batchSummary?.status,
-        activeStudent.status
+        activeStudent.status,
+        activeStudent.isMeasured
     ) {
         val statuses = listOfNotNull(
             rosterState.reconciliation?.rosterStatus,
             batchSummary?.status,
             activeStudent.status
         )
-        statuses.any { rawStatus ->
+        val hasProductionStatus = statuses.any { rawStatus ->
             val clean = rawStatus.replace("_", " ").trim()
             clean.equals("In Production", ignoreCase = true) || clean.contains("Production", ignoreCase = true)
         }
+        hasProductionStatus && activeStudent.isMeasured
     }
 
     // Observe garment category view-one detail from SettingsViewModel

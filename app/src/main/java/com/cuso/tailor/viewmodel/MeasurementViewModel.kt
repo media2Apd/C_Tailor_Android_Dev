@@ -45,6 +45,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.Serializable
 import java.net.URLEncoder
+import kotlin.time.Duration.Companion.milliseconds
+
 sealed class MeasurementsUiState {
     data object Loading : MeasurementsUiState()
     data class Success(
@@ -550,7 +552,7 @@ class MeasurementsViewModel @Inject constructor(
     fun onBatchSearchChanged(query: String) {
         batchSearchJob?.cancel()
         batchSearchJob = viewModelScope.launch {
-            delay(350L)
+            delay(350L.milliseconds)
             fetchBatchMeasurements(reset = true, search = query)
         }
     }
@@ -673,7 +675,7 @@ class MeasurementsViewModel @Inject constructor(
     fun onRosterSearchChanged(orderId: String, query: String) {
         rosterSearchJob?.cancel()
         rosterSearchJob = viewModelScope.launch {
-            delay(350L)
+            delay(350L.milliseconds)
             fetchOrderRoster(orderId = orderId, reset = true, search = query)
         }
     }
@@ -828,10 +830,10 @@ class MeasurementsViewModel @Inject constructor(
                                 ?.trim()
                                 .orEmpty()
                             if (savedPackedBarcodeId.isNotBlank()) {
-                                // Auto-submit pack-bag-scan using QR pieceBarcode and stored Room DB packedBarcodeId
+                                // Auto-submit pack-bag-scan using the lookup pieceBarcode and stored Room DB packedBarcodeId
                                 _pieceLookupState.update { PieceLookupUiState.Idle }
                                 performPackBagScan(
-                                    pieceBarcode = data.pieceBarcode.ifBlank { cleanBarcode },
+                                    pieceBarcode = cleanBarcode,
                                     scannedBagCode = savedPackedBarcodeId
                                 )
                             } else {

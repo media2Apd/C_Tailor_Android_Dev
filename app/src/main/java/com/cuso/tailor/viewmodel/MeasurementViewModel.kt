@@ -39,6 +39,7 @@ import com.cuso.tailor.model.sales.RosterReconciliationDto
 import com.cuso.tailor.model.sales.SecureScanData
 import com.cuso.tailor.model.sales.SecureScanRequest
 import com.cuso.tailor.model.sales.SecureScanResponse
+import com.google.gson.JsonElement
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -131,6 +132,7 @@ private const val QC_INSPECTION_SCAN_URL = "/api/services/production/floor/qc-in
 private const val WORKER_LOOKUP_URL = "/api/services/production/floor/workers/lookup"
 private const val PACK_BAG_SCAN_URL = "/api/services/production/floor/pack-bag-scan"
 private const val RESOLVE_SCAN_URL = "/api/services/production/floor/resolve-scan"
+private const val BAG_LOOKUP_URL = "/api/services/production/floor/bag-lookup"
 
 sealed interface PackBagScanUiState {
     data object Idle : PackBagScanUiState
@@ -202,6 +204,106 @@ sealed interface ResolveScanUiState {
     data class BagReadyForQr(val savedQrToken: String, val message: String) : ResolveScanUiState
     data class BagFullyPacked(val message: String) : ResolveScanUiState
     data class Error(val message: String) : ResolveScanUiState
+}
+
+@Serializable
+data class BagLookupResponse(
+    val success: Boolean = false,
+    val message: String? = null,
+    val data: BagLookupData? = null
+)
+
+@Serializable
+data class BagLookupData(
+    val orderInfo: BagOrderInfoDto? = null,
+    val studentInfo: BagStudentInfoDto? = null,
+    val bagBarcode: String = "",
+    val summary: BagSummaryDto? = null,
+    val garments: List<BagGarmentDto> = emptyList()
+)
+
+@Serializable
+data class BagOrderInfoDto(
+    val salesOrderId: String = "",
+    val orderCode: String = "",
+    val institutionName: String = ""
+)
+
+@Serializable
+data class BagStudentInfoDto(
+    val rosterId: String = "",
+    val beneficiaryCode: String = "",
+    val name: String = "",
+    val rollNumber: String = "",
+    val department: String = "",
+    val designationOrSection: String = "",
+    val status: String = "",
+    val packingStatus: String = ""
+)
+
+@Serializable
+data class BagSummaryDto(
+    val totalPieces: Int = 0,
+    val qcPassed: Int = 0,
+    val reworkPending: Int = 0,
+    val packedInBag: Int = 0
+)
+
+@Serializable
+data class BagWorkerRefDto(
+    val workerId: String = "",
+    val name: String = "",
+    val workerBarcode: String = ""
+)
+
+@Serializable
+data class BagStageTimelineDto(
+    val stageId: String = "",
+    val stageName: String = "",
+    val outcome: String = "",
+    val completedBy: BagWorkerRefDto? = null,
+    val completedAt: String = "",
+    val pieceRateAmount: Double = 0.0,
+    val notes: String = ""
+)
+
+@Serializable
+data class BagWorkerInvolvedDto(
+    val stageName: String = "",
+    val workerName: String = "",
+    val workerBarcode: String = "",
+    val pieceRateAmount: Double = 0.0,
+    val completedAt: String = ""
+)
+
+@Serializable
+data class BagGarmentDto(
+    val pieceTagId: String = "",
+    val pieceBarcode: String = "",
+    val jobCardCode: String = "",
+    val workOrderNumber: String = "",
+    val garmentName: String = "",
+    val size: String = "",
+    val pieceIndex: Int = 0,
+    val totalPieces: Int = 0,
+    val currentStage: String = "",
+    val stageStatus: String = "",
+    val qcStatus: String = "",
+    val qcNotes: String = "",
+    val reworkCount: Int = 0,
+    val reworkHistory: List<JsonElement> = emptyList(),
+    val isPackedInBag: Boolean = false,
+    val packedAt: String = "",
+    val packedBy: BagWorkerRefDto? = null,
+    val stageTimeline: List<BagStageTimelineDto> = emptyList(),
+    val workersInvolved: List<BagWorkerInvolvedDto> = emptyList()
+)
+
+sealed interface BagLookupUiState {
+    data object Idle : BagLookupUiState
+    data object Loading : BagLookupUiState
+    data class Success(val data: BagLookupData) : BagLookupUiState
+    data class Error(val message: String) : BagLookupUiState
 }
 
 @HiltViewModel
@@ -835,8 +937,77 @@ class MeasurementsViewModel @Inject constructor(
     private val _resolveScanState = MutableStateFlow<ResolveScanUiState>(ResolveScanUiState.Idle)
     val resolveScanState: StateFlow<ResolveScanUiState> = _resolveScanState.asStateFlow()
 
+    private val _bagLookupState = MutableStateFlow<BagLookupUiState>(BagLookupUiState.Idle)
+    val bagLookupState: StateFlow<BagLookupUiState> = _bagLookupState.asStateFlow()
+
+    private val _bagLookupData = MutableStateFlow<BagLookupData?>(null)
+    val bagLookupData: StateFlow<BagLookupData?> = _bagLookupData.asStateFlow()
+
+    private val _lastBagLookupToken = MutableStateFlow("")
+    val lastBagLookupToken: StateFlow<String> = _lastBagLookupToken.asStateFlow()
+
     /**
-     * Resolves a scanned barcode entity type (WORKER or BAG) before routing to the next flow.
+     * Fetches master bag and worker stage history by bag token or barcode.
+     */
+    fun fetchBagLookup(bagTokenOrCode: String) {
+        val cleanToken = bagTokenOrCode.trim()
+        if (cleanToken.isBlank()) {
+            _bagLookupState.update { BagLookupUiState.Error("Bag barcode or token is missing") }
+            return
+        }
+
+        _lastBagLookupToken.update { cleanToken }
+
+        viewModelScope.launch {
+            _bagLookupState.update { BagLookupUiState.Loading }
+
+            val encodedToken = URLEncoder.encode(cleanToken, "UTF-8")
+            val result = apiRepository.request<BagLookupResponse> {
+                get("$BAG_LOOKUP_URL/$encodedToken")
+            }
+
+            result.fold(
+                onSuccess = { response ->
+                    val data = response.data
+                    if (response.success && data != null) {
+                        _bagLookupData.update { data }
+                        _bagLookupState.update { BagLookupUiState.Success(data) }
+                    } else {
+                        _bagLookupState.update {
+                            BagLookupUiState.Error(
+                                response.message?.ifBlank { "Failed to load bag details" }
+                                    ?: "Failed to load bag details"
+                            )
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    _bagLookupState.update {
+                        BagLookupUiState.Error(error.message ?: "Failed to load bag details")
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Resets the bag lookup navigation event back to Idle without clearing loaded details.
+     */
+    fun resetBagLookupState() {
+        _bagLookupState.update { BagLookupUiState.Idle }
+    }
+
+    /**
+     * Clears stored bag lookup details when leaving BundleDetailsScreen.
+     */
+    fun clearBagLookupData() {
+        _bagLookupData.update { null }
+        _lastBagLookupToken.update { "" }
+        _bagLookupState.update { BagLookupUiState.Idle }
+    }
+
+    /**
+     * Resolves a scanned barcode entity type (WORKER, ORDER_NUMBER, or BAG) before routing.
      */
     fun resolveScan(barcode: String) {
         if (barcode.isBlank()) {
@@ -861,16 +1032,29 @@ class MeasurementsViewModel @Inject constructor(
                 onSuccess = { response ->
                     val data = response.data
                     if (response.success && data != null) {
-                        val entityType = data.entityType.trim().uppercase()
+                        val entityType = data.entityType
+                            .replace("_", " ")
+                            .trim()
+                            .uppercase()
                         when {
                             entityType == "WORKER" -> {
                                 // Clear resolve state and trigger existing worker lookup flow
                                 _resolveScanState.update { ResolveScanUiState.Idle }
                                 fetchWorkerLookup(barcode = cleanBarcode)
                             }
+                            entityType == "ORDER NUMBER" || entityType == "ORDER" -> {
+                                // Fetch full bag and worker stage history for BundleDetailsScreen
+                                val bagTokenOrCode = data.qrToken.ifBlank {
+                                        data.bagBarcode.ifBlank {
+                                            data.barcode.ifBlank { cleanBarcode }
+                                        }
+                                }.trim()
+                                _resolveScanState.update { ResolveScanUiState.Idle }
+                                fetchBagLookup(bagTokenOrCode = bagTokenOrCode)
+                            }
                             entityType == "BAG" ||
-                                    entityType == "PACKING_BAG" ||
-                                    entityType == "DELIVERY_BAG" -> {
+                                    entityType == "PACKING BAG" ||
+                                    entityType == "DELIVERY BAG" -> {
                                 val effectiveStatus = data.packingStatus
                                     .ifBlank { data.status }
                                     .trim()
@@ -879,13 +1063,21 @@ class MeasurementsViewModel @Inject constructor(
                                         effectiveStatus == "FULLY PACKED"
 
                                 if (isFullyPacked) {
-                                    // Stop flow and report Fully Packed status to UI
-                                    val packedMessage = data.message?.takeIf { it.isNotBlank() }
-                                        ?: response.message?.takeIf { it.isNotBlank() }
-                                        ?: "Fully Packed"
-                                    _resolveScanState.update {
-                                        ResolveScanUiState.BagFullyPacked(packedMessage)
+                                    // Fetch bag details using the Room DB packedBarcodeId or fallback to bag token/code
+                                    val savedPackedId = appDatabase.packedBarcodeDao()
+                                        .getSavedPackedBarcode()
+                                        ?.packedBarcodeId
+                                        ?.trim()
+                                        .orEmpty()
+                                    val tokenToFetch = savedPackedId.ifBlank {
+                                        data.qrToken.ifBlank {
+                                            data.bagQrToken.ifBlank {
+                                                data.bagBarcode.ifBlank { cleanBarcode }
+                                            }
+                                        }.trim()
                                     }
+                                    _resolveScanState.update { ResolveScanUiState.Idle }
+                                    fetchBagLookup(bagTokenOrCode = tokenToFetch)
                                 } else {
                                     // Save bag QR token in Room DB (packed_barcode table) and navigate to QR scan
                                     val tokenToSave = data.qrToken.ifBlank {

@@ -183,6 +183,7 @@ import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.launch
 import androidx.core.content.edit
 import com.cuso.tailor.model.sales.*
+import com.cuso.tailor.view.home.sales.work_order.BundleDetailsScreen
 import com.cuso.tailor.view.home.sales.work_order.WorkOrderScanScreen
 import com.cuso.tailor.viewmodel.MeasurementsViewModel
 import com.cuso.tailor.viewmodel.ProfileUiState
@@ -608,6 +609,7 @@ private fun HomeScreenContentRoot(
             "convert_lead_to_opportunity",
             "view_quotation",
             "sales_product_scanner",
+            "sales_bundle_details",
 
             // ── Marketing ──
             "marketing_dashboard",
@@ -1916,6 +1918,16 @@ private fun HomeScreenContentRoot(
                                             measurementsViewModel = measurementsViewModel,
                                             workerBarcode = workerBarcode,
                                             operatorName = operatorName,
+                                            onClose = { goBack() },
+                                            onBundleDetailsClick = { navigateTo("sales_bundle_details") }
+                                        )
+                                    }
+
+                                    "sales_bundle_details" -> {
+                                        // Render Bundle Details screen with shared MeasurementsViewModel
+                                        BundleDetailsScreen(
+                                            measurementsViewModel = measurementsViewModel,
+                                            onBack = { goBack() },
                                             onClose = { goBack() }
                                         )
                                     }

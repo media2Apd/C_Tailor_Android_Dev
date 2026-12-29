@@ -147,6 +147,7 @@ import com.cuso.tailor.view.composable.SettingsTabs
 import com.cuso.tailor.view.composable.StatusBadge
 import com.cuso.tailor.view.composable.TabItem
 import com.cuso.tailor.view.composable.TitleBar
+import com.cuso.tailor.viewmodel.BagLookupUiState
 import com.cuso.tailor.viewmodel.MeasurementsViewModel
 import com.cuso.tailor.viewmodel.PackBagScanUiState
 import com.cuso.tailor.viewmodel.PieceLookupUiState
@@ -244,8 +245,9 @@ fun WorkOrderScanScreen(
     onClose: () -> Unit = {},
     onViewAllScansClick: () -> Unit = {},
     onMyHistoryClick: () -> Unit = {},
-    onSupervisorHelpClick: () -> Unit = {}
-) {
+    onSupervisorHelpClick: () -> Unit = {},
+    onBundleDetailsClick: () -> Unit = {}
+){
     val tokens = LocalAppTokens.current
     val scrollState = rememberScrollState()
 
@@ -257,6 +259,7 @@ fun WorkOrderScanScreen(
         measurementsViewModel.resetQcInspectionState()
         measurementsViewModel.resetPackBagScanState()
         measurementsViewModel.resetResolveScanState()
+        measurementsViewModel.resetBagLookupState()
         true
     }
 
@@ -268,6 +271,7 @@ fun WorkOrderScanScreen(
             measurementsViewModel.resetQcInspectionState()
             measurementsViewModel.resetPackBagScanState()
             measurementsViewModel.resetResolveScanState()
+            measurementsViewModel.resetBagLookupState()
         }
     }
 
@@ -283,6 +287,8 @@ fun WorkOrderScanScreen(
     val qcState by measurementsViewModel.qcInspectionState.collectAsState()
     val packBagScanState by measurementsViewModel.packBagScanState.collectAsState()
     val resolveScanState by measurementsViewModel.resolveScanState.collectAsState()
+    val bagLookupState by measurementsViewModel.bagLookupState.collectAsState()
+    val savedPackedBarcode by measurementsViewModel.savedPackedBarcode.collectAsState()
 
     // Use saved workerQrToken from Room DB if available; otherwise fall back to organization memberId
     val effectiveWorkerBarcode = savedWorker?.workerQrToken?.takeIf { it.isNotBlank() } ?: workerBarcode
@@ -392,19 +398,41 @@ fun WorkOrderScanScreen(
         }
     }
 
+    // Navigate to BundleDetailsScreen when bag-lookup succeeds
+    LaunchedEffect(bagLookupState) {
+        when (val state = bagLookupState) {
+            is BagLookupUiState.Success -> {
+                playScanFeedbackSound(isSuccess = true)
+                showQrScannerDialog = false
+                showVerifiedSheet = false
+                isBagPackingScanMode = false
+                measurementsViewModel.resetBagLookupState()
+                onBundleDetailsClick()
+            }
+            is BagLookupUiState.Error -> {
+                playScanFeedbackSound(isSuccess = false)
+                DynamicIslandManager.showError(state.message)
+                measurementsViewModel.resetBagLookupState()
+            }
+            else -> Unit
+        }
+    }
+
     // Handle resolve-scan result for worker vs packing bag barcodes
     LaunchedEffect(resolveScanState) {
         when (val state = resolveScanState) {
             is ResolveScanUiState.BagFullyPacked -> {
-                // Show Fully Packed status and return to main scanner screen
-                playScanFeedbackSound(isSuccess = false)
-                DynamicIslandManager.showError(state.message)
+                // Fetch bag details using saved Room DB packedBarcodeId without showing top error banner
                 isBagPackingScanMode = false
                 showQrScannerDialog = false
                 showVerifiedSheet = false
                 lookupDetail = null
                 measurementsViewModel.resetPieceLookupState()
                 measurementsViewModel.resetResolveScanState()
+                val savedBagCode = savedPackedBarcode?.packedBarcodeId?.trim().orEmpty()
+                if (savedBagCode.isNotBlank()) {
+                    measurementsViewModel.fetchBagLookup(savedBagCode)
+                }
             }
             is ResolveScanUiState.BagReadyForQr -> {
                 // Bag token is saved in Room DB; switch to QR mode and open QR scanner
@@ -468,7 +496,8 @@ fun WorkOrderScanScreen(
 
                 val isScanningLoading = lookupState is PieceLookupUiState.Loading ||
                         workerLookupState is WorkerLookupUiState.Loading ||
-                        resolveScanState is ResolveScanUiState.Loading
+                        resolveScanState is ResolveScanUiState.Loading ||
+                        bagLookupState is BagLookupUiState.Loading
                 // Scan trigger card
                 ScanWorkOrderCard(
                     selectedScanType = selectedScanType,
@@ -496,6 +525,21 @@ fun WorkOrderScanScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+//                // Fetch saved bag details if available or open Bundle Details screen
+//                SecondaryActionTile(
+//                    label = "Bundle Details",
+//                    icon = Icons.Outlined.Inventory2,
+//                    onClick = {
+//                        val savedBagCode = savedPackedBarcode?.packedBarcodeId?.trim().orEmpty()
+//                        if (savedBagCode.isNotBlank()) {
+//                            measurementsViewModel.fetchBagLookup(savedBagCode)
+//                        } else {
+//                            onBundleDetailsClick()
+//                        }
+//                    },
+//                    modifier = Modifier.fillMaxWidth()
+//                )
             }
         }
     }

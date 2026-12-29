@@ -420,6 +420,7 @@ import com.cuso.tailor.view.home.sales.batch_measurement.BatchMeasurementDetails
 import com.cuso.tailor.view.home.sales.batch_measurement.BatchMeasurementsListScreen
 import com.cuso.tailor.view.home.sales.batch_measurement.BatchMeasurementsScreen
 import com.cuso.tailor.view.home.sales.batch_measurement.StudentMeasurementDetailScreen
+import com.cuso.tailor.view.home.sales.work_order.BundleDetailsScreen
 import com.cuso.tailor.view.home.sales.work_order.WorkOrderScanScreen
 import kotlin.collections.List
 
@@ -809,7 +810,8 @@ fun HomeScreenRouter(
         "sales_add_existing_field", "sales_create_measurement_field", "sales_add_garment",
         "sales_add_garment_category", "sales_garment_pricing_setup", "sales_add_garment_pricing",
         "sales_add_fabric_pricing", "sales_add_work_pricing", "sales_measurement_list",
-        "sales_opportunity_pipeline", "sales_opportunities", "create_opportunity", "opportunity_detail" -> {
+            "sales_opportunity_pipeline", "sales_opportunities", "create_opportunity", "opportunity_detail",
+            "sales_product_scanner", "sales_bundle_details" -> {
             SalesRouter(
                 screen = screen,
                 permissionViewModel = viewModels.permissionViewModel,
@@ -2301,6 +2303,16 @@ private fun SalesRouter(
                 measurementsViewModel = measurementsViewModel,
                 workerBarcode = workerBarcode,
                 operatorName = operatorName,
+                onClose = onGoBack,
+                onBundleDetailsClick = { onNavigate("sales_bundle_details") }
+            )
+        }
+
+        "sales_bundle_details" -> {
+            // Render Bundle Details screen with shared MeasurementsViewModel
+            BundleDetailsScreen(
+                measurementsViewModel = measurementsViewModel,
+                onBack = onGoBack,
                 onClose = onGoBack
             )
         }
